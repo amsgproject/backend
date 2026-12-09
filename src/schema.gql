@@ -1,0 +1,72 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""Données d'entrée pour la création d'un utilisateur"""
+input CreateUserInput {
+  """Adresse e-mail unique de l'utilisateur"""
+  email: String!
+
+  """Prénom de l'utilisateur"""
+  firstName: String!
+
+  """Nom de famille de l'utilisateur"""
+  lastName: String!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Mutation {
+  """Créer un nouvel utilisateur"""
+  createUser(createUserInput: CreateUserInput!): User!
+
+  """Supprimer un utilisateur"""
+  removeUser(id: ID!): User!
+
+  """Mettre à jour un utilisateur existant"""
+  updateUser(id: ID!, updateUserInput: UpdateUserInput!): User!
+}
+
+type Query {
+  """Récupérer un utilisateur par son identifiant"""
+  user(id: ID!): User!
+
+  """Récupérer la liste de tous les utilisateurs"""
+  users: [User!]!
+}
+
+"""Données d'entrée pour la mise à jour d'un utilisateur"""
+input UpdateUserInput {
+  """Adresse e-mail unique de l'utilisateur"""
+  email: String
+
+  """Prénom de l'utilisateur"""
+  firstName: String
+
+  """Nom de famille de l'utilisateur"""
+  lastName: String
+}
+
+"""Utilisateur du système Time Tracker"""
+type User {
+  """Date de création du compte"""
+  createdAt: DateTime!
+
+  """Adresse e-mail de l'utilisateur"""
+  email: String!
+
+  """Prénom de l'utilisateur"""
+  firstName: String!
+
+  """Identifiant unique de l'utilisateur"""
+  id: ID!
+
+  """Nom de famille de l'utilisateur"""
+  lastName: String!
+
+  """Date de dernière mise à jour du compte"""
+  updatedAt: DateTime!
+}
