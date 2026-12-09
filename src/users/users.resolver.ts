@@ -9,7 +9,9 @@ export class UsersResolver {
   constructor(private readonly usersService: UsersService) {}
 
   @Mutation(() => User, { description: 'Créer un nouvel utilisateur' })
-  createUser(@Args('createUserInput') createUserInput: CreateUserInput): User {
+  createUser(
+    @Args('createUserInput') createUserInput: CreateUserInput,
+  ): Promise<User> {
     return this.usersService.create(createUserInput);
   }
 
@@ -17,7 +19,7 @@ export class UsersResolver {
     name: 'users',
     description: 'Récupérer la liste de tous les utilisateurs',
   })
-  findAll(): User[] {
+  findAll(): Promise<User[]> {
     return this.usersService.findAll();
   }
 
@@ -25,7 +27,7 @@ export class UsersResolver {
     name: 'user',
     description: 'Récupérer un utilisateur par son identifiant',
   })
-  findOne(@Args('id', { type: () => ID }) id: string): User {
+  findOne(@Args('id', { type: () => ID }) id: string): Promise<User> {
     return this.usersService.findOne(id);
   }
 
@@ -35,12 +37,12 @@ export class UsersResolver {
   updateUser(
     @Args('id', { type: () => ID }) id: string,
     @Args('updateUserInput') updateUserInput: UpdateUserInput,
-  ): User {
+  ): Promise<User> {
     return this.usersService.update(id, updateUserInput);
   }
 
   @Mutation(() => User, { description: 'Supprimer un utilisateur' })
-  removeUser(@Args('id', { type: () => ID }) id: string): User {
+  removeUser(@Args('id', { type: () => ID }) id: string): Promise<User> {
     return this.usersService.remove(id);
   }
 }

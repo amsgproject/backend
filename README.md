@@ -6,12 +6,26 @@ API GraphQL NestJS du projet Time Tracker.
 
 - Node.js (v20+)
 - npm
+- Docker & Docker Compose (pour PostgreSQL en local)
 
 ## Installation
 
 ```bash
 npm install
+cp .env.example .env
 ```
+
+## Base de données PostgreSQL (Docker Compose)
+
+```bash
+# Démarrer PostgreSQL en arrière-plan
+docker compose up -d
+
+# Arrêter PostgreSQL
+docker compose down
+```
+
+La configuration TypeORM est centralisée dans `src/config/database.config.ts` et lit les variables définies dans `.env` (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_SYNCHRONIZE`, `DB_LOGGING`).
 
 ## Démarrage
 

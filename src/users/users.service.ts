@@ -3,21 +3,24 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { CreateUserInput } from './dto/create-user.input';
 import { UpdateUserInput } from './dto/update-user.input';
 import { User } from './entities/user.entity';
 
 @Injectable()
 export class UsersService {
-  // Stockage en mémoire à titre d'exemple (à remplacer par un ORM tel que Prisma ou TypeORM)
-  private readonly users: User[] = [];
+  constructor(
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
+  ) {}
 
-  create(createUserInput: CreateUserInput): User {
+  async create(createUserInput: CreateUserInput): Promise<User> {
     const normalizedEmail = createUserInput.email.toLowerCase();
-    const existingUser = this.users.find(
-      (user) => user.email.toLowerCase() === normalizedEmail,
-    );
+    const existingUser = await this.usersRepository.findOneBy({
+      email: normalizedEmail,
+    });
 
     if (existingUser) {
       throw new ConflictException(
@@ -25,43 +28,39 @@ export class UsersService {
       );
     }
 
-    const now = new Date();
-    const user: User = {
-      id: randomUUID(),
+    const user = this.usersRepository.create({
       email: normalizedEmail,
       firstName: createUserInput.firstName.trim(),
       lastName: createUserInput.lastName.trim(),
-      createdAt: now,
-      updatedAt: now,
-    };
+    });
 
-    this.users.push(user);
-    return user;
+    return this.usersRepository.save(user);
   }
 
-  findAll(): User[] {
-    return this.users;
+  findAll(): Promise<User[]> {
+    return this.usersRepository.find({
+      order: { createdAt: 'DESC' },
+    });
   }
 
-  findOne(id: string): User {
-    const user = this.users.find((item) => item.id === id);
+  async findOne(id: string): Promise<User> {
+    const user = await this.usersRepository.findOneBy({ id });
     if (!user) {
       throw new NotFoundException(`Utilisateur avec l'id "${id}" introuvable`);
     }
     return user;
   }
 
-  update(id: string, updateUserInput: UpdateUserInput): User {
-    const user = this.findOne(id);
+  async update(id: string, updateUserInput: UpdateUserInput): Promise<User> {
+    const user = await this.findOne(id);
 
     if (updateUserInput.email !== undefined) {
       const normalizedEmail = updateUserInput.email.toLowerCase();
-      const emailTaken = this.users.some(
-        (item) =>
-          item.id !== id && item.email.toLowerCase() === normalizedEmail,
-      );
+      const existingUser = await this.usersRepository.findOneBy({
+        email: normalizedEmail,
+      });
 
-      if (emailTaken) {
+      if (existingUser && existingUser.id !== id) {
         throw new ConflictException(
           `Un utilisateur avec l'adresse e-mail "${updateUserInput.email}" existe déjà`,
         );
@@ -78,17 +77,13 @@ export class UsersService {
       user.lastName = updateUserInput.lastName.trim();
     }
 
-    user.updatedAt = new Date();
-    return user;
+    return this.usersRepository.save(user);
   }
 
-  remove(id: string): User {
-    const index = this.users.findIndex((item) => item.id === id);
-    if (index === -1) {
-      throw new NotFoundException(`Utilisateur avec l'id "${id}" introuvable`);
-    }
-
-    const [removedUser] = this.users.splice(index, 1);
+  async remove(id: string): Promise<User> {
+    const user = await this.findOne(id);
+    const removedUser = { ...user };
+    await this.usersRepository.remove(user);
     return removedUser;
   }
 }

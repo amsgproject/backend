@@ -1,8 +1,14 @@
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { GraphQLModule } from '@nestjs/graphql';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { User } from './../src/users/entities/user.entity';
+import { UsersResolver } from './../src/users/users.resolver';
+import { UsersService } from './../src/users/users.service';
 
 interface GraphQLResponse<T> {
   data?: T;
@@ -18,12 +24,71 @@ interface UserDto {
   updatedAt: string;
 }
 
+const createInMemoryUserRepository = () => {
+  const store: User[] = [];
+
+  return {
+    findOneBy: (where: Partial<User>) => {
+      const found = store.find((user) =>
+        Object.entries(where).every(
+          ([key, value]) => user[key as keyof User] === value,
+        ),
+      );
+      return Promise.resolve(found ?? null);
+    },
+    create: (partial: Partial<User>) => {
+      const now = new Date();
+      return {
+        id: randomUUID(),
+        email: partial.email ?? '',
+        firstName: partial.firstName ?? '',
+        lastName: partial.lastName ?? '',
+        createdAt: now,
+        updatedAt: now,
+      } satisfies User;
+    },
+    save: (user: User) => {
+      const index = store.findIndex((item) => item.id === user.id);
+      if (index === -1) {
+        store.push(user);
+      } else {
+        user.updatedAt = new Date();
+        store[index] = user;
+      }
+      return Promise.resolve(user);
+    },
+    find: () => Promise.resolve([...store]),
+    remove: (user: User) => {
+      const index = store.findIndex((item) => item.id === user.id);
+      if (index !== -1) {
+        store.splice(index, 1);
+      }
+      return Promise.resolve(user);
+    },
+  };
+};
+
 describe('Users GraphQL (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [
+        GraphQLModule.forRoot<ApolloDriverConfig>({
+          driver: ApolloDriver,
+          autoSchemaFile: true,
+          sortSchema: true,
+          playground: false,
+        }),
+      ],
+      providers: [
+        UsersResolver,
+        UsersService,
+        {
+          provide: getRepositoryToken(User),
+          useValue: createInMemoryUserRepository(),
+        },
+      ],
     }).compile();
 
     app = moduleFixture.createNestApplication();
