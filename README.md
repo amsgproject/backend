@@ -79,7 +79,7 @@ Le hachage des mots de passe et le chiffrement utilisent le module `crypto` de N
 ### Prérequis
 
 - Node.js 20 ou plus, et npm
-- Docker et Docker Compose (uniquement pour PostgreSQL)
+- Docker et Docker Compose (pour PostgreSQL et/ou l'API conteneurisée)
 
 ### Installation
 
@@ -92,11 +92,12 @@ Sous PowerShell : `Copy-Item .env.example .env`.
 
 Renseigner ensuite les variables de la section 3 (au minimum `CLE_CHIFFREMENT` et `ADMIN_EMAIL`).
 
-### Base de données
+### Base de données & Docker Compose
 
 ```bash
-docker compose up -d      # démarre PostgreSQL (conteneur time-tracker-postgres)
-docker compose down       # l'arrête (les données restent dans le volume)
+docker compose up -d postgres   # démarre uniquement PostgreSQL (conteneur time-tracker-postgres)
+docker compose up -d --build    # construit l'image time-tracker-api et démarre PostgreSQL + API
+docker compose down             # arrête les services (les données restent dans le volume)
 ```
 
 Le port, l'utilisateur, le mot de passe et le nom de la base viennent de `.env` (`DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`). Si le port 5432 est déjà pris sur votre machine, mettez par exemple `DB_PORT=5433` avant de lancer Docker.
