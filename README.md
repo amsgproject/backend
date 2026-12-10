@@ -394,7 +394,7 @@ npx tsc --noEmit      # vérification des types
 
 ### Vue d'ensemble
 
-Chaque push sur `master` déclenche le pipeline `.github/workflows/ci-cd.yml` :
+Le pipeline `.github/workflows/ci-cd.yml` ne s'exécute que sur le dépôt `amsgproject/backend` (condition sur chaque job), pour que les copies du code sur d'autres comptes ne consomment pas de minutes et n'échouent pas faute de secrets. Pour le déplacer, changer cette condition. Chaque push sur `master` le déclenche :
 
 1. **quality** : lint, typage, tests unitaires, tests e2e, build, audit des dépendances de production (échec si une faille critique).
 2. **image** : construction de l'image Docker, publication sur Docker Hub avec les étiquettes `latest` et `sha-<commit>`.
