@@ -5,7 +5,6 @@ import { IsNotEmpty, IsString, MinLength } from 'class-validator';
   description: "Données d'entrée pour la création d'un cours",
 })
 export class CreateCourseInput {
-
   @Field({ description: 'Titre du cours' })
   @IsString()
   @IsNotEmpty()

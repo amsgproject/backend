@@ -7,7 +7,7 @@ import { UpdateCourseInput } from './dto/update-course.input';
 export class CoursesService {
   private courses: Course[] = [];
   private nextId = 1;
-    create(createCourseDto: CreateCourseInput) {
+  create(createCourseDto: CreateCourseInput) {
     const course: Course = {
       id: this.nextId++,
       ...createCourseDto,
@@ -22,7 +22,7 @@ export class CoursesService {
   }
 
   findOne(id: number) {
-    const course = this.courses.find(course => course.id === id);
+    const course = this.courses.find((course) => course.id === id);
 
     if (!course) {
       throw new NotFoundException('Cours introuvable');
@@ -38,8 +38,8 @@ export class CoursesService {
   }
 
   remove(id: number) {
-    const course = this.findOne(id);
-    this.courses = this.courses.filter(course => course.id !== id);
+    this.findOne(id);
+    this.courses = this.courses.filter((course) => course.id !== id);
     return { message: 'Cours supprimé avec succès' };
   }
 }
