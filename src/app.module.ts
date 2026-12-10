@@ -26,7 +26,11 @@ import { CoursesModule } from './courses/courses.module';
     }),
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
-      autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
+      // En production l'image n'a pas de dossier src : le schéma reste en mémoire.
+      autoSchemaFile:
+        process.env.NODE_ENV === 'production'
+          ? true
+          : join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       playground: false,
       graphiql: process.env.NODE_ENV !== 'production',

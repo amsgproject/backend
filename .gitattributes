@@ -1,0 +1,5 @@
+# Fins de ligne identiques pour tout le monde (Prettier et ESLint attendent LF).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

@@ -19,16 +19,21 @@ RUN npm ci --omit=dev
 FROM node:24-alpine AS runner
 WORKDIR /app
 
+LABEL org.opencontainers.image.title="time-tracker-api" \
+      org.opencontainers.image.source="https://github.com/ossamve/time-tracker-api"
+
 ENV NODE_ENV=production
+ENV PORT=3000
 
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
 
-# Dossier accessible en écriture pour la génération du schéma GraphQL (src/schema.gql)
-RUN mkdir -p src && chown -R node:node /app/src
-
 USER node
 EXPOSE 3000
+
+# Les migrations tournent au démarrage : laisser le temps de créer le schéma.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD wget -qO- "http://127.0.0.1:${PORT}/health" >/dev/null || exit 1
 
 CMD ["node", "dist/main"]
