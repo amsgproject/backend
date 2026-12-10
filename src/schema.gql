@@ -2,16 +2,67 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
-"""Données d'entrée pour la création d'un utilisateur"""
-input CreateUserInput {
-  """Adresse e-mail unique de l'utilisateur"""
+input AppairerBorneInput {
+  """Code d'appairage affiché à l'administrateur"""
+  code: String!
+}
+
+"""Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
+type Borne {
+  """
+  Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée
+  """
+  codeAppairage: String
+  creeLe: DateTime!
+  derniereActiviteLe: DateTime
+  emplacement: String
+
+  """Activité dans les 2 dernières minutes"""
+  enLigne: Boolean!
+  id: ID!
+  nom: String!
+  statut: StatutBorne!
+}
+
+"""Le code d'appairage n'est renvoyé qu'ici, une seule fois"""
+type BorneAvecCodeAppairage {
+  borne: Borne!
+  codeAppairage: String!
+}
+
+"""Cours (matière) enseigné à l'école"""
+type Course {
+  """Description du cours"""
+  description: String!
+  id: ID!
+
+  """Titre du cours"""
+  title: String!
+}
+
+"""Données d'entrée pour la création d'un cours"""
+input CreateCourseInput {
+  """Description du cours"""
+  description: String!
+
+  """Titre du cours"""
+  title: String!
+}
+
+input CreerBorneInput {
+  emplacement: String
+  nom: String!
+}
+
+"""Création d'un utilisateur"""
+input CreerUtilisateurInput {
   email: String!
+  nom: String!
+  prenom: String!
 
-  """Prénom de l'utilisateur"""
-  firstName: String!
-
-  """Nom de famille de l'utilisateur"""
-  lastName: String!
+  """Réservé au rôle PROFESSEUR"""
+  professeur: FicheProfesseurInput
+  role: Role!
 }
 
 """
@@ -19,54 +70,145 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+input FicheProfesseurInput {
+  """
+  Montant décimal en texte, par exemple "4000.00"
+  """
+  tauxHoraire: String
+  telephone: String
+}
+
+input FiltreUtilisateursInput {
+  actif: Boolean
+  page: Int! = 1
+
+  """Recherche sur le nom, le prénom ou l'e-mail"""
+  recherche: String
+  role: Role
+
+  """Maximum 100"""
+  taillePage: Int! = 20
+}
+
+"""Modification d'un utilisateur (champs optionnels)"""
+input ModifierUtilisateurInput {
+  email: String
+  nom: String
+  prenom: String
+  role: Role
+}
+
 type Mutation {
-  """Créer un nouvel utilisateur"""
-  createUser(createUserInput: CreateUserInput!): User!
+  """Échange un code d'appairage contre un jeton d'appareil"""
+  appairerBorne(entree: AppairerBorneInput!): ResultatAppairage!
 
-  """Supprimer un utilisateur"""
-  removeUser(id: ID!): User!
+  """Désactiver ou réactiver un compte"""
+  changerActivationUtilisateur(actif: Boolean!, id: ID!): Utilisateur!
+  createCourse(data: CreateCourseInput!): Course!
 
-  """Mettre à jour un utilisateur existant"""
-  updateUser(id: ID!, updateUserInput: UpdateUserInput!): User!
+  """Créer une borne ; le code d'appairage est affiché une seule fois"""
+  creerBorne(entree: CreerBorneInput!): BorneAvecCodeAppairage!
+
+  """
+  Créer un compte ; le mot de passe temporaire est renvoyé une seule fois
+  """
+  creerUtilisateur(entree: CreerUtilisateurInput!): ResultatEnvoiIdentifiants!
+  modifierUtilisateur(entree: ModifierUtilisateurInput!, id: ID!): Utilisateur!
+
+  """Nouveau code d'appairage : l'appareil actuel perd son accès"""
+  regenererCodeAppairage(id: ID!): BorneAvecCodeAppairage!
+
+  """Génère un nouveau mot de passe temporaire"""
+  reinitialiserMotDePasseUtilisateur(id: ID!): ResultatEnvoiIdentifiants!
+  removeCourse(id: Int!): Boolean!
+  revoquerBorne(id: ID!): Borne!
+
+  """Suppression logique : la borne est aussi révoquée"""
+  supprimerBorne(id: ID!): Borne!
+
+  """Suppression logique : la ligne reste en base"""
+  supprimerUtilisateur(id: ID!): Utilisateur!
+  updateCourse(data: UpdateCourseInput!, id: Int!): Course!
+}
+
+type PageUtilisateurs {
+  elements: [Utilisateur!]!
+  total: Int!
+}
+
+"""Fiche d'un professeur, liée à son compte"""
+type Professeur {
+  id: ID!
+  telephone: String
 }
 
 type Query {
-  """Récupérer un utilisateur par son identifiant"""
-  user(id: ID!): User!
-
-  """Récupérer la liste de tous les utilisateurs"""
-  users: [User!]!
+  borne(id: ID!): Borne!
+  bornes: [Borne!]!
+  course(id: Int!): Course!
+  courses: [Course!]!
+  utilisateur(id: ID!): Utilisateur!
+  utilisateurs(filtre: FiltreUtilisateursInput): PageUtilisateurs!
 }
 
-"""Données d'entrée pour la mise à jour d'un utilisateur"""
-input UpdateUserInput {
-  """Adresse e-mail unique de l'utilisateur"""
-  email: String
-
-  """Prénom de l'utilisateur"""
-  firstName: String
-
-  """Nom de famille de l'utilisateur"""
-  lastName: String
+"""Le jeton d'appareil n'est renvoyé qu'ici, une seule fois"""
+type ResultatAppairage {
+  borne: Borne!
+  jetonAppareil: String!
 }
 
-"""Utilisateur du système Time Tracker"""
-type User {
-  """Date de création du compte"""
-  createdAt: DateTime!
+"""
+Le mot de passe temporaire est envoyé par courriel et n'est jamais renvoyé par l'API
+"""
+type ResultatEnvoiIdentifiants {
+  """
+  Faux si le courriel n'a pas pu partir : réinitialiser le mot de passe pour réessayer
+  """
+  courrielEnvoye: Boolean!
+  utilisateur: Utilisateur!
+}
 
-  """Adresse e-mail de l'utilisateur"""
+"""Rôle d'un utilisateur (la borne n'est pas un utilisateur)"""
+enum Role {
+  ADMIN
+  GESTIONNAIRE
+  PROFESSEUR
+}
+
+"""
+EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée
+"""
+enum StatutBorne {
+  ACTIVE
+  EN_ATTENTE
+  REVOQUEE
+}
+
+input UpdateCourseInput {
+  """Description du cours"""
+  description: String
+
+  """Titre du cours"""
+  title: String
+}
+
+"""Utilisateur du système"""
+type Utilisateur {
+  """false : compte désactivé, réversible"""
+  actif: Boolean!
+  creeLe: DateTime!
+
+  """true tant que le mot de passe temporaire est en place"""
+  doitChangerMotDePasse: Boolean!
+
+  """Unique parmi les comptes non supprimés"""
   email: String!
-
-  """Prénom de l'utilisateur"""
-  firstName: String!
-
-  """Identifiant unique de l'utilisateur"""
   id: ID!
+  modifieLe: DateTime!
+  nom: String!
+  prenom: String!
 
-  """Nom de famille de l'utilisateur"""
-  lastName: String!
-
-  """Date de dernière mise à jour du compte"""
-  updatedAt: DateTime!
+  """Fiche professeur, uniquement pour le rôle PROFESSEUR"""
+  professeur: Professeur
+  role: Role!
 }
