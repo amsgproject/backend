@@ -7,16 +7,57 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
+interface ParametresScrypt {
+  N: number;
+  r: number;
+  p: number;
+}
+
+/** Paramètres actuels : coût mémoire 128 * N * r = 64 Mio. Les anciens hachés restent vérifiables. */
+const PARAMETRES_ACTUELS: ParametresScrypt = { N: 65536, r: 8, p: 1 };
+/** Format historique `scrypt$sel$cle`, calculé avec les valeurs par défaut de Node. */
+const PARAMETRES_HISTORIQUES: ParametresScrypt = { N: 16384, r: 8, p: 1 };
+
 const deriverCle = (
   secret: string,
   sel: Buffer,
   longueur: number,
+  parametres: ParametresScrypt,
 ): Promise<Buffer> =>
   new Promise((resolve, reject) =>
-    scrypt(secret, sel, longueur, (erreur, cle) =>
-      erreur ? reject(erreur) : resolve(cle),
+    scrypt(
+      secret,
+      sel,
+      longueur,
+      { ...parametres, maxmem: 256 * 1024 * 1024 },
+      (erreur, cle) => (erreur ? reject(erreur) : resolve(cle)),
     ),
   );
+
+interface HacheDecode {
+  parametres: ParametresScrypt;
+  sel: string;
+  cle: string;
+}
+
+/** Lit `scrypt$N$r$p$sel$cle` (actuel) ou `scrypt$sel$cle` (historique). */
+const decoder = (hache: string): HacheDecode | null => {
+  const [algorithme, ...champs] = hache.split('$');
+  if (algorithme !== ALGORITHME) return null;
+  if (champs.length === 2) {
+    return {
+      parametres: PARAMETRES_HISTORIQUES,
+      sel: champs[0],
+      cle: champs[1],
+    };
+  }
+  if (champs.length !== 5) return null;
+  const [N, r, p, sel, cle] = champs;
+  const parametres = { N: Number(N), r: Number(r), p: Number(p) };
+  if (Object.values(parametres).some((v) => !Number.isInteger(v) || v < 1))
+    return null;
+  return { parametres, sel, cle };
+};
 
 const LONGUEUR_SEL = 16;
 const LONGUEUR_CLE = 64;
@@ -33,9 +74,32 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 export class ServiceHachage {
   async hacher(motDePasse: string): Promise<string> {
     const sel = randomBytes(LONGUEUR_SEL);
-    const cle = await deriverCle(motDePasse, sel, LONGUEUR_CLE);
-    return [ALGORITHME, sel.toString('base64'), cle.toString('base64')].join(
-      '$',
+    const cle = await deriverCle(
+      motDePasse,
+      sel,
+      LONGUEUR_CLE,
+      PARAMETRES_ACTUELS,
+    );
+    const { N, r, p } = PARAMETRES_ACTUELS;
+    return [
+      ALGORITHME,
+      N,
+      r,
+      p,
+      sel.toString('base64'),
+      cle.toString('base64'),
+    ].join('$');
+  }
+
+  /** Vrai si le haché a été calculé avec d'anciens paramètres : à recalculer après une connexion réussie. */
+  doitEtreRehache(motDePasseHache: string): boolean {
+    const decode = decoder(motDePasseHache);
+    return (
+      !decode ||
+      Object.entries(PARAMETRES_ACTUELS).some(
+        ([cle, valeur]) =>
+          decode.parametres[cle as keyof ParametresScrypt] !== valeur,
+      )
     );
   }
 
@@ -43,14 +107,15 @@ export class ServiceHachage {
     motDePasse: string,
     motDePasseHache: string,
   ): Promise<boolean> {
-    const [algorithme, sel, cle] = motDePasseHache.split('$');
-    if (algorithme !== ALGORITHME || !sel || !cle) return false;
+    const decode = decoder(motDePasseHache);
+    if (!decode?.sel || !decode.cle) return false;
 
-    const attendue = Buffer.from(cle, 'base64');
+    const attendue = Buffer.from(decode.cle, 'base64');
     const calculee = await deriverCle(
       motDePasse,
-      Buffer.from(sel, 'base64'),
+      Buffer.from(decode.sel, 'base64'),
       attendue.length,
+      decode.parametres,
     );
     return timingSafeEqual(attendue, calculee);
   }

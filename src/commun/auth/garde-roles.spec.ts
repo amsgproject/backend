@@ -1,12 +1,7 @@
-import {
-  ExecutionContext,
-  ForbiddenException,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { ADMIN_DEVELOPPEMENT, GardeRoles } from './garde-roles';
+import { GardeRoles } from './garde-roles';
 import { Role } from './role.enum';
 import { UtilisateurAuthentifie } from './utilisateur-authentifie';
 
@@ -21,18 +16,10 @@ describe('GardeRoles', () => {
     } as unknown as ExecutionContext;
   };
 
-  const creerGarde = (
-    rolesRequis: Role[] | undefined,
-    environnement: Record<string, string> = {},
-  ) => {
-    const reflecteur = {
+  const creerGarde = (rolesRequis: Role[] | undefined) =>
+    new GardeRoles({
       getAllAndOverride: () => rolesRequis,
-    } as unknown as Reflector;
-    const configuration = {
-      get: (cle: string) => environnement[cle],
-    } as unknown as ConfigService;
-    return new GardeRoles(reflecteur, configuration);
-  };
+    } as unknown as Reflector);
 
   afterEach(() => jest.restoreAllMocks());
 
@@ -55,44 +42,13 @@ describe('GardeRoles', () => {
 
       expect(() =>
         creerGarde([Role.ADMIN]).canActivate(contexteAvec(requete)),
-      ).toThrow(ForbiddenException);
+      ).toThrow(expect.objectContaining({ status: 403 }));
     },
   );
 
-  it("refuse sans utilisateur quand l'authentification n'est pas simulée", () => {
+  it("refuse sans utilisateur authentifié (l'authentification n'a pas eu lieu)", () => {
     expect(() =>
       creerGarde([Role.ADMIN]).canActivate(contexteAvec({})),
-    ).toThrow(UnauthorizedException);
-  });
-
-  it('simule un administrateur avec AUTH_DISABLED=true hors production', () => {
-    const requete: { utilisateur?: UtilisateurAuthentifie } = {};
-    const garde = creerGarde([Role.ADMIN], {
-      AUTH_DISABLED: 'true',
-      NODE_ENV: 'development',
-    });
-
-    expect(garde.canActivate(contexteAvec(requete))).toBe(true);
-    expect(requete.utilisateur).toEqual(ADMIN_DEVELOPPEMENT);
-  });
-
-  it('ignore AUTH_DISABLED en production', () => {
-    const garde = creerGarde([Role.ADMIN], {
-      AUTH_DISABLED: 'true',
-      NODE_ENV: 'production',
-    });
-
-    expect(() => garde.canActivate(contexteAvec({}))).toThrow(
-      UnauthorizedException,
-    );
-  });
-
-  it("ne remplace pas un utilisateur déjà authentifié par l'administrateur simulé", () => {
-    const requete = { utilisateur: { id: 'prof', role: Role.PROFESSEUR } };
-    const garde = creerGarde([Role.ADMIN], { AUTH_DISABLED: 'true' });
-
-    expect(() => garde.canActivate(contexteAvec(requete))).toThrow(
-      ForbiddenException,
-    );
+    ).toThrow(expect.objectContaining({ status: 401 }));
   });
 });

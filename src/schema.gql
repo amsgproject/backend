@@ -30,6 +30,11 @@ type BorneAvecCodeAppairage {
   codeAppairage: String!
 }
 
+input ConnexionInput {
+  email: String!
+  motDePasse: String!
+}
+
 """Cours (matière) enseigné à l'école"""
 type Course {
   """Description du cours"""
@@ -104,6 +109,12 @@ type Mutation {
 
   """Désactiver ou réactiver un compte"""
   changerActivationUtilisateur(actif: Boolean!, id: ID!): Utilisateur!
+
+  """
+  Change son mot de passe ; l'ancien n'est requis que hors premier changement. Les autres sessions sont fermées, celle-ci reste ouverte
+  """
+  changerMonMotDePasse(ancienMotDePasse: String, nouveauMotDePasse: String!): ResultatConnexion!
+  connexion(entree: ConnexionInput!): ResultatConnexion!
   createCourse(data: CreateCourseInput!): Course!
 
   """Créer une borne ; le code d'appairage est affiché une seule fois"""
@@ -113,10 +124,18 @@ type Mutation {
   Créer un compte ; le mot de passe temporaire est renvoyé une seule fois
   """
   creerUtilisateur(entree: CreerUtilisateurInput!): ResultatEnvoiIdentifiants!
+  deconnexion: Boolean!
+
+  """Répond toujours true : ne révèle pas si le compte existe"""
+  demanderReinitialisationMotDePasse(email: String!): Boolean!
   modifierUtilisateur(entree: ModifierUtilisateurInput!, id: ID!): Utilisateur!
+
+  """Renouvelle la session à partir du cookie de rafraîchissement"""
+  rafraichirSession: ResultatConnexion!
 
   """Nouveau code d'appairage : l'appareil actuel perd son accès"""
   regenererCodeAppairage(id: ID!): BorneAvecCodeAppairage!
+  reinitialiserMotDePasse(jeton: String!, nouveauMotDePasse: String!): Boolean!
 
   """Génère un nouveau mot de passe temporaire"""
   reinitialiserMotDePasseUtilisateur(id: ID!): ResultatEnvoiIdentifiants!
@@ -147,7 +166,12 @@ type Query {
   bornes: [Borne!]!
   course(id: Int!): Course!
   courses: [Course!]!
+
+  """L'utilisateur connecté"""
+  moi: Utilisateur!
   utilisateur(id: ID!): Utilisateur!
+
+  """Liste des comptes ; un gestionnaire ne voit que les professeurs"""
   utilisateurs(filtre: FiltreUtilisateursInput): PageUtilisateurs!
 }
 
@@ -155,6 +179,15 @@ type Query {
 type ResultatAppairage {
   borne: Borne!
   jetonAppareil: String!
+}
+
+type ResultatConnexion {
+  """JWT d'accès, à garder en mémoire (jamais en stockage local)"""
+  accessToken: String!
+
+  """Durée de validité du jeton d'accès, en secondes"""
+  expireDans: Int!
+  utilisateur: Utilisateur!
 }
 
 """
@@ -206,6 +239,11 @@ type Utilisateur {
   id: ID!
   modifieLe: DateTime!
   nom: String!
+
+  """
+  Droits (règles CASL, JSON) : sert à masquer les actions interdites, l’API refuse de toute façon
+  """
+  permissions: String!
   prenom: String!
 
   """Fiche professeur, uniquement pour le rôle PROFESSEUR"""

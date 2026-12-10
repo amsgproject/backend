@@ -34,6 +34,7 @@ export class UtilisateursResolver {
     private readonly professeurs: ProfesseursRepository,
   ) {}
 
+  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
   @ResolveField(() => Professeur, {
     nullable: true,
     description: 'Fiche professeur, uniquement pour le rôle PROFESSEUR',
@@ -54,17 +55,27 @@ export class UtilisateursResolver {
     return this.utilisateurs.creer(entree);
   }
 
-  @Query(() => PageUtilisateurs, { name: 'utilisateurs' })
+  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
+  @Query(() => PageUtilisateurs, {
+    name: 'utilisateurs',
+    description:
+      'Liste des comptes ; un gestionnaire ne voit que les professeurs',
+  })
   lister(
+    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
     @Args('filtre', { nullable: true })
     filtre: FiltreUtilisateursInput = new FiltreUtilisateursInput(),
   ): Promise<PageUtilisateurs> {
-    return this.utilisateurs.lister(filtre);
+    return this.utilisateurs.listerPour(acteur.role, filtre);
   }
 
+  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
   @Query(() => Utilisateur, { name: 'utilisateur' })
-  trouver(@Args('id', { type: () => ID }) id: string): Promise<Utilisateur> {
-    return this.utilisateurs.trouver(id);
+  trouver(
+    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Utilisateur> {
+    return this.utilisateurs.trouverPour(acteur.role, id);
   }
 
   @Mutation(() => Utilisateur)

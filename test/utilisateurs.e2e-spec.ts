@@ -1,11 +1,16 @@
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
 import { GraphQLModule } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
 import { formaterErreurGraphql } from './../src/commun/erreurs/formater-erreur-graphql';
+import { ConfigurationAuthentification } from './../src/authentification/configuration-authentification';
+import { GardeAuthentification } from './../src/authentification/garde-authentification';
+import { JetonsService } from './../src/authentification/jetons.service';
 import { GardeRoles } from './../src/commun/auth/garde-roles';
 import { Role } from './../src/commun/auth/role.enum';
 import { ProfesseursRepository } from './../src/professeurs/professeurs.repository';
@@ -37,29 +42,38 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
   const professeurs = { trouverParUtilisateurId: jest.fn() };
   const service = {
     creer: jest.fn(),
-    lister: jest.fn(),
-    trouver: jest.fn(),
+    listerPour: jest.fn(),
+    trouverPour: jest.fn(),
     modifier: jest.fn(),
     changerActivation: jest.fn(),
     supprimer: jest.fn(),
     reinitialiserMotDePasse: jest.fn(),
+    trouverActif: jest.fn(),
   };
 
-  const demarrer = async (environnement: Record<string, string>) => {
-    Object.assign(process.env, environnement);
+  let jeton: string | undefined;
+
+  const demarrer = async (role?: Role) => {
     const module = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true }),
+        JwtModule.register({}),
         GraphQLModule.forRoot<ApolloDriverConfig>({
           driver: ApolloDriver,
           autoSchemaFile: true,
-          context: ({ req }: { req: unknown }) => ({ req }),
+          context: ({ req, res }: { req: unknown; res: unknown }) => ({
+            req,
+            res,
+          }),
           formatError: formaterErreurGraphql,
         }),
       ],
       providers: [
         UtilisateursResolver,
         GardeRoles,
+        ConfigurationAuthentification,
+        JetonsService,
+        { provide: APP_GUARD, useClass: GardeAuthentification },
         { provide: UtilisateursService, useValue: service },
         { provide: ProfesseursRepository, useValue: professeurs },
       ],
@@ -73,30 +87,39 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
       }),
     );
     await app.init();
+
+    jeton = undefined;
+    if (role) {
+      service.trouverActif.mockResolvedValue({
+        id: 'acteur',
+        role,
+        actif: true,
+        doitChangerMotDePasse: false,
+        sessionsValidesDepuis: null,
+      } as never);
+      jeton = await module.get(JetonsService).signerAcces('acteur');
+    }
   };
 
   const envoyer = async (
     query: string,
     variables: object,
   ): Promise<ReponseGraphql> => {
-    const reponse = await request(app.getHttpServer())
-      .post('/graphql')
-      .send({ query, variables });
+    const requete = request(app.getHttpServer()).post('/graphql');
+    if (jeton) requete.set('Authorization', `Bearer ${jeton}`);
+    const reponse = await requete.send({ query, variables });
     return reponse.body as ReponseGraphql;
   };
 
   afterEach(async () => {
     await app.close();
     jest.resetAllMocks();
-    delete process.env.AUTH_DISABLED;
   });
 
-  describe('sans authentification en production', () => {
-    beforeEach(() =>
-      demarrer({ AUTH_DISABLED: 'true', NODE_ENV: 'production' }),
-    );
+  describe('sans connexion', () => {
+    beforeEach(() => demarrer());
 
-    it('refuse toute action ADMIN', async () => {
+    it('refuse toute action', async () => {
       const reponse = await envoyer(MUTATION_CREATION, {
         entree: entreeValide,
       });
@@ -105,10 +128,23 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
     });
   });
 
-  describe('avec administrateur simulé (développement)', () => {
-    beforeEach(() =>
-      demarrer({ AUTH_DISABLED: 'true', NODE_ENV: 'development' }),
-    );
+  describe.each([Role.PROFESSEUR, Role.GESTIONNAIRE])(
+    'connecté en tant que %s',
+    (role) => {
+      beforeEach(() => demarrer(role));
+
+      it('refuse une action ADMIN', async () => {
+        const reponse = await envoyer(MUTATION_CREATION, {
+          entree: entreeValide,
+        });
+        expect(reponse.errors?.[0].extensions.code).toBe('INTERDIT');
+        expect(service.creer).not.toHaveBeenCalled();
+      });
+    },
+  );
+
+  describe('connecté en tant qu’administrateur', () => {
+    beforeEach(() => demarrer(Role.ADMIN));
 
     it('crée un utilisateur et normalise e-mail et prénom', async () => {
       service.creer.mockResolvedValue({
@@ -154,7 +190,7 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
       );
 
       expect(reponse.errors).toBeDefined();
-      expect(service.lister).not.toHaveBeenCalled();
+      expect(service.listerPour).not.toHaveBeenCalled();
     });
 
     it("renvoie la fiche professeur d'un professeur et rien pour un gestionnaire", async () => {
@@ -162,11 +198,11 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
         id: 'f1',
         telephone: '770001122',
       } as never);
-      service.trouver.mockResolvedValueOnce({
+      service.trouverPour.mockResolvedValueOnce({
         id: 'u1',
         role: Role.PROFESSEUR,
       } as never);
-      service.trouver.mockResolvedValueOnce({
+      service.trouverPour.mockResolvedValueOnce({
         id: 'u2',
         role: Role.GESTIONNAIRE,
       } as never);

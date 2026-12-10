@@ -1,3 +1,4 @@
+import { randomBytes, scryptSync } from 'node:crypto';
 import { ServiceHachage } from './service-hachage';
 
 describe('ServiceHachage', () => {
@@ -19,14 +20,34 @@ describe('ServiceHachage', () => {
       await expect(service.verifier('autre', hache)).resolves.toBe(false);
     });
 
-    it.each(['', 'inconnu', 'bcrypt$a$b', 'scrypt$seulement'])(
-      'refuse proprement un haché invalide : "%s"',
-      async (hacheInvalide) => {
-        await expect(
-          service.verifier('Secret123', hacheInvalide),
-        ).resolves.toBe(false);
-      },
-    );
+    it('écrit les paramètres dans le haché (format versionné)', async () => {
+      const hache = await service.hacher('Secret123');
+
+      expect(hache).toMatch(/^scrypt\$65536\$8\$1\$/);
+      expect(service.doitEtreRehache(hache)).toBe(false);
+    });
+
+    it("vérifie encore l'ancien format et demande son ré-hachage", async () => {
+      const sel = randomBytes(16);
+      const cle = scryptSync('Ancien123', sel, 64);
+      const ancien = `scrypt$${sel.toString('base64')}$${cle.toString('base64')}`;
+
+      await expect(service.verifier('Ancien123', ancien)).resolves.toBe(true);
+      await expect(service.verifier('autre', ancien)).resolves.toBe(false);
+      expect(service.doitEtreRehache(ancien)).toBe(true);
+    });
+
+    it.each([
+      '',
+      'inconnu',
+      'bcrypt$a$b',
+      'scrypt$seulement',
+      'scrypt$0$8$1$c2Vs$Y2xl',
+    ])('refuse proprement un haché invalide : "%s"', async (hacheInvalide) => {
+      await expect(service.verifier('Secret123', hacheInvalide)).resolves.toBe(
+        false,
+      );
+    });
   });
 
   describe('codes et jetons', () => {

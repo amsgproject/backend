@@ -2,13 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { GestionnaireTransaction } from '../commun/base-de-donnees/gestionnaire-transaction';
 import { Role } from '../commun/auth/role.enum';
+import { erreur } from '../commun/erreurs/catalogue-erreurs';
 import {
-  CodeErreur,
-  conflit,
   contrainteViolee,
   estViolationUnicite,
-  interdit,
-  introuvable,
 } from '../commun/erreurs/erreurs';
 import { ServiceCourriel } from '../commun/courriel/service-courriel';
 import { ServiceHachage } from '../commun/securite/service-hachage';
@@ -39,10 +36,7 @@ export class UtilisateursService {
     entree: CreerUtilisateurInput,
   ): Promise<ResultatEnvoiIdentifiants> {
     if (entree.professeur && entree.role !== Role.PROFESSEUR) {
-      throw interdit(
-        CodeErreur.FicheProfesseurInterdite,
-        'La fiche professeur est réservée au rôle PROFESSEUR',
-      );
+      throw erreur('FICHE_PROFESSEUR_INTERDITE');
     }
     await this.verifierEmailLibre(entree.email);
     await this.verifierTelephoneLibre(entree.professeur?.telephone);
@@ -90,6 +84,23 @@ export class UtilisateursService {
     return this.utilisateurs.lister(filtre);
   }
 
+  /** L'administrateur voit tous les comptes ; les autres rôles autorisés seulement les professeurs. */
+  listerPour(
+    role: Role,
+    filtre: FiltreUtilisateursInput,
+  ): Promise<PageUtilisateurs> {
+    if (role !== Role.ADMIN) filtre.role = Role.PROFESSEUR;
+    return this.lister(filtre);
+  }
+
+  async trouverPour(role: Role, id: string): Promise<Utilisateur> {
+    const utilisateur = await this.trouver(id);
+    if (role !== Role.ADMIN && utilisateur.role !== Role.PROFESSEUR) {
+      throw this.utilisateurIntrouvable();
+    }
+    return utilisateur;
+  }
+
   async trouver(id: string): Promise<Utilisateur> {
     const utilisateur = await this.utilisateurs.trouverParId(id);
     if (!utilisateur) throw this.utilisateurIntrouvable();
@@ -101,6 +112,44 @@ export class UtilisateursService {
     return this.utilisateurs.trouverParEmailAvecMotDePasse(
       email.trim().toLowerCase(),
     );
+  }
+
+  trouverPourConnexionParId(id: string): Promise<Utilisateur | null> {
+    return this.utilisateurs.trouverParIdAvecMotDePasse(id);
+  }
+
+  /** Compte actif correspondant à cette adresse (mot de passe oublié). */
+  async trouverActifParEmail(email: string): Promise<Utilisateur | null> {
+    const utilisateur = await this.utilisateurs.trouverParEmail(
+      email.trim().toLowerCase(),
+    );
+    return utilisateur?.actif ? utilisateur : null;
+  }
+
+  /** Compte utilisable pour une session : existant (non supprimé) et actif. */
+  async trouverActif(id: string): Promise<Utilisateur | null> {
+    const utilisateur = await this.utilisateurs.trouverParId(id);
+    return utilisateur?.actif ? utilisateur : null;
+  }
+
+  enregistrerEchecConnexion(id: string): Promise<number> {
+    return this.utilisateurs.incrementerEchecsConnexion(id);
+  }
+
+  verrouillerConnexion(id: string, jusqua: Date): Promise<void> {
+    return this.utilisateurs.verrouiller(id, jusqua);
+  }
+
+  enregistrerConnexionReussie(id: string): Promise<void> {
+    return this.utilisateurs.reinitialiserEchecsConnexion(id);
+  }
+
+  remplacerMotDePasseHache(id: string, motDePasseHache: string): Promise<void> {
+    return this.utilisateurs.remplacerMotDePasseHache(id, motDePasseHache);
+  }
+
+  compterAdminsActifs(): Promise<number> {
+    return this.utilisateurs.compterAdminsActifs();
   }
 
   async modifier(
@@ -151,6 +200,7 @@ export class UtilisateursService {
         await this.verifierRetraitAdminPossible(existant, acteurId, manager);
 
       existant.actif = actif;
+      if (!actif) await this.utilisateurs.invaliderSessions(id, manager);
       return this.utilisateurs.sauvegarder(existant, manager);
     });
 
@@ -167,6 +217,7 @@ export class UtilisateursService {
 
       existant.actif = false;
       await this.utilisateurs.sauvegarder(existant, manager);
+      await this.utilisateurs.invaliderSessions(id, manager);
       await this.professeurs.supprimerLogiquementParUtilisateurId(id, manager);
       await this.utilisateurs.supprimerLogiquement(existant, manager);
       return existant;
@@ -263,20 +314,14 @@ export class UtilisateursService {
     manager: EntityManager,
   ): Promise<void> {
     if (utilisateur.id === acteurId) {
-      throw interdit(
-        CodeErreur.ActionSurSoiInterdite,
-        'Vous ne pouvez pas effectuer cette action sur votre propre compte',
-      );
+      throw erreur('ACTION_SUR_SOI_INTERDITE');
     }
     if (utilisateur.role !== Role.ADMIN || !utilisateur.actif) return;
 
     const adminsActifs =
       await this.utilisateurs.verrouillerAdminsActifs(manager);
     if (adminsActifs.length <= 1) {
-      throw interdit(
-        CodeErreur.DernierAdmin,
-        'Il doit rester au moins un administrateur actif',
-      );
+      throw erreur('DERNIER_ADMIN');
     }
   }
 
@@ -318,10 +363,7 @@ export class UtilisateursService {
   }
 
   private utilisateurIntrouvable() {
-    return introuvable(
-      CodeErreur.UtilisateurIntrouvable,
-      'Utilisateur introuvable',
-    );
+    return erreur('UTILISATEUR_INTROUVABLE');
   }
 
   private async verifierTelephoneLibre(telephone?: string): Promise<void> {
@@ -331,16 +373,10 @@ export class UtilisateursService {
   }
 
   private telephoneDejaUtilise(telephone: string) {
-    return conflit(
-      CodeErreur.TelephoneDejaUtilise,
-      `Le numéro de téléphone "${telephone}" est déjà utilisé par un autre professeur`,
-    );
+    return erreur('TELEPHONE_DEJA_UTILISE');
   }
 
   private emailDejaUtilise(email: string) {
-    return conflit(
-      CodeErreur.EmailDejaUtilise,
-      `Un utilisateur avec l'adresse e-mail "${email}" existe déjà`,
-    );
+    return erreur('EMAIL_DEJA_UTILISE');
   }
 }

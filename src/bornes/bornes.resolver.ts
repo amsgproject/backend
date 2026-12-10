@@ -8,9 +8,11 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
+import { Public } from '../commun/auth/decorateurs-acces';
 import { GardeRoles } from '../commun/auth/garde-roles';
 import { Role } from '../commun/auth/role.enum';
 import { Roles } from '../commun/auth/roles.decorateur';
+import { LIMITES } from '../commun/debit/limites';
 import { BornesService } from './bornes.service';
 import {
   AppairerBorneInput,
@@ -19,6 +21,7 @@ import {
   ResultatAppairage,
 } from './dto/bornes.dto';
 import { Borne } from './entities/borne.entity';
+import { Throttle } from '@nestjs/throttler';
 
 @Resolver(() => Borne)
 @UseGuards(GardeRoles)
@@ -84,11 +87,13 @@ export class BornesResolver {
   }
 }
 
-/** Sans garde : c'est l'appareil lui-même, sans utilisateur, qui s'appaire avec le code. */
+/** Publique : c'est l'appareil lui-même, sans utilisateur, qui s'appaire avec le code (tentatives limitées, RG-B02). */
 @Resolver()
 export class AppairageBorneResolver {
   constructor(private readonly bornes: BornesService) {}
 
+  @Public()
+  @Throttle(LIMITES.appairerBorne)
   @Mutation(() => ResultatAppairage, {
     description: "Échange un code d'appairage contre un jeton d'appareil",
   })

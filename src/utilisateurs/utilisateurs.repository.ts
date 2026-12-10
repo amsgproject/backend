@@ -52,6 +52,14 @@ export class UtilisateursRepository {
       .getOne();
   }
 
+  trouverParIdAvecMotDePasse(id: string): Promise<Utilisateur | null> {
+    return this.depot
+      .createQueryBuilder('u')
+      .addSelect('u.motDePasseHache')
+      .where('u.id = :id', { id })
+      .getOne();
+  }
+
   async lister(
     filtre: FiltreUtilisateursInput,
   ): Promise<{ elements: Utilisateur[]; total: number }> {
@@ -94,12 +102,58 @@ export class UtilisateursRepository {
     await manager.getRepository(Utilisateur).softRemove(utilisateur);
   }
 
+  /** Changer le mot de passe coupe toutes les sessions existantes du compte. */
   async mettreAJourMotDePasse(
     id: string,
     motDePasseHache: string,
     doitChangerMotDePasse: boolean,
   ): Promise<void> {
-    await this.depot.update(id, { motDePasseHache, doitChangerMotDePasse });
+    await this.depot.update(id, {
+      motDePasseHache,
+      doitChangerMotDePasse,
+      echecsConnexion: 0,
+      verrouilleJusqua: null,
+      sessionsValidesDepuis: () => 'now()',
+    });
+  }
+
+  /** Remplace un haché obsolète sans toucher aux sessions. */
+  async remplacerMotDePasseHache(
+    id: string,
+    motDePasseHache: string,
+  ): Promise<void> {
+    await this.depot.update(id, { motDePasseHache });
+  }
+
+  async invaliderSessions(id: string, manager?: EntityManager): Promise<void> {
+    await this.depotDe(manager).update(id, {
+      sessionsValidesDepuis: () => 'now()',
+    });
+  }
+
+  /** Incrémentation atomique du compteur d'échecs ; renvoie la nouvelle valeur. */
+  async incrementerEchecsConnexion(id: string): Promise<number> {
+    await this.depot.increment({ id }, 'echecsConnexion', 1);
+    const utilisateur = await this.depot.findOne({
+      where: { id },
+      select: { id: true, echecsConnexion: true },
+    });
+    return utilisateur?.echecsConnexion ?? 0;
+  }
+
+  async verrouiller(id: string, jusqua: Date): Promise<void> {
+    await this.depot.update(id, {
+      echecsConnexion: 0,
+      verrouilleJusqua: jusqua,
+    });
+  }
+
+  async reinitialiserEchecsConnexion(id: string): Promise<void> {
+    await this.depot.update(id, { echecsConnexion: 0, verrouilleJusqua: null });
+  }
+
+  compterAdminsActifs(): Promise<number> {
+    return this.depot.countBy({ role: Role.ADMIN, actif: true });
   }
 
   /** Verrouille les administrateurs actifs pour que deux retraits simultanés ne vident pas le rôle. */

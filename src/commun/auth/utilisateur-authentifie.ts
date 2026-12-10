@@ -10,6 +10,7 @@ export interface UtilisateurAuthentifie {
 
 export interface RequeteAuthentifiee {
   utilisateur?: UtilisateurAuthentifie;
+  headers?: { authorization?: string };
 }
 
 export const requeteDu = (contexte: ExecutionContext): RequeteAuthentifiee =>

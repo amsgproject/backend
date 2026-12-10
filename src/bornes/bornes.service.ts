@@ -1,11 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GestionnaireTransaction } from '../commun/base-de-donnees/gestionnaire-transaction';
-import {
-  CodeErreur,
-  conflit,
-  introuvable,
-  requeteInvalide,
-} from '../commun/erreurs/erreurs';
+import { erreur } from '../commun/erreurs/catalogue-erreurs';
 import { ServiceChiffrement } from '../commun/securite/service-chiffrement';
 import { ServiceHachage } from '../commun/securite/service-hachage';
 import { Horloge } from '../commun/temps/horloge';
@@ -153,21 +148,15 @@ export class BornesService {
   }
 
   private borneIntrouvable() {
-    return introuvable(CodeErreur.BorneIntrouvable, 'Borne introuvable');
+    return erreur('BORNE_INTROUVABLE');
   }
 
   private borneRevoquee() {
-    return conflit(
-      CodeErreur.BorneRevoquee,
-      'Cette borne est révoquée : créez-en une nouvelle',
-    );
+    return erreur('BORNE_REVOQUEE');
   }
 
   /** Même message pour un code faux ou déjà utilisé : on ne renseigne pas un attaquant. */
   private codeInvalide() {
-    return requeteInvalide(
-      CodeErreur.CodeAppairageInvalide,
-      "Code d'appairage invalide ou déjà utilisé",
-    );
+    return erreur('CODE_APPAIRAGE_INVALIDE');
   }
 }

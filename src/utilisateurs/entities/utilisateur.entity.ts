@@ -56,6 +56,20 @@ export class Utilisateur {
   })
   doitChangerMotDePasse: boolean;
 
+  @Column({ name: 'echecs_connexion', type: 'int', default: 0 })
+  echecsConnexion: number;
+
+  @Column({ name: 'verrouille_jusqua', type: 'timestamptz', nullable: true })
+  verrouilleJusqua: Date | null;
+
+  /** Tout jeton émis avant cette date est refusé : coupe d'un coup toutes les sessions du compte. */
+  @Column({
+    name: 'sessions_valides_depuis',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  sessionsValidesDepuis: Date | null;
+
   @CreateDateColumn({ name: 'cree_le' })
   @Field()
   creeLe: Date;

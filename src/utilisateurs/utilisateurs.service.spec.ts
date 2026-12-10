@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Role } from '../commun/auth/role.enum';
-import { CodeErreur } from '../commun/erreurs/erreurs';
 import { ProfesseursRepository } from '../professeurs/professeurs.repository';
 import { ServiceCourriel } from '../commun/courriel/service-courriel';
 import { ServiceHachage } from '../commun/securite/service-hachage';
@@ -63,6 +62,7 @@ describe('UtilisateursService', () => {
       supprimerLogiquement: jest.fn(),
       mettreAJourMotDePasse: jest.fn(),
       verrouillerAdminsActifs: jest.fn(),
+      invaliderSessions: jest.fn(),
     } as unknown as jest.Mocked<UtilisateursRepository>;
     professeurs = {
       creer: jest.fn(),
@@ -102,7 +102,7 @@ describe('UtilisateursService', () => {
           }),
         ),
       ).rejects.toMatchObject({
-        response: { code: CodeErreur.TelephoneDejaUtilise },
+        response: { code: 'TELEPHONE_DEJA_UTILISE' },
       });
       expect(utilisateurs.creer).not.toHaveBeenCalled();
     });
@@ -123,7 +123,7 @@ describe('UtilisateursService', () => {
           }),
         ),
       ).rejects.toMatchObject({
-        response: { code: CodeErreur.TelephoneDejaUtilise },
+        response: { code: 'TELEPHONE_DEJA_UTILISE' },
       });
     });
 
@@ -184,7 +184,7 @@ describe('UtilisateursService', () => {
 
       await expect(echec).rejects.toBeInstanceOf(ForbiddenException);
       await expect(echec).rejects.toMatchObject({
-        response: { code: CodeErreur.FicheProfesseurInterdite },
+        response: { code: 'FICHE_PROFESSEUR_INTERDITE' },
       });
       expect(utilisateurs.creer).not.toHaveBeenCalled();
     });
@@ -202,7 +202,7 @@ describe('UtilisateursService', () => {
       utilisateurs.creer.mockRejectedValue({ driverError: { code: '23505' } });
 
       await expect(service.creer(uneEntree())).rejects.toMatchObject({
-        response: { code: CodeErreur.EmailDejaUtilise },
+        response: { code: 'EMAIL_DEJA_UTILISE' },
       });
     });
 
@@ -227,6 +227,55 @@ describe('UtilisateursService', () => {
 
       expect(utilisateurs.lister).toHaveBeenCalledWith(filtre);
       expect(page.total).toBe(1);
+    });
+
+    it('limite un gestionnaire à la liste des professeurs', async () => {
+      utilisateurs.lister.mockResolvedValue({ elements: [], total: 0 });
+      const filtre = Object.assign(new FiltreUtilisateursInput(), {
+        role: Role.ADMIN,
+      });
+
+      await service.listerPour(Role.GESTIONNAIRE, filtre);
+
+      expect(utilisateurs.lister).toHaveBeenCalledWith(
+        expect.objectContaining({ role: Role.PROFESSEUR }),
+      );
+    });
+
+    it("laisse l'administrateur filtrer tous les rôles", async () => {
+      utilisateurs.lister.mockResolvedValue({ elements: [], total: 0 });
+      const filtre = Object.assign(new FiltreUtilisateursInput(), {
+        role: Role.GESTIONNAIRE,
+      });
+
+      await service.listerPour(Role.ADMIN, filtre);
+
+      expect(utilisateurs.lister).toHaveBeenCalledWith(
+        expect.objectContaining({ role: Role.GESTIONNAIRE }),
+      );
+    });
+
+    it('cache un compte non professeur à un gestionnaire', async () => {
+      utilisateurs.trouverParId.mockResolvedValue(
+        unUtilisateur({ role: Role.ADMIN }),
+      );
+
+      await expect(
+        service.trouverPour(Role.GESTIONNAIRE, 'u1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.trouverPour(Role.ADMIN, 'u1'),
+      ).resolves.toMatchObject({ id: 'u1' });
+    });
+
+    it('montre un professeur à un gestionnaire', async () => {
+      utilisateurs.trouverParId.mockResolvedValue(
+        unUtilisateur({ role: Role.PROFESSEUR }),
+      );
+
+      await expect(
+        service.trouverPour(Role.GESTIONNAIRE, 'u1'),
+      ).resolves.toMatchObject({ id: 'u1' });
     });
 
     it('renvoie un utilisateur existant', async () => {
@@ -275,7 +324,7 @@ describe('UtilisateursService', () => {
       await expect(
         service.modifier('u1', { email: 'pris@ecole.sn' }, ACTEUR),
       ).rejects.toMatchObject({
-        response: { code: CodeErreur.EmailDejaUtilise },
+        response: { code: 'EMAIL_DEJA_UTILISE' },
       });
     });
 
@@ -307,7 +356,7 @@ describe('UtilisateursService', () => {
       await expect(
         service.modifier('u1', { role: Role.GESTIONNAIRE }, ACTEUR),
       ).rejects.toMatchObject({
-        response: { code: CodeErreur.DernierAdmin },
+        response: { code: 'DERNIER_ADMIN' },
       });
     });
   });
@@ -332,7 +381,7 @@ describe('UtilisateursService', () => {
       await expect(
         service.changerActivation(ACTEUR, false, ACTEUR),
       ).rejects.toMatchObject({
-        response: { code: CodeErreur.ActionSurSoiInterdite },
+        response: { code: 'ACTION_SUR_SOI_INTERDITE' },
       });
     });
 
@@ -344,7 +393,7 @@ describe('UtilisateursService', () => {
       await expect(
         service.changerActivation('u1', false, ACTEUR),
       ).rejects.toMatchObject({
-        response: { code: CodeErreur.DernierAdmin },
+        response: { code: 'DERNIER_ADMIN' },
       });
     });
 
@@ -406,7 +455,7 @@ describe('UtilisateursService', () => {
       utilisateurs.verrouillerAdminsActifs.mockResolvedValue([admin]);
 
       await expect(service.supprimer('u1', ACTEUR)).rejects.toMatchObject({
-        response: { code: CodeErreur.DernierAdmin },
+        response: { code: 'DERNIER_ADMIN' },
       });
     });
 
@@ -449,6 +498,6 @@ describe('UtilisateursService', () => {
 
     const erreur = await service.trouver('x').catch((e) => e);
 
-    expect(codeErreur(erreur)).toBe(CodeErreur.UtilisateurIntrouvable);
+    expect(codeErreur(erreur)).toBe('UTILISATEUR_INTROUVABLE');
   });
 });

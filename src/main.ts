@@ -1,18 +1,23 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  if (
-    process.env.NODE_ENV === 'production' &&
-    process.env.AUTH_DISABLED === 'true'
-  ) {
-    throw new Error('AUTH_DISABLED ne doit jamais etre active en production');
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  if (process.env.PROXY_FIABLE === 'true') {
+    app.set('trust proxy', 1);
   }
-
-  const app = await NestFactory.create(AppModule);
-
-  app.enableCors();
+  app.use(helmet());
+  app.enableCors({
+    origin: (process.env.ORIGINES_AUTORISEES ?? 'http://localhost:4200')
+      .split(',')
+      .map((origine) => origine.trim())
+      .filter(Boolean),
+    credentials: true,
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -45,10 +50,5 @@ function journaliserDemarrage(port: number): void {
   );
   journal.log(`[bootstrap] Mode      : ${env.NODE_ENV ?? 'development'}`);
   journal.log(`[bootstrap] Courriels : ${courriels}`);
-  if (env.AUTH_DISABLED === 'true') {
-    journal.warn(
-      '[bootstrap] Authentification DÉSACTIVÉE : toutes les requêtes agissent comme un administrateur',
-    );
-  }
 }
 void bootstrap();

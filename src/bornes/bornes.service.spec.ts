@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { GestionnaireTransaction } from '../commun/base-de-donnees/gestionnaire-transaction';
-import { CodeErreur } from '../commun/erreurs/erreurs';
 import { ServiceChiffrement } from '../commun/securite/service-chiffrement';
 import { ServiceHachage } from '../commun/securite/service-hachage';
 import { Horloge } from '../commun/temps/horloge';
@@ -132,7 +131,7 @@ describe('BornesService', () => {
       await expect(echec).rejects.toBeInstanceOf(BadRequestException);
       await expect(echec).rejects.toMatchObject({
         response: {
-          code: CodeErreur.CodeAppairageInvalide,
+          code: 'CODE_APPAIRAGE_INVALIDE',
           message: "Code d'appairage invalide ou déjà utilisé",
         },
       });

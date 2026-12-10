@@ -12,6 +12,8 @@ const CODE_PAR_STATUT: Partial<Record<number, string>> = {
 interface CorpsErreur {
   code?: string;
   message?: string | string[];
+  detail?: string;
+  reessayerDansSecondes?: number;
 }
 
 /** Sans ce formateur, les erreurs métier ressortent en INTERNAL_SERVER_ERROR et perdent leur code. */
@@ -39,6 +41,10 @@ export const formaterErreurGraphql = (
         CODE_PAR_STATUT[statut] ??
         erreurFormatee.extensions?.code,
       statut,
+      ...(corps.detail && { detail: corps.detail }),
+      ...(corps.reessayerDansSecondes !== undefined && {
+        reessayerDansSecondes: corps.reessayerDansSecondes,
+      }),
     },
   };
 };
