@@ -17,7 +17,7 @@ Le front est dans le dépôt `time-tracker-web-app`.
 9. Structure du code
 10. Règles à respecter
 11. Tests et qualité
-12. Déploiement
+12. Déploiement (Docker Hub et Coolify)
 13. État d'avancement
 
 ## 1. Technologies
@@ -102,7 +102,7 @@ docker compose down             # arrête les services (les données restent dan
 
 Le port, l'utilisateur, le mot de passe et le nom de la base viennent de `.env` (`DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`). Si le port 5432 est déjà pris sur votre machine, mettez par exemple `DB_PORT=5433` avant de lancer Docker.
 
-En développement, `DB_SYNCHRONIZE=true` crée et met à jour les tables automatiquement au démarrage. En production, mettre `false` et gérer le schéma par migrations.
+En développement, `DB_SYNCHRONIZE=true` crée et met à jour les tables automatiquement au démarrage. En production la synchronisation est toujours coupée : le schéma vient des migrations de `src/migrations`, appliquées au démarrage.
 
 ### Démarrer l'API
 
@@ -280,7 +280,8 @@ Pour lever une erreur : `throw erreur('EMAIL_DEJA_UTILISE')`. Le code, le statut
 src/
   main.ts                       démarrage : helmet, CORS, proxy
   app.module.ts                 assemblage, GraphQL, base de données
-  config/                       configuration TypeORM
+  config/                       configuration TypeORM et data-source pour la ligne de commande
+  migrations/                   migrations de base de données (schéma de production)
   commun/                       code partagé par toutes les fonctionnalités (global)
     auth/                       rôles, permissions CASL, décorateurs, gardes
     base-de-donnees/            gestionnaire de transaction
@@ -389,17 +390,88 @@ npx tsc --noEmit      # vérification des types
 - Les tests e2e utilisent de vrais jetons signés et le vrai garde d'authentification.
 - Au moment de la rédaction, 2 tests de `courses` échouent (code antérieur à l'authentification) ; ils ne concernent pas les autres fonctionnalités.
 
-## 12. Déploiement
+## 12. Déploiement (Docker Hub et Coolify)
 
-Avant de passer en production :
+### Vue d'ensemble
 
-- `NODE_ENV=production`, `DB_SYNCHRONIZE=false` (schéma géré par migrations).
-- Définir `JWT_ACCESS_SECRET` (32 octets minimum), `CLE_CHIFFREMENT`, `ADMIN_EMAIL`, `RESEND_API_KEY`, `ORIGINES_AUTORISEES`, `APP_URL`.
-- Servir en HTTPS : le cookie de session est alors `Secure`.
-- Mettre le front et l'API sur le même site pour le cookie `SameSite=Strict`.
-- Derrière un proxy : `PROXY_FIABLE=true`.
-- Pour envoyer de vrais courriels à tout le monde, vérifier un domaine chez Resend (ou passer à un serveur SMTP).
-- Sauvegarder la base PostgreSQL (le volume Docker `postgres_data` contient toutes les données).
+Chaque push sur `master` déclenche le pipeline `.github/workflows/ci-cd.yml` :
+
+1. **quality** : lint, typage, tests unitaires, tests e2e, build, audit des dépendances de production (échec si une faille critique).
+2. **image** : construction de l'image Docker, publication sur Docker Hub avec les étiquettes `latest` et `sha-<commit>`.
+3. **deploy** : appel de l'API de Coolify, qui télécharge la nouvelle image et redémarre l'application ; le pipeline attend la fin du déploiement puis vérifie `/health`.
+
+Sur une Pull Request ou un push sur `develop`, seules les étapes 1 et 2 tournent, et l'image est construite sans être publiée (cela vérifie le Dockerfile). Si une étape échoue, rien n'est déployé.
+
+### Préparer Docker Hub
+
+1. Créer un compte sur hub.docker.com et un dépôt `time-tracker-api` (privé ou public).
+2. Créer un jeton d'accès : Account Settings, Personal access tokens, droits **Read & Write**.
+3. Dans GitHub (Settings, Secrets and variables, Actions) du dépôt, ajouter les secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN`.
+
+### Préparer Coolify
+
+1. **Base de données** : Project, New resource, Database, PostgreSQL 17. Noter l'hôte interne, l'utilisateur, le mot de passe et le nom de la base. Activer les sauvegardes planifiées.
+2. **Application** : New resource, **Docker Image** (et non « Git »). Image `<utilisateur-dockerhub>/time-tracker-api`, étiquette `latest`. Si le dépôt Docker Hub est privé, ajouter ses identifiants dans le registre du serveur Coolify.
+3. **Réseau** : port exposé `3000`, domaine `https://api.<votre-domaine>` (Coolify gère le certificat HTTPS).
+4. **Santé** : activer le healthcheck, méthode GET, chemin `/health`, port `3000`.
+5. **Variables d'environnement** : voir le tableau ci-dessous.
+6. **Déclenchement** : dans l'application, Webhooks, copier l'URL « Deploy Webhook » (de la forme `https://<coolify>/api/v1/deploy?uuid=<uuid>&force=false`). Créer un jeton dans Keys & Tokens, API tokens, avec le droit `deploy`.
+7. Dans GitHub, créer l'environnement `production` (Settings, Environments) puis les secrets `COOLIFY_WEBHOOK` (l'URL copiée) et `COOLIFY_TOKEN` (le jeton). Facultatif : la variable de dépôt `URL_SANTE` (par exemple `https://api.<votre-domaine>/health`) active la vérification finale.
+
+### Variables d'environnement de production
+
+| Variable              | Valeur                                                        | Obligatoire                               |
+| --------------------- | ------------------------------------------------------------- | ----------------------------------------- |
+| `NODE_ENV`            | `production` (déjà dans l'image)                              | oui                                       |
+| `DB_HOST`             | hôte interne de la base Coolify                               | oui                                       |
+| `DB_PORT`             | `5432`                                                        | oui                                       |
+| `DB_USERNAME`         | utilisateur de la base                                        | oui                                       |
+| `DB_PASSWORD`         | mot de passe de la base                                       | oui                                       |
+| `DB_NAME`             | nom de la base                                                | oui                                       |
+| `JWT_ACCESS_SECRET`   | 48 octets aléatoires en base64 (commande dans `.env.example`) | oui, l'API refuse de démarrer sans        |
+| `CLE_CHIFFREMENT`     | 32 octets aléatoires en base64 (commande dans `.env.example`) | oui                                       |
+| `RESEND_API_KEY`      | clé Resend                                                    | oui                                       |
+| `COURRIEL_EXPEDITEUR` | adresse d'un domaine vérifié chez Resend                      | oui pour écrire à tout le monde           |
+| `ADMIN_EMAIL`         | adresse du premier administrateur                             | oui tant qu'aucun administrateur n'existe |
+| `APP_URL`             | URL du front, par exemple `https://app.<votre-domaine>`       | oui                                       |
+| `ORIGINES_AUTORISEES` | la même URL du front (plusieurs séparées par des virgules)    | oui                                       |
+| `PROXY_FIABLE`        | `true` (l'API est derrière le proxy de Coolify)               | oui                                       |
+
+Ne jamais mettre ces valeurs dans le code ni dans Git : elles vivent dans Coolify et dans les secrets GitHub. Générer un nouveau `JWT_ACCESS_SECRET` invalide toutes les sessions ouvertes.
+
+Le front et l'API doivent être deux sous-domaines du même domaine (`app.` et `api.`) : le cookie de session est en `SameSite=Strict`.
+
+### Premier déploiement
+
+1. Lancer le pipeline (push sur `master`) ou, la première fois, publier l'image à la main avec `docker build` et `docker push`.
+2. Au démarrage, l'API applique les migrations, crée le schéma puis le premier administrateur avec `ADMIN_EMAIL`. Son mot de passe temporaire est envoyé par courriel ; si l'envoi échoue, consulter les logs de l'application dans Coolify.
+3. Contrôler `https://api.<votre-domaine>/health` : la réponse est `{"statut":"ok"}`.
+
+### Migrations de base de données
+
+En production le schéma n'est jamais modifié automatiquement : il vient des fichiers de `src/migrations`, appliqués au démarrage. Toute modification d'une entité demande donc une migration, **dans la même Pull Request** :
+
+```
+npm run migration:generate -- src/migrations/NomDeLaMigration
+npm run migration:run
+```
+
+`migration:generate` compare les entités avec la base locale (il faut donc une base à jour avant la modification) et écrit le fichier. Relire le fichier généré, le commiter, puis vérifier qu'une seconde génération répond « No changes ». Une migration déjà fusionnée dans `master` ne se modifie jamais : on en ajoute une nouvelle. `npm run migration:revert` annule la dernière en local.
+
+### Revenir en arrière
+
+Chaque image est aussi étiquetée `sha-<commit>`. Dans Coolify, changer l'étiquette de l'application pour `sha-<commit précédent>` et redéployer. Attention : une migration déjà appliquée n'est pas annulée par ce retour ; prévoir des migrations compatibles avec la version précédente du code.
+
+### En cas de problème
+
+| Symptôme                                  | Cause probable                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Le conteneur redémarre en boucle          | variable obligatoire absente (lire les logs : `JWT_ACCESS_SECRET`, `RESEND_API_KEY`, `ADMIN_EMAIL`) ou base injoignable |
+| `/health` répond 503                      | l'API ne joint pas la base : vérifier `DB_HOST` et le réseau Coolify                                                    |
+| La connexion marche mais la session saute | front et API sur des sites différents, ou HTTPS absent (cookie `Secure` et `SameSite`)                                  |
+| Le job `deploy` échoue tout de suite      | secrets `COOLIFY_WEBHOOK` ou `COOLIFY_TOKEN` absents, ou environnement `production` manquant                            |
+| Le job `image` échoue à la connexion      | secrets `DOCKERHUB_USERNAME` ou `DOCKERHUB_TOKEN` absents ou jeton sans droit d'écriture                                |
+| Le pipeline reste rouge sur `quality`     | corriger le lint ou les tests : rien n'est publié tant que cette étape échoue                                           |
 
 ## 13. État d'avancement
 

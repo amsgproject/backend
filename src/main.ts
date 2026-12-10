@@ -7,6 +7,9 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Docker envoie SIGTERM à chaque déploiement : fermer proprement la base et les requêtes en cours.
+  app.enableShutdownHooks();
+
   if (process.env.PROXY_FIABLE === 'true') {
     app.set('trust proxy', 1);
   }

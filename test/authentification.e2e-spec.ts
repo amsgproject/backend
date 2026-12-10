@@ -49,9 +49,9 @@ describe('Authentification (e2e GraphQL, services simulés)', () => {
 
   const envoyer = (query: string, entetes: Record<string, string> = {}) => {
     const requete = request(app.getHttpServer()).post('/graphql');
-    Object.entries(entetes).forEach(([cle, valeur]) =>
-      requete.set(cle, valeur),
-    );
+    Object.entries(entetes).forEach(([cle, valeur]) => {
+      requete.set(cle, valeur);
+    });
     return requete.send({ query });
   };
 
