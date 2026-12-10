@@ -20,6 +20,16 @@ describe('definirPermissions', () => {
     expect(droits.can('delete', 'Cours')).toBe(false);
   });
 
+  it('le gestionnaire crée et modifie les professeurs, sans les supprimer ni gérer les autres comptes', () => {
+    const droits = definirPermissions({ role: Role.GESTIONNAIRE });
+
+    expect(droits.can('create', 'Professeur')).toBe(true);
+    expect(droits.can('update', 'Professeur')).toBe(true);
+    expect(droits.can('delete', 'Professeur')).toBe(false);
+    expect(droits.can('activer', 'Professeur')).toBe(false);
+    expect(droits.can('read', 'Utilisateur')).toBe(false);
+  });
+
   describe('le professeur', () => {
     const droits = definirPermissions({
       role: Role.PROFESSEUR,

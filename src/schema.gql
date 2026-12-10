@@ -76,11 +76,14 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 scalar DateTime
 
 input FicheProfesseurInput {
-  """
-  Montant décimal en texte, par exemple "4000.00"
-  """
-  tauxHoraire: String
   telephone: String
+}
+
+input FiltreBornesInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  taillePage: Int! = 20
 }
 
 input FiltreUtilisateursInput {
@@ -95,11 +98,24 @@ input FiltreUtilisateursInput {
   taillePage: Int! = 20
 }
 
+"""
+Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel
+"""
+input ModifierMonProfilInput {
+  email: String
+  motDePasseActuel: String
+  nom: String
+  prenom: String
+}
+
 """Modification d'un utilisateur (champs optionnels)"""
 input ModifierUtilisateurInput {
   email: String
   nom: String
   prenom: String
+
+  """Fiche professeur : téléphone et taux horaire"""
+  professeur: FicheProfesseurInput
   role: Role
 }
 
@@ -121,13 +137,20 @@ type Mutation {
   creerBorne(entree: CreerBorneInput!): BorneAvecCodeAppairage!
 
   """
-  Créer un compte ; le mot de passe temporaire est renvoyé une seule fois
+  Créer un compte (un gestionnaire ne crée que des professeurs) ; le mot de passe temporaire est envoyé par courriel
   """
   creerUtilisateur(entree: CreerUtilisateurInput!): ResultatEnvoiIdentifiants!
   deconnexion: Boolean!
 
   """Répond toujours true : ne révèle pas si le compte existe"""
   demanderReinitialisationMotDePasse(email: String!): Boolean!
+
+  """
+  Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)
+  """
+  modifierMonProfil(entree: ModifierMonProfilInput!): Utilisateur!
+
+  """Un gestionnaire ne modifie que des professeurs, sans changer de rôle"""
   modifierUtilisateur(entree: ModifierUtilisateurInput!, id: ID!): Utilisateur!
 
   """Renouvelle la session à partir du cookie de rafraîchissement"""
@@ -150,6 +173,11 @@ type Mutation {
   updateCourse(data: UpdateCourseInput!, id: Int!): Course!
 }
 
+type PageBornes {
+  elements: [Borne!]!
+  total: Int!
+}
+
 type PageUtilisateurs {
   elements: [Utilisateur!]!
   total: Int!
@@ -163,9 +191,12 @@ type Professeur {
 
 type Query {
   borne(id: ID!): Borne!
-  bornes: [Borne!]!
+  bornes(filtre: FiltreBornesInput): PageBornes!
   course(id: Int!): Course!
   courses: [Course!]!
+
+  """Fiche du professeur connecté"""
+  maFicheProfesseur: Professeur
 
   """L'utilisateur connecté"""
   moi: Utilisateur!

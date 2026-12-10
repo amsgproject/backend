@@ -61,6 +61,7 @@ describe('AuthentificationService', () => {
       enregistrerConnexionReussie: jest.fn(),
       remplacerMotDePasseHache: jest.fn(),
       changerMotDePasse: jest.fn(),
+      modifier: jest.fn(async (_id, champs) => unUtilisateur(champs)),
     } as unknown as jest.Mocked<UtilisateursService>;
     sessions = {
       creer: jest.fn(),
@@ -318,6 +319,63 @@ describe('AuthentificationService', () => {
       await service.deconnecter('inconnu');
 
       expect(sessions.revoquerFamille).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('modifierMonProfil', () => {
+    beforeEach(() =>
+      utilisateurs.trouverPourConnexionParId.mockResolvedValue(unUtilisateur()),
+    );
+
+    it('change le prénom et le nom sans mot de passe', async () => {
+      const resultat = await service.modifierMonProfil('u1', {
+        prenom: 'Fatou',
+        nom: 'Sow',
+      });
+
+      expect(utilisateurs.modifier).toHaveBeenCalledWith(
+        'u1',
+        { prenom: 'Fatou', nom: 'Sow' },
+        'u1',
+      );
+      expect(resultat.prenom).toBe('Fatou');
+      expect(courriel.envoyer).not.toHaveBeenCalled();
+    });
+
+    it("exige le mot de passe actuel pour changer d'e-mail", async () => {
+      await expect(
+        service.modifierMonProfil('u1', { email: 'nouveau@ecole.sn' }),
+      ).rejects.toEqual(codeDe('ANCIEN_MOT_DE_PASSE_INCORRECT'));
+      await expect(
+        service.modifierMonProfil('u1', {
+          email: 'nouveau@ecole.sn',
+          motDePasseActuel: 'faux',
+        }),
+      ).rejects.toEqual(codeDe('ANCIEN_MOT_DE_PASSE_INCORRECT'));
+      expect(utilisateurs.modifier).not.toHaveBeenCalled();
+    });
+
+    it("change d'e-mail avec le bon mot de passe et prévient l'ancienne adresse", async () => {
+      await service.modifierMonProfil('u1', {
+        email: 'nouveau@ecole.sn',
+        motDePasseActuel: 'Secret-Solide-2026',
+      });
+
+      expect(utilisateurs.modifier).toHaveBeenCalledWith(
+        'u1',
+        { email: 'nouveau@ecole.sn' },
+        'u1',
+      );
+      expect(courriel.envoyer).toHaveBeenCalledWith(
+        expect.objectContaining({ destinataire: 'awa.diop@ecole.sn' }),
+      );
+    });
+
+    it("n'exige rien quand l'e-mail reste le même", async () => {
+      await expect(
+        service.modifierMonProfil('u1', { email: 'awa.diop@ecole.sn' }),
+      ).resolves.toBeDefined();
+      expect(courriel.envoyer).not.toHaveBeenCalled();
     });
   });
 

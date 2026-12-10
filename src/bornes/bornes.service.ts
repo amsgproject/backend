@@ -8,6 +8,8 @@ import {
   AppairerBorneInput,
   BorneAvecCodeAppairage,
   CreerBorneInput,
+  FiltreBornesInput,
+  PageBornes,
   ResultatAppairage,
 } from './dto/bornes.dto';
 import { Borne, StatutBorne } from './entities/borne.entity';
@@ -40,8 +42,8 @@ export class BornesService {
     return { borne, codeAppairage };
   }
 
-  lister(): Promise<Borne[]> {
-    return this.bornes.lister();
+  lister(filtre: FiltreBornesInput): Promise<PageBornes> {
+    return this.bornes.lister(filtre.page, filtre.taillePage);
   }
 
   async trouver(id: string): Promise<Borne> {

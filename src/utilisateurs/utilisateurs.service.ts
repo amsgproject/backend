@@ -10,7 +10,10 @@ import {
 import { ServiceCourriel } from '../commun/courriel/service-courriel';
 import { ServiceHachage } from '../commun/securite/service-hachage';
 import { ProfesseursRepository } from '../professeurs/professeurs.repository';
-import { CreerUtilisateurInput } from './dto/creer-utilisateur.input';
+import {
+  CreerUtilisateurInput,
+  FicheProfesseurInput,
+} from './dto/creer-utilisateur.input';
 import { FiltreUtilisateursInput } from './dto/filtre-utilisateurs.input';
 import { ModifierUtilisateurInput } from './dto/modifier-utilisateur.input';
 import {
@@ -31,6 +34,33 @@ export class UtilisateursService {
     private readonly courriel: ServiceCourriel,
     private readonly transaction: GestionnaireTransaction,
   ) {}
+
+  /** Un gestionnaire ne crée que des comptes de professeurs. */
+  async creerPour(
+    roleActeur: Role,
+    entree: CreerUtilisateurInput,
+  ): Promise<ResultatEnvoiIdentifiants> {
+    if (roleActeur !== Role.ADMIN && entree.role !== Role.PROFESSEUR) {
+      throw erreur('INTERDIT');
+    }
+    return this.creer(entree);
+  }
+
+  /** Un gestionnaire ne modifie que des professeurs et ne change aucun rôle. */
+  async modifierPour(
+    roleActeur: Role,
+    id: string,
+    entree: ModifierUtilisateurInput,
+    acteurId: string,
+  ): Promise<Utilisateur> {
+    if (roleActeur !== Role.ADMIN) {
+      await this.trouverPour(roleActeur, id);
+      if (entree.role !== undefined && entree.role !== Role.PROFESSEUR) {
+        throw erreur('INTERDIT');
+      }
+    }
+    return this.modifier(id, entree, acteurId);
+  }
 
   async creer(
     entree: CreerUtilisateurInput,
@@ -157,9 +187,10 @@ export class UtilisateursService {
     entree: ModifierUtilisateurInput,
     acteurId: string,
   ): Promise<Utilisateur> {
+    const { professeur, ...champs } = entree;
     const utilisateur = await this.executerEnTraduisantUnicite(
       entree.email,
-      undefined,
+      professeur?.telephone,
       () =>
         this.transaction.executer(async (manager) => {
           const existant = await this.trouverDansTransaction(id, manager);
@@ -180,7 +211,14 @@ export class UtilisateursService {
             }
           }
 
-          Object.assign(existant, this.champsDefinis(entree));
+          if (professeur) {
+            if ((champs.role ?? existant.role) !== Role.PROFESSEUR) {
+              throw erreur('FICHE_PROFESSEUR_INTERDITE');
+            }
+            await this.mettreAJourFiche(existant.id, professeur, manager);
+          }
+
+          Object.assign(existant, this.champsDefinis(champs));
           return this.utilisateurs.sauvegarder(existant, manager);
         }),
     );
@@ -303,8 +341,7 @@ export class UtilisateursService {
     manager?: EntityManager,
   ): Promise<void> {
     const existant = await this.utilisateurs.trouverParEmail(email, manager);
-    if (existant && existant.id !== exclureId)
-      throw this.emailDejaUtilise(email);
+    if (existant && existant.id !== exclureId) throw this.emailDejaUtilise();
   }
 
   /** Interdit d'agir sur soi-même et de retirer le dernier administrateur actif. */
@@ -347,15 +384,42 @@ export class UtilisateursService {
     } catch (erreur) {
       if (estViolationUnicite(erreur)) {
         if (telephone && contrainteViolee(erreur)?.includes('telephone'))
-          throw this.telephoneDejaUtilise(telephone);
-        if (email) throw this.emailDejaUtilise(email);
+          throw this.telephoneDejaUtilise();
+        if (email) throw this.emailDejaUtilise();
       }
       throw erreur;
     }
   }
 
+  private async mettreAJourFiche(
+    utilisateurId: string,
+    saisie: FicheProfesseurInput,
+    manager: EntityManager,
+  ): Promise<void> {
+    const fiche =
+      (await this.professeurs.trouverParUtilisateurId(
+        utilisateurId,
+        manager,
+      )) ?? (await this.professeurs.creer({ utilisateurId }, manager));
+
+    if (
+      saisie.telephone !== undefined &&
+      saisie.telephone !== fiche.telephone
+    ) {
+      const autre = await this.professeurs.trouverParTelephone(
+        saisie.telephone,
+        manager,
+      );
+      if (autre && autre.id !== fiche.id) {
+        throw this.telephoneDejaUtilise();
+      }
+      fiche.telephone = saisie.telephone;
+    }
+    await this.professeurs.sauvegarder(fiche, manager);
+  }
+
   private champsDefinis(
-    entree: ModifierUtilisateurInput,
+    entree: Omit<ModifierUtilisateurInput, 'professeur'>,
   ): Partial<Utilisateur> {
     return Object.fromEntries(
       Object.entries(entree).filter(([, valeur]) => valeur !== undefined),
@@ -369,14 +433,14 @@ export class UtilisateursService {
   private async verifierTelephoneLibre(telephone?: string): Promise<void> {
     if (!telephone) return;
     const existant = await this.professeurs.trouverParTelephone(telephone);
-    if (existant) throw this.telephoneDejaUtilise(telephone);
+    if (existant) throw this.telephoneDejaUtilise();
   }
 
-  private telephoneDejaUtilise(telephone: string) {
+  private telephoneDejaUtilise() {
     return erreur('TELEPHONE_DEJA_UTILISE');
   }
 
-  private emailDejaUtilise(email: string) {
+  private emailDejaUtilise() {
     return erreur('EMAIL_DEJA_UTILISE');
   }
 }

@@ -13,8 +13,16 @@ export class BornesRepository {
     return this.depot.save(this.depot.create(donnees));
   }
 
-  lister(): Promise<Borne[]> {
-    return this.depot.find({ order: { creeLe: 'DESC' } });
+  async lister(
+    page: number,
+    taillePage: number,
+  ): Promise<{ elements: Borne[]; total: number }> {
+    const [elements, total] = await this.depot.findAndCount({
+      order: { creeLe: 'DESC' },
+      skip: (page - 1) * taillePage,
+      take: taillePage,
+    });
+    return { elements, total };
   }
 
   trouverParId(id: string, manager?: EntityManager): Promise<Borne | null> {

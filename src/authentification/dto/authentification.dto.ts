@@ -1,5 +1,7 @@
 import { Field, InputType, Int, ObjectType } from '@nestjs/graphql';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { PartialType, PickType } from '@nestjs/graphql';
+import { CreerUtilisateurInput } from '../../utilisateurs/dto/creer-utilisateur.input';
 import { Utilisateur } from '../../utilisateurs/entities/utilisateur.entity';
 
 @InputType()
@@ -30,4 +32,18 @@ export class ResultatConnexion {
 
   @Field(() => Utilisateur)
   utilisateur: Utilisateur;
+}
+
+@InputType({
+  description:
+    "Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel",
+})
+export class ModifierMonProfilInput extends PartialType(
+  PickType(CreerUtilisateurInput, ['prenom', 'nom', 'email'] as const),
+) {
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  motDePasseActuel?: string;
 }

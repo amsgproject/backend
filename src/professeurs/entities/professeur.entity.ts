@@ -34,16 +34,6 @@ export class Professeur {
   @Field(() => String, { nullable: true })
   telephone: string | null;
 
-  /** Montant décimal sous forme de texte : jamais de nombre à virgule flottante. */
-  @Column({
-    name: 'taux_horaire',
-    type: 'numeric',
-    precision: 12,
-    scale: 2,
-    nullable: true,
-  })
-  tauxHoraire: string | null;
-
   @CreateDateColumn({ name: 'cree_le' })
   creeLe: Date;
 

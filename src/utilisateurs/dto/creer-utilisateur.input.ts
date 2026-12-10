@@ -29,16 +29,6 @@ export class FicheProfesseurInput {
   @Transform(nettoyerTelephone)
   @Matches(/^\+?\d{8,15}$/, { message: 'Le numéro de téléphone est invalide' })
   telephone?: string;
-
-  @Field({
-    nullable: true,
-    description: 'Montant décimal en texte, par exemple "4000.00"',
-  })
-  @IsOptional()
-  @Matches(/^\d{1,10}(\.\d{1,2})?$/, {
-    message: 'Le taux horaire est invalide',
-  })
-  tauxHoraire?: string;
 }
 
 @InputType({ description: "Création d'un utilisateur" })

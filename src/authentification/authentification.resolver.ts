@@ -32,7 +32,11 @@ import {
   poserCookieRafraichissement,
   verifierOrigine,
 } from './cookies';
-import { ConnexionInput, ResultatConnexion } from './dto/authentification.dto';
+import {
+  ConnexionInput,
+  ModifierMonProfilInput,
+  ResultatConnexion,
+} from './dto/authentification.dto';
 import { ReinitialisationService } from './reinitialisation.service';
 
 @Resolver(() => Utilisateur)
@@ -96,6 +100,18 @@ export class AuthentificationResolver {
   @Query(() => Utilisateur, { description: "L'utilisateur connecté" })
   moi(@UtilisateurCourant() courant: UtilisateurAuthentifie) {
     return this.utilisateurs.trouver(courant.id);
+  }
+
+  @Throttle(LIMITES.changerMotDePasse)
+  @Mutation(() => Utilisateur, {
+    description:
+      "Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)",
+  })
+  modifierMonProfil(
+    @UtilisateurCourant() courant: UtilisateurAuthentifie,
+    @Args('entree') entree: ModifierMonProfilInput,
+  ): Promise<Utilisateur> {
+    return this.authentification.modifierMonProfil(courant.id, entree);
   }
 
   @AutoriserSansChangementMotDePasse()

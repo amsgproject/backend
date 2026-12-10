@@ -9,6 +9,8 @@ const CHEMIN_COOKIE = '/graphql';
 export interface ContexteGraphql {
   req: Request;
   res: Response;
+  /** Chargeurs groupés, créés à la demande et propres à une requête. */
+  chargeurs?: Record<string, unknown>;
 }
 
 /** HttpOnly : illisible par JavaScript. Strict : jamais envoyé depuis un autre site. */

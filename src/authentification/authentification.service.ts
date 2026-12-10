@@ -1,3 +1,4 @@
+import { ModifierMonProfilInput } from './dto/authentification.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { erreur } from '../commun/erreurs/catalogue-erreurs';
@@ -173,6 +174,59 @@ export class AuthentificationService {
     await this.notifierChangement(existant);
     const utilisateur = await this.utilisateurs.trouver(utilisateurId);
     return this.ouvrirSession(utilisateur, randomUUID(), contexte);
+  }
+
+  /** Prénom, nom, e-mail du compte connecté ; changer d'e-mail exige le mot de passe actuel. */
+  async modifierMonProfil(
+    utilisateurId: string,
+    entree: ModifierMonProfilInput,
+  ): Promise<Utilisateur> {
+    const existant =
+      await this.utilisateurs.trouverPourConnexionParId(utilisateurId);
+    if (!existant?.actif || !existant.motDePasseHache) {
+      throw erreur('NON_AUTHENTIFIE');
+    }
+    const { motDePasseActuel, ...champs } = entree;
+    const changeEmail =
+      champs.email !== undefined && champs.email !== existant.email;
+    if (
+      changeEmail &&
+      (!motDePasseActuel ||
+        !(await this.hachage.verifier(
+          motDePasseActuel,
+          existant.motDePasseHache,
+        )))
+    ) {
+      throw erreur('ANCIEN_MOT_DE_PASSE_INCORRECT');
+    }
+
+    const modifie = await this.utilisateurs.modifier(
+      utilisateurId,
+      champs,
+      utilisateurId,
+    );
+    if (changeEmail)
+      await this.notifierChangementEmail(existant, modifie.email);
+    return modifie;
+  }
+
+  private async notifierChangementEmail(
+    ancien: Utilisateur,
+    nouvelleAdresse: string,
+  ): Promise<void> {
+    try {
+      await this.courriel.envoyer({
+        destinataire: ancien.email,
+        sujet: 'Votre adresse e-mail a été modifiée',
+        texte:
+          `Bonjour ${ancien.prenom},\n\nL'adresse e-mail de votre compte est maintenant ${nouvelleAdresse}.\n` +
+          "Si ce n'est pas vous, contactez immédiatement un administrateur.",
+      });
+    } catch (e) {
+      this.journal.error(
+        `[notifierChangementEmail] courriel non envoye a l'utilisateur ${ancien.id} : ${(e as Error).message}`,
+      );
+    }
   }
 
   private async ouvrirSession(

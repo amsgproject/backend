@@ -39,9 +39,12 @@ const entreeValide = {
 
 describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
   let app: INestApplication<App>;
-  const professeurs = { trouverParUtilisateurId: jest.fn() };
+  const professeurs = {
+    trouverParUtilisateurId: jest.fn(),
+    trouverParUtilisateurIds: jest.fn(),
+  };
   const service = {
-    creer: jest.fn(),
+    creerPour: jest.fn(),
     listerPour: jest.fn(),
     trouverPour: jest.fn(),
     modifier: jest.fn(),
@@ -124,30 +127,86 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
         entree: entreeValide,
       });
       expect(reponse.errors?.[0].extensions.code).toBe('NON_AUTHENTIFIE');
-      expect(service.creer).not.toHaveBeenCalled();
+      expect(service.creerPour).not.toHaveBeenCalled();
     });
   });
 
-  describe.each([Role.PROFESSEUR, Role.GESTIONNAIRE])(
-    'connecté en tant que %s',
-    (role) => {
-      beforeEach(() => demarrer(role));
+  describe('connecté en tant que PROFESSEUR', () => {
+    beforeEach(() => demarrer(Role.PROFESSEUR));
 
-      it('refuse une action ADMIN', async () => {
-        const reponse = await envoyer(MUTATION_CREATION, {
-          entree: entreeValide,
-        });
-        expect(reponse.errors?.[0].extensions.code).toBe('INTERDIT');
-        expect(service.creer).not.toHaveBeenCalled();
+    it('lit sa propre fiche professeur', async () => {
+      professeurs.trouverParUtilisateurId.mockResolvedValue({
+        id: 'f1',
+        telephone: '770001122',
+      } as never);
+
+      const reponse = await envoyer('{ maFicheProfesseur { telephone } }', {});
+
+      expect(reponse.errors).toBeUndefined();
+      expect(JSON.stringify(reponse.data)).toContain('770001122');
+    });
+
+    it('ne liste pas les comptes', async () => {
+      const reponse = await envoyer('{ utilisateurs { total } }', {});
+
+      expect(reponse.errors?.[0].extensions.code).toBe('INTERDIT');
+    });
+
+    it('ne gère aucun compte', async () => {
+      const reponse = await envoyer(MUTATION_CREATION, {
+        entree: entreeValide,
       });
-    },
-  );
+      expect(reponse.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(service.creerPour).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('connecté en tant que GESTIONNAIRE', () => {
+    beforeEach(() => demarrer(Role.GESTIONNAIRE));
+
+    it('peut créer un compte : le service limite aux professeurs', async () => {
+      service.creerPour.mockResolvedValue({
+        courrielEnvoye: true,
+        utilisateur: {
+          id: 'u1',
+          email: 'awa@ecole.sn',
+          role: Role.PROFESSEUR,
+          actif: true,
+        },
+      });
+
+      const reponse = await envoyer(MUTATION_CREATION, {
+        entree: entreeValide,
+      });
+
+      expect(reponse.errors).toBeUndefined();
+      expect(service.creerPour).toHaveBeenCalledWith(
+        Role.GESTIONNAIRE,
+        expect.objectContaining({ role: Role.PROFESSEUR }),
+      );
+    });
+
+    it('ne peut ni supprimer ni désactiver un compte', async () => {
+      const suppression = await envoyer(
+        'mutation { supprimerUtilisateur(id: "u1") { id } }',
+        {},
+      );
+      const activation = await envoyer(
+        'mutation { changerActivationUtilisateur(id: "u1", actif: false) { id } }',
+        {},
+      );
+
+      expect(suppression.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(activation.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(service.supprimer).not.toHaveBeenCalled();
+    });
+  });
 
   describe('connecté en tant qu’administrateur', () => {
     beforeEach(() => demarrer(Role.ADMIN));
 
     it('crée un utilisateur et normalise e-mail et prénom', async () => {
-      service.creer.mockResolvedValue({
+      service.creerPour.mockResolvedValue({
         courrielEnvoye: true,
         utilisateur: {
           id: 'u1',
@@ -163,7 +222,8 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
 
       expect(reponse.errors).toBeUndefined();
       expect(reponse.data?.creerUtilisateur.courrielEnvoye).toBe(true);
-      expect(service.creer).toHaveBeenCalledWith(
+      expect(service.creerPour).toHaveBeenCalledWith(
+        Role.ADMIN,
         expect.objectContaining({ email: 'awa@ecole.sn', prenom: 'Awa' }),
       );
     });
@@ -173,14 +233,14 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
       ['prénom trop court', { ...entreeValide, prenom: 'A' }],
       ['rôle BORNE inexistant', { ...entreeValide, role: 'BORNE' }],
       [
-        'taux horaire invalide',
-        { ...entreeValide, professeur: { tauxHoraire: '-5' } },
+        'téléphone invalide',
+        { ...entreeValide, professeur: { telephone: 'abc' } },
       ],
     ])('rejette : %s', async (_cas, entree) => {
       const reponse = await envoyer(MUTATION_CREATION, { entree });
 
       expect(reponse.errors).toBeDefined();
-      expect(service.creer).not.toHaveBeenCalled();
+      expect(service.creerPour).not.toHaveBeenCalled();
     });
 
     it('rejette une taille de page supérieure à 100', async () => {
@@ -194,10 +254,9 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
     });
 
     it("renvoie la fiche professeur d'un professeur et rien pour un gestionnaire", async () => {
-      professeurs.trouverParUtilisateurId.mockResolvedValue({
-        id: 'f1',
-        telephone: '770001122',
-      } as never);
+      professeurs.trouverParUtilisateurIds.mockResolvedValue([
+        { id: 'f1', utilisateurId: 'u1', telephone: '770001122' },
+      ] as never);
       service.trouverPour.mockResolvedValueOnce({
         id: 'u1',
         role: Role.PROFESSEUR,
@@ -215,7 +274,7 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
       expect(prof.errors).toBeUndefined();
       expect(JSON.stringify(prof.data)).toContain('770001122');
       expect(JSON.stringify(gestionnaire.data)).toContain('null');
-      expect(professeurs.trouverParUtilisateurId).toHaveBeenCalledTimes(1);
+      expect(professeurs.trouverParUtilisateurIds).toHaveBeenCalledTimes(1);
     });
 
     it('ne permet pas de lire le mot de passe haché', async () => {

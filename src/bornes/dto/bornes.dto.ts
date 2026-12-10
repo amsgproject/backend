@@ -1,4 +1,4 @@
-import { Field, InputType, ObjectType } from '@nestjs/graphql';
+import { Field, InputType, Int, ObjectType } from '@nestjs/graphql';
 import { Transform } from 'class-transformer';
 import {
   IsNotEmpty,
@@ -9,6 +9,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { PaginationInput } from '../../commun/pagination/pagination.input';
 import { Borne } from '../entities/borne.entity';
 
 const nettoyer = ({ value }: { value: unknown }) =>
@@ -62,4 +63,16 @@ export class ResultatAppairage {
 
   @Field()
   jetonAppareil: string;
+}
+
+@InputType()
+export class FiltreBornesInput extends PaginationInput {}
+
+@ObjectType()
+export class PageBornes {
+  @Field(() => [Borne])
+  elements: Borne[];
+
+  @Field(() => Int)
+  total: number;
 }

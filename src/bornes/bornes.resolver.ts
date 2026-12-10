@@ -18,6 +18,8 @@ import {
   AppairerBorneInput,
   BorneAvecCodeAppairage,
   CreerBorneInput,
+  FiltreBornesInput,
+  PageBornes,
   ResultatAppairage,
 } from './dto/bornes.dto';
 import { Borne } from './entities/borne.entity';
@@ -39,9 +41,12 @@ export class BornesResolver {
     return this.bornes.creer(entree);
   }
 
-  @Query(() => [Borne], { name: 'bornes' })
-  lister(): Promise<Borne[]> {
-    return this.bornes.lister();
+  @Query(() => PageBornes, { name: 'bornes' })
+  lister(
+    @Args('filtre', { nullable: true })
+    filtre: FiltreBornesInput = new FiltreBornesInput(),
+  ): Promise<PageBornes> {
+    return this.bornes.lister(filtre);
   }
 
   @Query(() => Borne, { name: 'borne' })

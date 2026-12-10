@@ -1,6 +1,8 @@
 import { UseGuards } from '@nestjs/common';
+import * as DataLoader from 'dataloader';
 import {
   Args,
+  Context,
   ID,
   Mutation,
   Parent,
@@ -8,6 +10,7 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
+import { ContexteGraphql } from '../authentification/cookies';
 import { GardeRoles } from '../commun/auth/garde-roles';
 import { Role } from '../commun/auth/role.enum';
 import { Roles } from '../commun/auth/roles.decorateur';
@@ -34,25 +37,60 @@ export class UtilisateursResolver {
     private readonly professeurs: ProfesseursRepository,
   ) {}
 
-  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
+  @Roles(Role.ADMIN, Role.GESTIONNAIRE, Role.PROFESSEUR)
   @ResolveField(() => Professeur, {
     nullable: true,
     description: 'Fiche professeur, uniquement pour le rôle PROFESSEUR',
   })
-  professeur(@Parent() utilisateur: Utilisateur): Promise<Professeur | null> {
-    return utilisateur.role === Role.PROFESSEUR
-      ? this.professeurs.trouverParUtilisateurId(utilisateur.id)
-      : Promise.resolve(null);
+  async professeur(
+    @Parent() utilisateur: Utilisateur,
+    @Context() contexte: ContexteGraphql,
+  ): Promise<Professeur | null> {
+    if (utilisateur.role !== Role.PROFESSEUR) return null;
+    return this.chargeurProfesseurs(contexte).load(utilisateur.id);
   }
 
+  /** Regroupe les chargements d'une même requête : 20 lignes = 1 requête SQL, pas 20. */
+  private chargeurProfesseurs(
+    contexte: ContexteGraphql,
+  ): DataLoader<string, Professeur | null> {
+    contexte.chargeurs ??= {};
+    contexte.chargeurs['professeurs'] ??= new DataLoader<
+      string,
+      Professeur | null
+    >(async (ids) => {
+      const fiches = await this.professeurs.trouverParUtilisateurIds(ids);
+      const parCompte = new Map(fiches.map((f) => [f.utilisateurId, f]));
+      return ids.map((id) => parCompte.get(id) ?? null);
+    });
+    return contexte.chargeurs['professeurs'] as DataLoader<
+      string,
+      Professeur | null
+    >;
+  }
+
+  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
   @Mutation(() => ResultatEnvoiIdentifiants, {
     description:
-      'Créer un compte ; le mot de passe temporaire est renvoyé une seule fois',
+      'Créer un compte (un gestionnaire ne crée que des professeurs) ; le mot de passe temporaire est envoyé par courriel',
   })
   creerUtilisateur(
+    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
     @Args('entree') entree: CreerUtilisateurInput,
   ): Promise<ResultatEnvoiIdentifiants> {
-    return this.utilisateurs.creer(entree);
+    return this.utilisateurs.creerPour(acteur.role, entree);
+  }
+
+  @Roles(Role.PROFESSEUR)
+  @Query(() => Professeur, {
+    name: 'maFicheProfesseur',
+    nullable: true,
+    description: 'Fiche du professeur connecté',
+  })
+  maFicheProfesseur(
+    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
+  ): Promise<Professeur | null> {
+    return this.professeurs.trouverParUtilisateurId(acteur.id);
   }
 
   @Roles(Role.ADMIN, Role.GESTIONNAIRE)
@@ -78,13 +116,17 @@ export class UtilisateursResolver {
     return this.utilisateurs.trouverPour(acteur.role, id);
   }
 
-  @Mutation(() => Utilisateur)
+  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
+  @Mutation(() => Utilisateur, {
+    description:
+      'Un gestionnaire ne modifie que des professeurs, sans changer de rôle',
+  })
   modifierUtilisateur(
     @Args('id', { type: () => ID }) id: string,
     @Args('entree') entree: ModifierUtilisateurInput,
     @UtilisateurCourant() acteur: UtilisateurAuthentifie,
   ): Promise<Utilisateur> {
-    return this.utilisateurs.modifier(id, entree, acteur.id);
+    return this.utilisateurs.modifierPour(acteur.role, id, entree, acteur.id);
   }
 
   @Mutation(() => Utilisateur, {

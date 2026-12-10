@@ -68,6 +68,7 @@ describe('UtilisateursService', () => {
       creer: jest.fn(),
       trouverParUtilisateurId: jest.fn().mockResolvedValue(null),
       trouverParTelephone: jest.fn().mockResolvedValue(null),
+      sauvegarder: jest.fn(async (fiche) => fiche),
       supprimerLogiquementParUtilisateurId: jest.fn(),
     } as unknown as jest.Mocked<ProfesseursRepository>;
     hachage = {
@@ -163,7 +164,7 @@ describe('UtilisateursService', () => {
       await service.creer(
         uneEntree({
           role: Role.PROFESSEUR,
-          professeur: { telephone: '770000000', tauxHoraire: '4000.00' },
+          professeur: { telephone: '770000000' },
         }),
       );
 
@@ -171,7 +172,6 @@ describe('UtilisateursService', () => {
         {
           utilisateurId: 'nouveau',
           telephone: '770000000',
-          tauxHoraire: '4000.00',
         },
         manager,
       );
@@ -298,6 +298,140 @@ describe('UtilisateursService', () => {
       expect(utilisateurs.trouverParEmailAvecMotDePasse).toHaveBeenCalledWith(
         'awa@ecole.sn',
       );
+    });
+  });
+
+  describe('droits du gestionnaire', () => {
+    it('crée un compte de professeur', async () => {
+      await expect(
+        service.creerPour(
+          Role.GESTIONNAIRE,
+          uneEntree({ role: Role.PROFESSEUR }),
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it.each([Role.ADMIN, Role.GESTIONNAIRE])(
+      'ne crée pas de compte %s',
+      async (role) => {
+        await expect(
+          service.creerPour(Role.GESTIONNAIRE, uneEntree({ role })),
+        ).rejects.toMatchObject({ response: { code: 'INTERDIT' } });
+        expect(utilisateurs.creer).not.toHaveBeenCalled();
+      },
+    );
+
+    it("l'administrateur crée tous les rôles", async () => {
+      await expect(
+        service.creerPour(Role.ADMIN, uneEntree({ role: Role.ADMIN })),
+      ).resolves.toBeDefined();
+    });
+
+    it('modifie un professeur sans changer son rôle', async () => {
+      utilisateurs.trouverParId.mockResolvedValue(unUtilisateur());
+
+      await expect(
+        service.modifierPour(
+          Role.GESTIONNAIRE,
+          'u1',
+          { prenom: 'Fatou' },
+          ACTEUR,
+        ),
+      ).resolves.toMatchObject({ prenom: 'Fatou' });
+      await expect(
+        service.modifierPour(
+          Role.GESTIONNAIRE,
+          'u1',
+          { role: Role.ADMIN },
+          ACTEUR,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'INTERDIT' } });
+    });
+
+    it('ne voit ni ne modifie un compte qui n’est pas un professeur', async () => {
+      utilisateurs.trouverParId.mockResolvedValue(
+        unUtilisateur({ role: Role.ADMIN }),
+      );
+
+      await expect(
+        service.modifierPour(Role.GESTIONNAIRE, 'u1', { prenom: 'X' }, ACTEUR),
+      ).rejects.toMatchObject({
+        response: { code: 'UTILISATEUR_INTROUVABLE' },
+      });
+      expect(utilisateurs.sauvegarder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fiche professeur', () => {
+    beforeEach(() =>
+      utilisateurs.trouverParId.mockResolvedValue(unUtilisateur()),
+    );
+
+    it('met à jour le téléphone', async () => {
+      const fiche = { id: 'f1', telephone: '770000001' };
+      professeurs.trouverParUtilisateurId.mockResolvedValue(fiche as never);
+
+      await service.modifier(
+        'u1',
+        { professeur: { telephone: '770000002' } },
+        ACTEUR,
+      );
+
+      expect(professeurs.sauvegarder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          telephone: '770000002',
+        }),
+        manager,
+      );
+    });
+
+    it('refuse un téléphone déjà pris par un autre professeur', async () => {
+      professeurs.trouverParUtilisateurId.mockResolvedValue({
+        id: 'f1',
+        telephone: null,
+      } as never);
+      professeurs.trouverParTelephone.mockResolvedValue({ id: 'f2' } as never);
+
+      await expect(
+        service.modifier(
+          'u1',
+          { professeur: { telephone: '770000002' } },
+          ACTEUR,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'TELEPHONE_DEJA_UTILISE' } });
+    });
+
+    it('crée la fiche si elle manque', async () => {
+      professeurs.trouverParUtilisateurId.mockResolvedValue(null);
+      professeurs.creer.mockResolvedValue({
+        id: 'f1',
+        telephone: null,
+      } as never);
+
+      await service.modifier(
+        'u1',
+        { professeur: { telephone: '770000009' } },
+        ACTEUR,
+      );
+
+      expect(professeurs.creer).toHaveBeenCalled();
+      expect(professeurs.sauvegarder).toHaveBeenCalled();
+    });
+
+    it('refuse une fiche pour un compte qui n’est pas professeur', async () => {
+      utilisateurs.trouverParId.mockResolvedValue(
+        unUtilisateur({ role: Role.GESTIONNAIRE }),
+      );
+
+      await expect(
+        service.modifier(
+          'u1',
+          { professeur: { telephone: '770000009' } },
+          ACTEUR,
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'FICHE_PROFESSEUR_INTERDITE' },
+      });
     });
   });
 

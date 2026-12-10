@@ -56,7 +56,10 @@ export function definirPermissions(profil: ProfilPermissions): Permissions {
         'Pointage',
         'Facture',
       ]);
-      can(['create', 'update'], ['Cours', 'Classe', 'Affectation', 'Seance']);
+      can(
+        ['create', 'update'],
+        ['Professeur', 'Cours', 'Classe', 'Affectation', 'Seance'],
+      );
       break;
     case Role.PROFESSEUR: {
       const siens = { professeurId: profil.professeurId ?? null };

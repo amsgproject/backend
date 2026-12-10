@@ -10,6 +10,7 @@ import { ServiceHachage } from '../commun/securite/service-hachage';
 import { Horloge } from '../commun/temps/horloge';
 import { BornesRepository } from './bornes.repository';
 import { BornesService, DELAI_HORS_LIGNE_MS } from './bornes.service';
+import { FiltreBornesInput } from './dto/bornes.dto';
 import { Borne, StatutBorne } from './entities/borne.entity';
 
 const MAINTENANT = new Date('2026-12-10T08:00:00Z');
@@ -84,6 +85,21 @@ describe('BornesService', () => {
       await service.creer({ nom: 'Accueil', emplacement: 'Hall' });
 
       expect(bornes.creer).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('lister', () => {
+    it('demande la page et la taille au dépôt', async () => {
+      bornes.lister.mockResolvedValue({ elements: [uneBorne()], total: 41 });
+      const filtre = Object.assign(new FiltreBornesInput(), {
+        page: 3,
+        taillePage: 10,
+      });
+
+      const page = await service.lister(filtre);
+
+      expect(bornes.lister).toHaveBeenCalledWith(3, 10);
+      expect(page.total).toBe(41);
     });
   });
 
