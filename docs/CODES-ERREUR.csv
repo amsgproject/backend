@@ -1,0 +1,22 @@
+code;statut_http;message;etat
+REQUETE_INVALIDE;400;Les données envoyées sont invalides;existant
+NON_AUTHENTIFIE;401;Authentification requise;existant
+INTERDIT;403;Vous n'avez pas le droit d'effectuer cette action;existant
+INTROUVABLE;404;Ressource introuvable;existant
+CONFLIT;409;Conflit avec l'état actuel de la ressource;existant
+EMAIL_DEJA_UTILISE;409;Un utilisateur avec cette adresse e-mail existe déjà;existant
+TELEPHONE_DEJA_UTILISE;409;Ce numéro de téléphone est déjà utilisé par un autre professeur;existant
+UTILISATEUR_INTROUVABLE;404;Utilisateur introuvable;existant
+FICHE_PROFESSEUR_INTERDITE;403;La fiche professeur est réservée au rôle PROFESSEUR;existant
+ACTION_SUR_SOI_INTERDITE;403;Vous ne pouvez pas effectuer cette action sur votre propre compte;existant
+DERNIER_ADMIN;403;Il doit rester au moins un administrateur actif;existant
+BORNE_INTROUVABLE;404;Borne introuvable;existant
+BORNE_REVOQUEE;409;Cette borne est révoquée : créez-en une nouvelle;existant
+CODE_APPAIRAGE_INVALIDE;400;Code d'appairage invalide ou déjà utilisé;existant
+IDENTIFIANTS_INVALIDES;401;Adresse e-mail ou mot de passe incorrect;nouveau
+SESSION_INVALIDE;401;Session expirée ou invalide, reconnectez-vous;nouveau
+CHANGEMENT_MOT_DE_PASSE_REQUIS;403;Vous devez changer votre mot de passe avant de continuer;nouveau
+MOT_DE_PASSE_FAIBLE;400;Le mot de passe ne respecte pas les règles de sécurité;nouveau
+ANCIEN_MOT_DE_PASSE_INCORRECT;400;L'ancien mot de passe est incorrect;nouveau
+JETON_REINITIALISATION_INVALIDE;400;Ce lien de réinitialisation est invalide ou expiré;nouveau
+TROP_DE_REQUETES;429;Trop de tentatives, réessayez dans quelques instants;nouveau
