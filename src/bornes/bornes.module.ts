@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TerminalsRepository } from './bornes.repository';
-import { TerminalDeviceResolver, TerminalsResolver } from './bornes.resolver';
+import {
+  TerminalDeviceResolver,
+  TerminalScanResolver,
+  TerminalsResolver,
+} from './bornes.resolver';
 import { TerminalsService } from './bornes.service';
 import { TerminalConfiguration } from './configuration-borne';
 import { SettingsModule } from '../parametres/parametres.module';
@@ -14,6 +18,7 @@ import { TERMINAL_SETTINGS } from './parametres-borne';
   providers: [
     TerminalsResolver,
     TerminalDeviceResolver,
+    TerminalScanResolver,
     TerminalsService,
     TerminalsRepository,
     TerminalConfiguration,

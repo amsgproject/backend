@@ -12,6 +12,11 @@ input AssignProgramInput {
   programId: ID!
 }
 
+input CheckTerminalQrInput {
+  """Contenu lu dans le QR affiché par la borne"""
+  content: String!
+}
+
 """Cours (matière) enseigné à l'école"""
 type Course {
   """Description du cours"""
@@ -228,6 +233,11 @@ type ProgramPage {
 }
 
 type Query {
+  """
+  Vérifie un QR scanné et renvoie la borne reconnue ; TERMINAL_QR_INVALID si le QR est falsifié, expiré ou d'une borne désactivée
+  """
+  checkTerminalQr(input: CheckTerminalQrInput!): TerminalQrCheck!
+
   """Liste paginée des classes actives qui suivent un programme"""
   classesByProgram(filter: SchoolClassFilterInput, programId: ID!): SchoolClassPage!
   course(id: Int!): Course!
@@ -380,6 +390,14 @@ type TerminalQr {
   """Temps restant avant la rotation, calculé par le serveur"""
   expiresInMs: Int!
   rotationSeconds: Int!
+  terminalLocation: String
+  terminalName: String!
+}
+
+"""
+Borne reconnue à partir d'un QR scanné ; aucun pointage n'est enregistré
+"""
+type TerminalQrCheck {
   terminalLocation: String
   terminalName: String!
 }

@@ -16,12 +16,14 @@ import { Roles } from '../commun/auth/roles.decorateur';
 import { LIMITS } from '../commun/debit/limites';
 import { TerminalsService } from './bornes.service';
 import {
+  CheckTerminalQrInput,
   PairTerminalInput,
   TerminalWithPairingCode,
   CreateTerminalInput,
   TerminalFilterInput,
   TerminalsPage,
   TerminalQr,
+  TerminalQrCheck,
   PairingResult,
 } from './dto/bornes.dto';
 import { Terminal } from './entities/borne.entity';
@@ -114,6 +116,25 @@ export class TerminalsResolver {
   })
   online(@Parent() terminal: Terminal): boolean {
     return this.terminals.isOnline(terminal);
+  }
+}
+
+/** Le professeur scanne le QR de la borne avec son téléphone. Le pointage sera branché ici. */
+@Resolver()
+@UseGuards(RolesGuard)
+@Roles(Role.TEACHER, Role.ADMIN)
+export class TerminalScanResolver {
+  constructor(private readonly terminals: TerminalsService) {}
+
+  @Throttle(LIMITS.scanQr)
+  @Query(() => TerminalQrCheck, {
+    description:
+      "Vérifie un QR scanné et renvoie la borne reconnue ; TERMINAL_QR_INVALID si le QR est falsifié, expiré ou d'une borne désactivée",
+  })
+  checkTerminalQr(
+    @Args('input') input: CheckTerminalQrInput,
+  ): Promise<TerminalQrCheck> {
+    return this.terminals.checkQr(input.content);
   }
 }
 

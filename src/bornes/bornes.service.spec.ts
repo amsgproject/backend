@@ -496,4 +496,29 @@ describe('TerminalsService', () => {
       ).toBe(false);
     });
   });
+  describe('checkQr', () => {
+    const active = aTerminal({
+      status: TerminalStatus.ACTIVE,
+      name: 'Entrée principale',
+      location: 'Hall',
+    });
+
+    it('renvoie la borne reconnue, sans rien enregistrer', async () => {
+      terminals.findById.mockResolvedValue(active);
+      const { content } = await service.emitQr(active);
+
+      await expect(service.checkQr(content)).resolves.toEqual({
+        terminalName: 'Entrée principale',
+        terminalLocation: 'Hall',
+      });
+      expect(terminals.sauvegarder).not.toHaveBeenCalled();
+      expect(terminals.recordActivity).not.toHaveBeenCalled();
+    });
+
+    it('refuse un QR falsifié', async () => {
+      await expect(service.checkQr('TT1.b1.1.faux')).rejects.toMatchObject({
+        response: { code: 'TERMINAL_QR_INVALID' },
+      });
+    });
+  });
 });

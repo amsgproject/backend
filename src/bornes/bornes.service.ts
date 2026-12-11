@@ -12,6 +12,7 @@ import {
   TerminalFilterInput,
   TerminalsPage,
   TerminalQr,
+  TerminalQrCheck,
 } from './dto/bornes.dto';
 import { Terminal, TerminalStatus } from './entities/borne.entity';
 import { TerminalsRepository } from './bornes.repository';
@@ -220,6 +221,15 @@ export class TerminalsService {
     if (!terminal || terminal.status !== TerminalStatus.ACTIVE)
       throw this.invalidQr();
     return terminal;
+  }
+
+  /** Ce que voit celui qui scanne : la borne reconnue, sans rien enregistrer. */
+  async checkQr(content: string): Promise<TerminalQrCheck> {
+    const terminal = await this.verifyQr(content);
+    return {
+      terminalName: terminal.name,
+      terminalLocation: terminal.location,
+    };
   }
 
   /** Code de la borne, pour l'admin ; null si la borne est révoquée. */
