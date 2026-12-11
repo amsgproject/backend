@@ -14,7 +14,12 @@ export class AmorcageAdminService implements OnApplicationBootstrap {
   constructor(private readonly utilisateurs: UtilisateursService) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    if ((await this.utilisateurs.compterAdminsActifs()) > 0) return;
+    if ((await this.utilisateurs.compterAdminsActifs()) > 0) {
+      this.journal.log(
+        '[onApplicationBootstrap] un administrateur existe deja : aucun compte cree, aucun courriel envoye',
+      );
+      return;
+    }
 
     const email = process.env.ADMIN_EMAIL?.trim();
     if (!email) {
