@@ -15,9 +15,6 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 # Chaque job est limité au dépôt amsgproject/backend : les copies sur d'autres comptes ne lancent rien.
-env:
-  IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/time-tracker-api
-
 jobs:
   quality:
     name: Lint, typage, tests et build
@@ -49,6 +46,9 @@ jobs:
     # Sur une PR ou develop l'image est seulement construite (le Dockerfile est vérifié), pas publiée.
     env:
       PUBLIER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      # Les secrets ne sont pas lisibles au niveau du workflow, seulement dans un job.
+      # Sans secret (simple construction), un nom local suffit.
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/time-tracker-api
     steps:
       - uses: actions/checkout@v4
 
