@@ -143,6 +143,37 @@ export const ERROR_CATALOG = {
     status: 409,
     message: "Cette classe n'a aucun programme attribué",
   },
+  SEANCE_DATE_INVALIDE: {
+    status: 400,
+    message: 'La date de la séance est invalide',
+  },
+  SEANCE_HEURE_DEBUT_INVALIDE: {
+    status: 400,
+    message: "L'heure de début de la séance est invalide",
+  },
+  SEANCE_DUREE_INVALIDE: {
+    status: 400,
+    message:
+      'La durée de la séance doit être un nombre entier de minutes supérieur ou égal à 120',
+  },
+  SEANCE_DEBORDEMENT_JOUR: {
+    status: 400,
+    message: 'La séance doit se terminer dans la même journée',
+  },
+  SEANCE_VOLUME_HORAIRE_DEPASSE: {
+    status: 409,
+    message:
+      'La durée des séances dépasse le volume horaire prévu pour cet enseignement',
+  },
+  SEANCE_CHEVAUCHEMENT_HORAIRE: {
+    status: 409,
+    message:
+      'Cette séance chevauche une autre séance déjà programmée pour cette classe',
+  },
+  SEANCE_INTROUVABLE: {
+    status: 404,
+    message: 'Séance introuvable',
+  },
 } as const satisfies Record<string, { status: number; message: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;

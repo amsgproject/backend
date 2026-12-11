@@ -35,3 +35,10 @@ CLASSE_NOM_DEJA_UTILISE;409;Une classe avec ce nom existe déjà;nouveau
 CLASSE_INTROUVABLE;404;Classe introuvable;nouveau
 CLASSE_A_DEJA_UN_PROGRAMME;409;Cette classe suit déjà un programme;nouveau
 CLASSE_SANS_PROGRAMME;409;Cette classe n'a aucun programme attribué;nouveau
+SEANCE_DATE_INVALIDE;400;La date de la séance est invalide;nouveau
+SEANCE_HEURE_DEBUT_INVALIDE;400;L'heure de début de la séance est invalide;nouveau
+SEANCE_DUREE_INVALIDE;400;La durée de la séance doit être un nombre entier de minutes supérieur ou égal à 120;nouveau
+SEANCE_DEBORDEMENT_JOUR;400;La séance doit se terminer dans la même journée;nouveau
+SEANCE_VOLUME_HORAIRE_DEPASSE;409;La durée des séances dépasse le volume horaire prévu pour cet enseignement;nouveau
+SEANCE_CHEVAUCHEMENT_HORAIRE;409;Cette séance chevauche une autre séance déjà programmée pour cette classe;nouveau
+SEANCE_INTROUVABLE;404;Séance introuvable;nouveau

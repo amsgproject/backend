@@ -101,6 +101,11 @@ type Mutation {
   assignProgramToClass(input: AssignProgramInput!): SchoolClass!
 
   """
+  Annulation (suppression logique) de la séance et restitution du crédit horaire
+  """
+  cancelSession(id: ID!): TeachingSession!
+
+  """
   Change son mot de passe ; l'ancien n'est requis que hors premier changement. Les autres sessions sont fermées, celle-ci reste ouverte
   """
   changeMyPassword(newPassword: String!, oldPassword: String): LoginResult!
@@ -170,6 +175,11 @@ type Mutation {
   """Désactive définitivement la borne et efface son code"""
   revokeTerminal(id: ID!): Terminal!
 
+  """
+  Programmer une séance d'un enseignement pour une classe (120 min par défaut)
+  """
+  scheduleSession(input: ScheduleSessionInput!): TeachingSession!
+
   """Retirer le programme suivi par une classe"""
   unassignProgramFromClass(classId: ID!): SchoolClass!
   updateCourse(data: UpdateCourseInput!, id: Int!): Course!
@@ -187,6 +197,9 @@ type Mutation {
 
   """Modifier le nom et la description d'une classe"""
   updateSchoolClass(id: ID!, input: UpdateSchoolClassInput!): SchoolClass!
+
+  """Modifier la date, l'heure de début ou la durée d'une séance"""
+  updateSession(id: ID!, input: UpdateSessionInput!): TeachingSession!
 
   """Change la valeur d'un paramètre (bornes comprises, sans redémarrage)"""
   updateSetting(input: UpdateSettingInput!): Setting!
@@ -238,6 +251,9 @@ type Query {
   """
   checkTerminalQr(input: CheckTerminalQrInput!): TerminalQrCheck!
 
+  """Liste paginée des séances actives d'une classe"""
+  classSessions(classId: ID!, filter: SessionFilterInput): TeachingSessionPage!
+
   """Liste paginée des classes actives qui suivent un programme"""
   classesByProgram(filter: SchoolClassFilterInput, programId: ID!): SchoolClassPage!
   course(id: Int!): Course!
@@ -268,6 +284,14 @@ type Query {
 
   """Paramètres de l'école avec leur valeur actuelle"""
   settings: [Setting!]!
+
+  """
+  Bilan horaire (prévu, programmé, restant en minutes) d'un enseignement pour une classe
+  """
+  teachingHoursSummary(classId: ID!, courseId: ID!): TeachingHoursSummary!
+
+  """Liste paginée des séances actives d'un enseignement pour une classe"""
+  teachingSessions(classId: ID!, courseId: ID!, filter: SessionFilterInput): TeachingSessionPage!
   terminal(id: ID!): Terminal!
   terminals(filter: TerminalFilterInput): TerminalsPage!
   user(id: ID!): User!
@@ -285,6 +309,16 @@ enum Role {
   ADMIN
   MANAGER
   TEACHER
+}
+
+input ScheduleSessionInput {
+  classId: ID!
+  courseId: ID!
+  date: String!
+
+  """Durée en minutes (120 par défaut si omise)"""
+  durationMinutes: Int
+  startTime: String!
 }
 
 """Classe de l'établissement"""
@@ -310,6 +344,13 @@ input SchoolClassFilterInput {
 type SchoolClassPage {
   elements: [SchoolClass!]!
   total: Int!
+}
+
+input SessionFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
 }
 
 """Paramètre global à l'école, avec sa valeur actuelle"""
@@ -352,9 +393,45 @@ type Teaching {
   courseId: ID!
 }
 
+"""
+Bilan horaire en minutes d'un enseignement du programme suivi par une classe
+"""
+type TeachingHoursSummary {
+  classId: ID!
+  courseId: ID!
+  plannedMinutes: Int!
+  remainingMinutes: Int!
+  scheduledMinutes: Int!
+}
+
 input TeachingInput {
   annualHours: Int!
   courseId: ID!
+}
+
+"""Séance programmée d'un enseignement pour une classe"""
+type TeachingSession {
+  classId: ID!
+  courseId: ID!
+
+  """Date calendaire au format YYYY-MM-DD"""
+  date: String!
+
+  """Durée de la séance en minutes (120 par défaut et au minimum)"""
+  durationMinutes: Int!
+  id: ID!
+
+  """Classe à laquelle appartient la séance"""
+  schoolClass: SchoolClass!
+
+  """Heure de début au format HH:mm"""
+  startTime: String!
+}
+
+"""Liste paginée des séances actives"""
+type TeachingSessionPage {
+  elements: [TeachingSession!]!
+  total: Int!
 }
 
 """Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
@@ -448,6 +525,14 @@ input UpdateProgramInput {
 input UpdateSchoolClassInput {
   description: String
   name: String!
+}
+
+input UpdateSessionInput {
+  date: String!
+
+  """Nouvelle durée en minutes (conserve la durée actuelle si omise)"""
+  durationMinutes: Int
+  startTime: String!
 }
 
 input UpdateSettingInput {

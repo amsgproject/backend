@@ -1,0 +1,76 @@
+import { error } from '../commun/erreurs/catalogue-erreurs';
+import { Session, TeachingHoursSummary } from './session';
+
+export class TeachingHoursBalance {
+  private readonly remainingMinutes: number;
+
+  constructor(
+    private readonly classId: string,
+    private readonly courseId: string,
+    private readonly plannedMinutes: number,
+    private readonly scheduledMinutes: number,
+  ) {
+    if (scheduledMinutes > plannedMinutes) {
+      throw error('SEANCE_VOLUME_HORAIRE_DEPASSE');
+    }
+    this.remainingMinutes = plannedMinutes - scheduledMinutes;
+  }
+
+  allocate(session: Session): TeachingHoursBalance {
+    return new TeachingHoursBalance(
+      this.classId,
+      this.courseId,
+      this.plannedMinutes,
+      session.addDurationTo(this.scheduledMinutes),
+    );
+  }
+
+  toSummary(): TeachingHoursSummary {
+    return {
+      classId: this.classId,
+      courseId: this.courseId,
+      plannedMinutes: this.plannedMinutes,
+      scheduledMinutes: this.scheduledMinutes,
+      remainingMinutes: this.remainingMinutes,
+    };
+  }
+}
+
+export class TeachingHoursService {
+  calculateBalance(
+    classId: string,
+    courseId: string,
+    plannedMinutes: number,
+    activeClassSessions: ReadonlyArray<Session>,
+  ): TeachingHoursBalance {
+    const scheduledMinutes = activeClassSessions.reduce(
+      (total, session) =>
+        session.addDurationForTeaching(classId, courseId, total),
+      0,
+    );
+    return new TeachingHoursBalance(
+      classId,
+      courseId,
+      plannedMinutes,
+      scheduledMinutes,
+    );
+  }
+
+  calculateBalanceExcluding(
+    excludedSession: Session,
+    classId: string,
+    courseId: string,
+    plannedMinutes: number,
+    activeClassSessions: ReadonlyArray<Session>,
+  ): TeachingHoursBalance {
+    const otherSessions = activeClassSessions.filter(
+      (existing) => !existing.hasSameIdAs(excludedSession),
+    );
+    return this.calculateBalance(
+      classId,
+      courseId,
+      plannedMinutes,
+      otherSessions,
+    );
+  }
+}

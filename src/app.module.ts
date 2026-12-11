@@ -17,6 +17,7 @@ import { UsersModule } from './utilisateurs/utilisateurs.module';
 import { CoursesModule } from './courses/courses.module';
 import { ProgramsModule } from './programs/programs.module';
 import { ClassesModule } from './classes/classes.module';
+import { SessionsModule } from './sessions/sessions.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { ClassesModule } from './classes/classes.module';
     CoursesModule,
     ProgramsModule,
     ClassesModule,
+    SessionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
