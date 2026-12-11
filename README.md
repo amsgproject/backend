@@ -63,6 +63,8 @@ Le hachage des mots de passe et le chiffrement utilisent le module `crypto` de N
 | `typescript` ^5.7, `ts-node`, `ts-loader`, `tsconfig-paths`                                                                       | compilation et exécution TypeScript |
 | `@nestjs/cli`, `@nestjs/schematics`, `@swc/cli`, `@swc/core`                                                                      | commandes `nest`, build rapide      |
 | `jest` ^29, `ts-jest`, `@nestjs/testing`, `supertest`, `@types/jest`, `@types/supertest`                                          | tests unitaires et e2e              |
+| `@stryker-mutator/core`, `@stryker-mutator/jest-runner`, `@stryker-mutator/typescript-checker`                                    | tests de mutation (StrykerJS)       |
+| `@testcontainers/postgresql`, `testcontainers`                                                                                    | tests d'intégration PostgreSQL réels |
 | `eslint` ^9, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier`, `globals`, `@eslint/js`, `@eslint/eslintrc` | analyse statique                    |
 | `prettier` ^3.4                                                                                                                   | formatage                           |
 | `@types/node` ^22, `@types/express` ^5, `source-map-support`                                                                      | typages et traces                   |
@@ -379,11 +381,14 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 ## 11. Tests et qualité
 
 ```bash
-npm test              # tests unitaires (Jest)
-npm run test:e2e      # tests de bout en bout (GraphQL réel, base simulée)
-npm run test:cov      # couverture
-npm run lint          # ESLint (corrige automatiquement)
-npx tsc --noEmit      # vérification des types
+npm test                       # tests unitaires (Jest)
+npm run test:e2e               # tests de bout en bout (GraphQL réel, base simulée)
+npm run test:integration       # tests d'intégration PostgreSQL réels (Testcontainers, nécessite Docker)
+npm run test:cov               # couverture
+npm run test:mutation          # tests de mutation (StrykerJS, rapport dans reports/mutation/mutation.html)
+npm run test:mutation -- -m "src/courses/courses.seeder.ts"  # cibler un fichier ou module précis
+npm run lint                   # ESLint (corrige automatiquement)
+npx tsc --noEmit               # vérification des types
 ```
 
 - Chaque règle métier a au moins un test ; chaque correction de bug ajoute le test qui l'aurait détecté.
