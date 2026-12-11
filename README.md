@@ -394,13 +394,13 @@ npx tsc --noEmit      # vérification des types
 
 ### Vue d'ensemble
 
-Le pipeline `.github/workflows/ci-cd.yml` ne s'exécute que sur le dépôt `amsgproject/backend` (condition sur chaque job), pour que les copies du code sur d'autres comptes ne consomment pas de minutes et n'échouent pas faute de secrets. Pour le déplacer, changer cette condition. Chaque push sur `master` le déclenche :
+Le pipeline `.github/workflows/ci-cd.yml` ne s'exécute que sur le dépôt `amsgproject/backend` (condition sur chaque job), pour que les copies du code sur d'autres comptes ne consomment pas de minutes et n'échouent pas faute de secrets. Pour le déplacer, changer cette condition. Chaque push sur `develop` le déclenche (la branche déployée est `develop`) :
 
 1. **quality** : lint, typage, tests unitaires, tests e2e, build, audit des dépendances de production (échec si une faille critique).
 2. **image** : construction de l'image Docker, publication sur Docker Hub avec les étiquettes `latest` et `sha-<commit>`.
 3. **deploy** : appel de l'API de Coolify, qui télécharge la nouvelle image et redémarre l'application ; le pipeline attend la fin du déploiement puis vérifie `/health`.
 
-Sur une Pull Request ou un push sur `develop`, seules les étapes 1 et 2 tournent, et l'image est construite sans être publiée (cela vérifie le Dockerfile). Si une étape échoue, rien n'est déployé.
+Sur une Pull Request, seules les étapes 1 et 2 tournent, et l'image est construite sans être publiée (cela vérifie le Dockerfile). Si une étape échoue, rien n'est déployé.
 
 ### Préparer Docker Hub
 
@@ -443,7 +443,7 @@ Le front et l'API doivent être deux sous-domaines du même domaine (`app.` et `
 
 ### Premier déploiement
 
-1. Lancer le pipeline (push sur `master`) ou, la première fois, publier l'image à la main avec `docker build` et `docker push`.
+1. Lancer le pipeline (push sur `develop`) ou, la première fois, publier l'image à la main avec `docker build` et `docker push`.
 2. Au démarrage, l'API applique les migrations, crée le schéma puis le premier administrateur avec `ADMIN_EMAIL`. Son mot de passe temporaire est envoyé par courriel ; si l'envoi échoue, consulter les logs de l'application dans Coolify.
 3. Contrôler `https://api.<votre-domaine>/health` : la réponse est `{"statut":"ok"}`.
 
