@@ -12,6 +12,11 @@ input AppairerBorneInput {
   code: String!
 }
 
+input AssignProgramInput {
+  classId: ID!
+  programId: ID!
+}
+
 """Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
 type Borne {
   """
@@ -63,6 +68,11 @@ input CreateProgramInput {
   description: String
   teachings: [TeachingInput!]
   title: String!
+}
+
+input CreateSchoolClassInput {
+  description: String
+  name: String!
 }
 
 input CreerBorneInput {
@@ -137,6 +147,9 @@ type Mutation {
   """Échange un code d'appairage contre un jeton d'appareil"""
   appairerBorne(entree: AppairerBorneInput!): ResultatAppairage!
 
+  """Attribuer un programme à une classe (rejeté si elle en suit déjà un)"""
+  assignProgramToClass(input: AssignProgramInput!): SchoolClass!
+
   """Désactiver ou réactiver un compte"""
   changerActivationUtilisateur(actif: Boolean!, id: ID!): Utilisateur!
 
@@ -150,6 +163,9 @@ type Mutation {
   """Créer un programme pédagogique avec ou sans maquette initiale"""
   createProgram(input: CreateProgramInput!): Program!
 
+  """Créer une nouvelle classe"""
+  createSchoolClass(input: CreateSchoolClassInput!): SchoolClass!
+
   """Créer une borne ; le code d'appairage est affiché une seule fois"""
   creerBorne(entree: CreerBorneInput!): BorneAvecCodeAppairage!
 
@@ -161,6 +177,9 @@ type Mutation {
 
   """Suppression logique du programme et de sa maquette"""
   deleteProgram(id: ID!): Program!
+
+  """Suppression logique de la classe"""
+  deleteSchoolClass(id: ID!): SchoolClass!
 
   """Répond toujours true : ne révèle pas si le compte existe"""
   demanderReinitialisationMotDePasse(email: String!): Boolean!
@@ -193,6 +212,9 @@ type Mutation {
 
   """Suppression logique : la ligne reste en base"""
   supprimerUtilisateur(id: ID!): Utilisateur!
+
+  """Retirer le programme suivi par une classe"""
+  unassignProgramFromClass(classId: ID!): SchoolClass!
   updateCourse(data: UpdateCourseInput!, id: Int!): Course!
 
   """Modifier le libellé et la description d'un programme"""
@@ -200,6 +222,9 @@ type Mutation {
 
   """Modifier le volume horaire annuel d'un enseignement"""
   updateProgramTeachingHours(id: ID!, input: UpdateTeachingHoursInput!): Program!
+
+  """Modifier le nom et la description d'une classe"""
+  updateSchoolClass(id: ID!, input: UpdateSchoolClassInput!): SchoolClass!
 }
 
 type PageBornes {
@@ -244,6 +269,9 @@ type ProgramPage {
 type Query {
   borne(id: ID!): Borne!
   bornes(filtre: FiltreBornesInput): PageBornes!
+
+  """Liste paginée des classes actives qui suivent un programme"""
+  classesByProgram(filter: SchoolClassFilterInput, programId: ID!): SchoolClassPage!
   course(id: Int!): Course!
   courses: [Course!]!
 
@@ -258,6 +286,12 @@ type Query {
 
   """Liste paginée des programmes pédagogiques"""
   programs(filter: ProgramFilterInput): ProgramPage!
+
+  """Consulter une classe par son identifiant"""
+  schoolClass(id: ID!): SchoolClass!
+
+  """Liste paginée des classes"""
+  schoolClasses(filter: SchoolClassFilterInput): SchoolClassPage!
   utilisateur(id: ID!): Utilisateur!
 
   """Liste des comptes ; un gestionnaire ne voit que les professeurs"""
@@ -301,6 +335,31 @@ enum Role {
   PROFESSEUR
 }
 
+"""Classe de l'établissement"""
+type SchoolClass {
+  """Identifiant du programme suivi (absent si aucun programme)"""
+  assignedProgramId: ID
+  description: String
+  id: ID!
+  name: String!
+
+  """Programme suivi par la classe (absent si aucun programme)"""
+  program: Program
+}
+
+input SchoolClassFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  taillePage: Int! = 20
+}
+
+"""Liste paginée des classes"""
+type SchoolClassPage {
+  elements: [SchoolClass!]!
+  total: Int!
+}
+
 """
 EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée
 """
@@ -333,6 +392,11 @@ input UpdateCourseInput {
 input UpdateProgramInput {
   description: String
   title: String!
+}
+
+input UpdateSchoolClassInput {
+  description: String
+  name: String!
 }
 
 input UpdateTeachingHoursInput {

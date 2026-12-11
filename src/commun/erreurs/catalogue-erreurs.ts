@@ -109,6 +109,26 @@ export const CATALOGUE_ERREURS = {
     statut: 404,
     message: "Cette matière n'est pas associée à ce programme",
   },
+  CLASSE_NOM_INVALIDE: {
+    statut: 400,
+    message: 'Le nom de la classe ne peut pas être vide',
+  },
+  CLASSE_NOM_DEJA_UTILISE: {
+    statut: 409,
+    message: 'Une classe avec ce nom existe déjà',
+  },
+  CLASSE_INTROUVABLE: {
+    statut: 404,
+    message: 'Classe introuvable',
+  },
+  CLASSE_A_DEJA_UN_PROGRAMME: {
+    statut: 409,
+    message: 'Cette classe suit déjà un programme',
+  },
+  CLASSE_SANS_PROGRAMME: {
+    statut: 409,
+    message: "Cette classe n'a aucun programme attribué",
+  },
 } as const satisfies Record<string, { statut: number; message: string }>;
 
 export type CodeErreur = keyof typeof CATALOGUE_ERREURS;

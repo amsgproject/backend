@@ -15,6 +15,7 @@ import { AuthentificationModule } from './authentification/authentification.modu
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 import { CoursesModule } from './courses/courses.module';
 import { ProgramsModule } from './programs/programs.module';
+import { ClassesModule } from './classes/classes.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { ProgramsModule } from './programs/programs.module';
     BornesModule,
     CoursesModule,
     ProgramsModule,
+    ClassesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

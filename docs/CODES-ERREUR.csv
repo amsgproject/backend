@@ -26,3 +26,8 @@ VOLUME_HORAIRE_INVALIDE;400;Le volume horaire annuel doit être un entier strict
 MATIERE_DEJA_DANS_PROGRAMME;409;Cette matière est déjà associée à ce programme;nouveau
 MATIERE_INTROUVABLE;404;Matière introuvable;nouveau
 MATIERE_ABSENTE_DU_PROGRAMME;404;Cette matière n'est pas associée à ce programme;nouveau
+CLASSE_NOM_INVALIDE;400;Le nom de la classe ne peut pas être vide;nouveau
+CLASSE_NOM_DEJA_UTILISE;409;Une classe avec ce nom existe déjà;nouveau
+CLASSE_INTROUVABLE;404;Classe introuvable;nouveau
+CLASSE_A_DEJA_UN_PROGRAMME;409;Cette classe suit déjà un programme;nouveau
+CLASSE_SANS_PROGRAMME;409;Cette classe n'a aucun programme attribué;nouveau
