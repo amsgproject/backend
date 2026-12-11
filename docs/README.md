@@ -8,9 +8,12 @@ Chaque sous-dossier a une responsabilité unique (principe de *Common Closure* a
   - [ADR-0001 — Méthodologie TDD/TPP, design émergent et règles OO pures](./adrs/0001-tdd-tpp-et-oo-pur.md)
   - [ADR-0002 — Modèle métier Programme → Maquette → Enseignement](./adrs/0002-modele-programme-maquette-enseignement.md)
   - [ADR-0003 — Architecture Vertical Slice sur la couche applicative](./adrs/0003-architecture-vertical-slice.md)
+  - [ADR-0004 — Module `classes` et attribution d'un programme pédagogique à une classe](./adrs/0004-attribution-programme-classe.md)
 - [`specs/`](./specs/) : **Spécifications vivantes en Gherkin** (`.feature`) — le *quoi* exprimé en langage métier pur (français, zéro jargon technique).
   - [programmes.feature](./specs/programmes.feature)
+  - [attribution-programme-classe.feature](./specs/attribution-programme-classe.feature)
 - [`suivi/`](./suivi/) : **Tableaux TPP TF/TL & bilans qualité** — l'*avancement* concret par fonctionnalité (`RED`/`GREEN`, couverture 100 %, score de mutation StrykerJS, conformité OO).
   - [programmes-tpp.md](./suivi/programmes-tpp.md)
+  - [attribution-programme-classe-tpp.md](./suivi/attribution-programme-classe-tpp.md)
 
 La documentation générale du projet (lancement, variables d'environnement, sécurité, rôles, dépendances) se trouve dans [`README.md`](../README.md) à la racine du dépôt.

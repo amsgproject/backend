@@ -62,4 +62,4 @@
 
 - [x] Cœur métier `Program` → `Curriculum` → `Teaching` validé à 100 % (couverture + StrykerJS + audit OO + Vertical Slice).
 - [x] Adaptateurs d'infrastructure (`TypeOrmProgramRepository` transactionnel en soft delete + index partiel, `TypeOrmCourseCatalog`, `UuidIdGenerator`, `ProgramResolver` GraphQL paginé + DataLoader + permissions CASL + `test/programs.e2e-spec.ts` + `test/programs-persistence.integration-spec.ts` avec Testcontainers PostgreSQL 17).
-- [ ] Module `classes` et rattachement d'une classe à son unique programme actif.
+- [x] Module `classes` et rattachement d'une classe à son unique programme actif (voir [`attribution-programme-classe-tpp.md`](./attribution-programme-classe-tpp.md)).
