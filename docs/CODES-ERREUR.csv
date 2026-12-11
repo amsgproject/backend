@@ -20,3 +20,9 @@ MOT_DE_PASSE_FAIBLE;400;Le mot de passe ne respecte pas les règles de sécurit�
 ANCIEN_MOT_DE_PASSE_INCORRECT;400;L'ancien mot de passe est incorrect;nouveau
 JETON_REINITIALISATION_INVALIDE;400;Ce lien de réinitialisation est invalide ou expiré;nouveau
 TROP_DE_REQUETES;429;Trop de tentatives, réessayez dans quelques instants;nouveau
+LIBELLE_PROGRAMME_INVALIDE;400;Le libellé du programme ne peut pas être vide;nouveau
+PROGRAMME_INTROUVABLE;404;Programme introuvable;nouveau
+VOLUME_HORAIRE_INVALIDE;400;Le volume horaire annuel doit être un entier strictement positif;nouveau
+MATIERE_DEJA_DANS_PROGRAMME;409;Cette matière est déjà associée à ce programme;nouveau
+MATIERE_INTROUVABLE;404;Matière introuvable;nouveau
+MATIERE_ABSENTE_DU_PROGRAMME;404;Cette matière n'est pas associée à ce programme;nouveau

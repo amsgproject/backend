@@ -85,6 +85,30 @@ export const CATALOGUE_ERREURS = {
     statut: 429,
     message: 'Trop de tentatives, réessayez dans quelques instants',
   },
+  LIBELLE_PROGRAMME_INVALIDE: {
+    statut: 400,
+    message: 'Le libellé du programme ne peut pas être vide',
+  },
+  PROGRAMME_INTROUVABLE: {
+    statut: 404,
+    message: 'Programme introuvable',
+  },
+  VOLUME_HORAIRE_INVALIDE: {
+    statut: 400,
+    message: 'Le volume horaire annuel doit être un entier strictement positif',
+  },
+  MATIERE_DEJA_DANS_PROGRAMME: {
+    statut: 409,
+    message: 'Cette matière est déjà associée à ce programme',
+  },
+  MATIERE_INTROUVABLE: {
+    statut: 404,
+    message: 'Matière introuvable',
+  },
+  MATIERE_ABSENTE_DU_PROGRAMME: {
+    statut: 404,
+    message: "Cette matière n'est pas associée à ce programme",
+  },
 } as const satisfies Record<string, { statut: number; message: string }>;
 
 export type CodeErreur = keyof typeof CATALOGUE_ERREURS;

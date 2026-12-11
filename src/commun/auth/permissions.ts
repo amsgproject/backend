@@ -15,6 +15,7 @@ export type SujetPermission =
   | 'Utilisateur'
   | 'Professeur'
   | 'Cours'
+  | 'Programme'
   | 'Classe'
   | 'Affectation'
   | 'Seance'
@@ -50,6 +51,7 @@ export function definirPermissions(profil: ProfilPermissions): Permissions {
       can('read', [
         'Professeur',
         'Cours',
+        'Programme',
         'Classe',
         'Affectation',
         'Seance',
@@ -58,7 +60,7 @@ export function definirPermissions(profil: ProfilPermissions): Permissions {
       ]);
       can(
         ['create', 'update'],
-        ['Professeur', 'Cours', 'Classe', 'Affectation', 'Seance'],
+        ['Professeur', 'Cours', 'Programme', 'Classe', 'Affectation', 'Seance'],
       );
       break;
     case Role.PROFESSEUR: {

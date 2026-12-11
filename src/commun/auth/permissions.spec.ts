@@ -14,6 +14,10 @@ describe('definirPermissions', () => {
     const droits = definirPermissions({ role: Role.GESTIONNAIRE });
 
     expect(droits.can('create', 'Cours')).toBe(true);
+    expect(droits.can('read', 'Programme')).toBe(true);
+    expect(droits.can('create', 'Programme')).toBe(true);
+    expect(droits.can('update', 'Programme')).toBe(true);
+    expect(droits.can('delete', 'Programme')).toBe(false);
     expect(droits.can('read', 'Facture')).toBe(true);
     expect(droits.can('create', 'Utilisateur')).toBe(false);
     expect(droits.can('update', 'Facture')).toBe(false);
