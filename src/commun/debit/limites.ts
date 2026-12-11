@@ -32,6 +32,10 @@ export const LIMITS = {
     minute: { limit: 10, ttl: MINUTE },
     quarter: { limit: 10, ttl: QUARTER_HOUR },
   },
+  scanQr: {
+    minute: { limit: 20, ttl: MINUTE },
+    quarter: { limit: 200, ttl: QUARTER_HOUR },
+  },
   qrTerminal: {
     minute: { limit: 20, ttl: MINUTE },
     quarter: { limit: 200, ttl: QUARTER_HOUR },

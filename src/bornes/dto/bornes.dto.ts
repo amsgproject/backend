@@ -88,6 +88,27 @@ export class TerminalQr {
   terminalLocation: string | null;
 }
 
+@ObjectType({
+  description:
+    "Borne reconnue à partir d'un QR scanné ; aucun pointage n'est enregistré",
+})
+export class TerminalQrCheck {
+  @Field()
+  terminalName: string;
+
+  @Field(() => String, { nullable: true })
+  terminalLocation: string | null;
+}
+
+@InputType()
+export class CheckTerminalQrInput {
+  @Field({ description: 'Contenu lu dans le QR affiché par la borne' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(300)
+  content: string;
+}
+
 @InputType()
 export class TerminalFilterInput extends PaginationInput {}
 
