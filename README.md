@@ -394,6 +394,8 @@ npx tsc --noEmit      # vérification des types
 
 ### Vue d'ensemble
 
+Le guide complet, pas à pas, avec l'API et le front, est dans `docs/DEPLOIEMENT-COOLIFY.md`.
+
 Le pipeline `.github/workflows/ci-cd.yml` ne s'exécute que sur le dépôt `amsgproject/backend` (condition sur chaque job), pour que les copies du code sur d'autres comptes ne consomment pas de minutes et n'échouent pas faute de secrets. Pour le déplacer, changer cette condition. Chaque push sur `develop` le déclenche (la branche déployée est `develop`) :
 
 1. **quality** : lint, typage, tests unitaires, tests e2e, build, audit des dépendances de production (échec si une faille critique).
