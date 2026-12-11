@@ -25,6 +25,9 @@ LABEL org.opencontainers.image.title="time-tracker-api" \
 ENV NODE_ENV=production
 ENV PORT=3000
 
+# Coolify teste la santé avec curl : l'image alpine n'en a pas par défaut.
+RUN apk add --no-cache curl
+
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./

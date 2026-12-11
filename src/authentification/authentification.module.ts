@@ -10,7 +10,6 @@ import { FENETRES_DEBIT } from '../commun/debit/limites';
 import { ProfesseursModule } from '../professeurs/professeurs.module';
 import { UtilisateursModule } from '../utilisateurs/utilisateurs.module';
 import { AmorcageAdminService } from './amorcage-admin.service';
-import { ReinitialisationAdminTemporaire } from './reinitialisation-admin-temporaire.service';
 import { AuthentificationResolver } from './authentification.resolver';
 import { AuthentificationService } from './authentification.service';
 import { ConfigurationAuthentification } from './configuration-authentification';
@@ -38,7 +37,6 @@ import { SessionsRepository } from './sessions.repository';
     AuthentificationService,
     ReinitialisationService,
     AuthentificationResolver,
-    ReinitialisationAdminTemporaire, // TEMPORAIRE : à retirer
     AmorcageAdminService,
     // Ordre d'exécution : débit, puis authentification, puis rôles, puis permissions.
     { provide: APP_GUARD, useClass: GardeDebit },
