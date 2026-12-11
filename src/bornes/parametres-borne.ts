@@ -4,7 +4,7 @@ import {
 } from '../parametres/registre-parametres';
 
 export const TERMINAL_QR_ROTATION = 'terminal.qrRotationSeconds';
-export const TERMINAL_INACTIVITY = 'terminal.inactivityMinutes';
+export const TERMINAL_INACTIVITY = 'terminal.inactivityDays';
 
 /** Les variables d'environnement restent les valeurs par défaut ; l'administrateur les remplace dans le paramétrage. */
 export const TERMINAL_SETTINGS: readonly SettingDefinition[] = [
@@ -28,12 +28,9 @@ export const TERMINAL_SETTINGS: readonly SettingDefinition[] = [
     label: "Déconnexion d'une borne inactive",
     description:
       'Délai sans aucune activité (appareil éteint ou hors ligne) après lequel la borne est déconnectée. Une borne allumée ne se déconnecte jamais',
-    unit: 'MINUTES',
-    defaultValue: positiveIntegerFromEnvironment(
-      'INACTIVITE_BORNE_MINUTES',
-      10_080,
-    ),
-    min: 5,
-    max: 525_600,
+    unit: 'DAYS',
+    defaultValue: positiveIntegerFromEnvironment('INACTIVITE_BORNE_JOURS', 7),
+    min: 1,
+    max: 365,
   },
 ];

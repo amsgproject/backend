@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { SettingsService } from '../parametres/parametres.service';
 import { TERMINAL_INACTIVITY, TERMINAL_QR_ROTATION } from './parametres-borne';
 
+const MS_PER_DAY = 86_400_000;
+
 /** Durées de la borne : lues dans le paramétrage de l'école, jamais écrites dans les règles. */
 @Injectable()
 export class TerminalConfiguration {
@@ -19,6 +21,6 @@ export class TerminalConfiguration {
    * qu'après ce délai sans aucune demande (appareil éteint, volé ou oublié).
    */
   async inactivityMs(): Promise<number> {
-    return (await this.settings.get(TERMINAL_INACTIVITY)) * 60_000;
+    return (await this.settings.get(TERMINAL_INACTIVITY)) * MS_PER_DAY;
   }
 }

@@ -30,4 +30,17 @@ describe('définitions des paramètres', () => {
       unit: 'CURRENCY_PER_HOUR',
     });
   });
+
+  it('règlent la déconnexion des bornes en jours, 7 par défaut', () => {
+    const inactivity = TERMINAL_SETTINGS.find(
+      (s) => s.key === 'terminal.inactivityDays',
+    );
+
+    expect(inactivity).toMatchObject({
+      unit: 'DAYS',
+      defaultValue: 7,
+      min: 1,
+      max: 365,
+    });
+  });
 });

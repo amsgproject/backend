@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-export type SettingUnit = 'SECONDS' | 'MINUTES' | 'CURRENCY_PER_HOUR';
+export type SettingUnit = 'SECONDS' | 'MINUTES' | 'DAYS' | 'CURRENCY_PER_HOUR';
 
 /** Un paramètre global à l'école, déclaré une seule fois par la fonctionnalité qui l'utilise. */
 export interface SettingDefinition {
