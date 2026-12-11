@@ -42,7 +42,7 @@ export class TerminalsResolver {
 
   @Mutation(() => TerminalWithPairingCode, {
     description:
-      "Créer une borne ; le code d'appairage est affiché une seule fois",
+      "Créer une borne ; son code d'appairage reste consultable par l'admin",
   })
   createTerminal(
     @Args('input') input: CreateTerminalInput,
@@ -72,7 +72,19 @@ export class TerminalsResolver {
     return this.terminals.regeneratePairingCode(id);
   }
 
-  @Mutation(() => Terminal)
+  @Mutation(() => Terminal, {
+    description:
+      'Déconnecte la borne tout de suite ; son code reste valable pour la reconnecter',
+  })
+  disconnectTerminal(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Terminal> {
+    return this.terminals.disconnect(id);
+  }
+
+  @Mutation(() => Terminal, {
+    description: 'Désactive définitivement la borne et efface son code',
+  })
   revokeTerminal(
     @Args('id', { type: () => ID }) id: string,
   ): Promise<Terminal> {
@@ -91,7 +103,7 @@ export class TerminalsResolver {
   @ResolveField(() => String, {
     nullable: true,
     description:
-      "Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée",
+      "Code d'appairage, sans date d'expiration, réservé à l'admin ; null si la borne est révoquée",
   })
   pairingCode(@Parent() terminal: Terminal): Promise<string | null> {
     return this.terminals.readPairingCode(terminal);

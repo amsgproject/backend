@@ -46,10 +46,11 @@ export class TerminalsRepository {
     return this.repository.findOneBy({ deviceTokenHash });
   }
 
-  async recordActivity(id: string, le: Date): Promise<void> {
+  /** Prolonge la session : tant que la borne demande des QR, elle ne peut pas expirer. */
+  async recordActivity(id: string, at: Date, expiresAt: Date): Promise<void> {
     await this.repository.update(
       { id, status: TerminalStatus.ACTIVE },
-      { lastActivityAt: le },
+      { lastActivityAt: at, tokenExpiresAt: expiresAt },
     );
   }
 

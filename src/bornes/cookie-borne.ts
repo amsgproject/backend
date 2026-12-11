@@ -3,6 +3,8 @@ import { TerminalConfiguration } from './configuration-borne';
 
 export const TERMINAL_COOKIE_NAME = 'jeton_borne';
 const COOKIE_PATH = '/graphql';
+/** Le cookie dure longtemps : la fin de session est décidée par le serveur, jamais par le navigateur. */
+const COOKIE_MAX_AGE_MS = 400 * 24 * 3_600_000;
 
 /** HttpOnly : le jeton d'appareil reste illisible par JavaScript, même sur la page de la borne. */
 export function setTerminalCookie(
@@ -15,7 +17,7 @@ export function setTerminalCookie(
     secure: configuration.enProduction,
     sameSite: 'strict',
     path: COOKIE_PATH,
-    maxAge: configuration.sessionDurationMs,
+    maxAge: COOKIE_MAX_AGE_MS,
   });
 }
 

@@ -11,11 +11,11 @@ export class TerminalConfiguration {
   /** Le QR affiché change à cette cadence. */
   readonly rotationQrMs =
     readPositiveInteger('QR_BORNE_ROTATION_SECONDES', 30) * 1000;
-  /** Durée maximale d'une session d'appareil : ensuite, un nouveau code d'appairage est nécessaire. */
-  readonly sessionDurationMs =
-    readPositiveInteger('SESSION_BORNE_HEURES', 12) * 3_600_000;
-  /** Une borne qui ne demande plus de QR depuis ce délai perd sa session (appareil éteint, volé ou déconnecté). */
+  /**
+   * Une borne allumée ne perd jamais sa session : chaque demande de QR la prolonge. Elle ne s'arrête
+   * qu'après ce délai sans aucune demande (appareil éteint, volé ou oublié) : 7 jours par défaut.
+   */
   readonly inactivityMs =
-    readPositiveInteger('INACTIVITE_BORNE_MINUTES', 30) * 60_000;
+    readPositiveInteger('INACTIVITE_BORNE_MINUTES', 10_080) * 60_000;
   readonly enProduction = process.env.NODE_ENV === 'production';
 }

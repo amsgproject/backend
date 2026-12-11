@@ -54,7 +54,7 @@ input CreateUserInput {
   lastName: String!
   role: Role!
 
-  """Réservé au rôle PROFESSEUR"""
+  """Réservé au rôle TEACHER"""
   teacher: TeacherProfileInput
 }
 
@@ -110,7 +110,7 @@ type Mutation {
   """Créer une nouvelle classe"""
   createSchoolClass(input: CreateSchoolClassInput!): SchoolClass!
 
-  """Créer une borne ; le code d'appairage est affiché une seule fois"""
+  """Créer une borne ; son code d'appairage reste consultable par l'admin"""
   createTerminal(input: CreateTerminalInput!): TerminalWithPairingCode!
 
   """
@@ -129,6 +129,11 @@ type Mutation {
 
   """Suppression logique : la ligne reste en base"""
   deleteUser(id: ID!): User!
+
+  """
+  Déconnecte la borne tout de suite ; son code reste valable pour la reconnecter
+  """
+  disconnectTerminal(id: ID!): Terminal!
   login(input: LoginInput!): LoginResult!
   logout: Boolean!
 
@@ -153,6 +158,8 @@ type Mutation {
 
   """Génère un nouveau mot de passe temporaire"""
   resetUserPassword(id: ID!): CredentialsDeliveryResult!
+
+  """Désactive définitivement la borne et efface son code"""
   revokeTerminal(id: ID!): Terminal!
 
   """Retirer le programme suivi par une classe"""
@@ -233,7 +240,7 @@ type Query {
   programs(filter: ProgramFilterInput): ProgramPage!
 
   """
-  QR courant de la borne, identifiée par son cookie ; SESSION_BORNE_INVALIDE si la session a expiré ou si la borne est révoquée
+  QR courant de la borne, identifiée par son cookie ; TERMINAL_SESSION_INVALID si la session a expiré ou si la borne est révoquée
   """
   qrTerminal: TerminalQr!
 
@@ -320,7 +327,7 @@ type Terminal {
   online: Boolean!
 
   """
-  Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée
+  Code d'appairage, sans date d'expiration, réservé à l'admin ; null si la borne est révoquée
   """
   pairingCode: String
   status: TerminalStatus!
@@ -346,7 +353,7 @@ type TerminalQr {
 }
 
 """
-EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée
+PENDING : code d'appairage émis, ACTIVE : appareil appairé, REVOKED : désactivée
 """
 enum TerminalStatus {
   ACTIVE
@@ -430,7 +437,7 @@ type User {
   permissions: String!
   role: Role!
 
-  """Fiche professeur, uniquement pour le rôle PROFESSEUR"""
+  """Fiche professeur, uniquement pour le rôle TEACHER"""
   teacher: Teacher
   updatedAt: DateTime!
 }

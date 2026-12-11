@@ -83,6 +83,23 @@ export class TerminalsService {
     return { terminal, pairingCode };
   }
 
+  /** Coupe la session de l'appareil mais garde le code : la même borne peut être reconnectée avec. */
+  async disconnect(id: string): Promise<Terminal> {
+    const terminal = await this.find(id);
+    if (terminal.status === TerminalStatus.REVOKED)
+      throw this.terminalRevoked();
+
+    Object.assign(terminal, {
+      status: TerminalStatus.PENDING,
+      deviceTokenHash: null,
+      tokenExpiresAt: null,
+    });
+    await this.terminals.sauvegarder(terminal);
+
+    this.logger.log(`[disconnect] borne ${id} deconnectee`);
+    return terminal;
+  }
+
   async revoke(id: string): Promise<Terminal> {
     const terminal = await this.find(id);
     this.removeAccess(terminal);
@@ -102,7 +119,10 @@ export class TerminalsService {
     return terminal;
   }
 
-  /** Échange le code d'appairage contre un jeton d'appareil. Le code est à usage unique. */
+  /**
+   * Échange le code d'appairage contre un jeton d'appareil. Un seul appareil à la fois : tant que la
+   * borne est connectée, son code est refusé. Le code est conservé pour pouvoir reconnecter la borne.
+   */
   async pair(input: PairTerminalInput): Promise<PairingCompleted> {
     const codeHash = this.hashing.hash(input.code);
     const deviceToken = this.hashing.generateToken();
@@ -117,12 +137,8 @@ export class TerminalsService {
       const now = this.clock.now();
       Object.assign(candidate, {
         status: TerminalStatus.ACTIVE,
-        pairingCodeHash: null,
-        encryptedPairingCode: null,
         deviceTokenHash: this.hashing.hash(deviceToken),
-        tokenExpiresAt: new Date(
-          now.getTime() + this.configuration.sessionDurationMs,
-        ),
+        tokenExpiresAt: this.sessionExpiry(now),
         lastActivityAt: now,
       });
       return this.terminals.sauvegarder(candidate, manager);
@@ -133,9 +149,9 @@ export class TerminalsService {
   }
 
   /**
-   * Identifie l'appareil par son jeton. Refuse un jeton inconnu, une borne révoquée ou
-   * redevenue « en attente », une session arrivée à échéance et une borne silencieuse trop longtemps.
-   * La révocation agit donc immédiatement : le haché du jeton est effacé en base.
+   * Identifie l'appareil par son jeton. Refuse un jeton inconnu, une borne révoquée ou déconnectée
+   * et une borne silencieuse depuis trop longtemps. Chaque appel prolonge la session.
+   * La révocation et la déconnexion agissent immédiatement : le haché du jeton est effacé en base.
    */
   async authenticateDevice(token: string | undefined): Promise<Terminal> {
     if (!token) throw this.invalidSession();
@@ -148,13 +164,16 @@ export class TerminalsService {
       !terminal ||
       terminal.status !== TerminalStatus.ACTIVE ||
       !terminal.tokenExpiresAt ||
-      terminal.tokenExpiresAt <= now ||
-      this.isInactive(terminal, now)
+      terminal.tokenExpiresAt <= now
     ) {
       throw this.invalidSession();
     }
 
-    await this.terminals.recordActivity(terminal.id, now);
+    await this.terminals.recordActivity(
+      terminal.id,
+      now,
+      this.sessionExpiry(now),
+    );
     return terminal;
   }
 
@@ -203,9 +222,9 @@ export class TerminalsService {
     return terminal;
   }
 
-  /** Code en attente d'être saisi sur l'appareil, pour l'admin ; null une fois utilisé ou si la borne est révoquée. */
+  /** Code de la borne, pour l'admin ; null si la borne est révoquée. */
   async readPairingCode(terminal: Terminal): Promise<string | null> {
-    if (terminal.status !== TerminalStatus.PENDING) return null;
+    if (terminal.status === TerminalStatus.REVOKED) return null;
     const encrypted = await this.terminals.findEncryptedCode(terminal.id);
     return encrypted ? this.encryption.decrypt(encrypted) : null;
   }
@@ -241,11 +260,8 @@ export class TerminalsService {
     );
   }
 
-  private isInactive(terminal: Terminal, now: Date): boolean {
-    const last = terminal.lastActivityAt;
-    return (
-      !last || now.getTime() - last.getTime() > this.configuration.inactivityMs
-    );
+  private sessionExpiry(now: Date): Date {
+    return new Date(now.getTime() + this.configuration.inactivityMs);
   }
 
   private pairingCodeFields(code: string) {

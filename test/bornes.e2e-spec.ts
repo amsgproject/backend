@@ -35,6 +35,7 @@ describe("Bornes : session d'appareil (e2e GraphQL, services simulés)", () => {
     pair: jest.fn(),
     authenticateDevice: jest.fn(),
     emitQr: jest.fn(),
+    disconnect: jest.fn(),
   };
 
   const send = (query: string, cookie?: string) => {
@@ -107,7 +108,7 @@ describe("Bornes : session d'appareil (e2e GraphQL, services simulés)", () => {
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(cookie).toContain('Path=/graphql');
-    expect(cookie).toContain('Max-Age=43200');
+    expect(cookie).toContain('Max-Age=34560000');
     expect(JSON.stringify(response.body)).not.toContain('jeton-secret');
   });
 
@@ -181,5 +182,17 @@ describe("Bornes : session d'appareil (e2e GraphQL, services simulés)", () => {
     expect((response.body as GraphqlResponse).errors?.[0].extensions.code).toBe(
       'NOT_AUTHENTICATED',
     );
+  });
+
+  it("la déconnexion d'une borne est réservée à l'admin, pas à l'appareil", async () => {
+    const response = await send(
+      'mutation { disconnectTerminal(id: "b1") { id } }',
+      'jeton_borne=jeton-secret',
+    );
+
+    expect((response.body as GraphqlResponse).errors?.[0].extensions.code).toBe(
+      'NOT_AUTHENTICATED',
+    );
+    expect(terminals.disconnect).not.toHaveBeenCalled();
   });
 });
