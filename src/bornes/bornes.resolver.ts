@@ -154,7 +154,7 @@ export class TerminalDeviceResolver {
       const terminal = await this.terminals.authenticateDevice(
         readTerminalCookie(context.req),
       );
-      return this.terminals.emitQr(terminal);
+      return await this.terminals.emitQr(terminal);
     } catch (error) {
       clearTerminalCookie(context.res, this.configuration);
       throw error;

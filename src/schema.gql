@@ -156,6 +156,9 @@ type Mutation {
   requestPasswordReset(email: String!): Boolean!
   resetPassword(newPassword: String!, token: String!): Boolean!
 
+  """Remet un paramètre à sa valeur par défaut"""
+  resetSetting(key: String!): Setting!
+
   """Génère un nouveau mot de passe temporaire"""
   resetUserPassword(id: ID!): CredentialsDeliveryResult!
 
@@ -179,6 +182,9 @@ type Mutation {
 
   """Modifier le nom et la description d'une classe"""
   updateSchoolClass(id: ID!, input: UpdateSchoolClassInput!): SchoolClass!
+
+  """Change la valeur d'un paramètre (bornes comprises, sans redémarrage)"""
+  updateSetting(input: UpdateSettingInput!): Setting!
 
   """Un gestionnaire ne modifie que des professeurs, sans changer de rôle"""
   updateUser(id: ID!, input: UpdateUserInput!): User!
@@ -249,6 +255,9 @@ type Query {
 
   """Liste paginée des classes"""
   schoolClasses(filter: SchoolClassFilterInput): SchoolClassPage!
+
+  """Paramètres de l'école avec leur valeur actuelle"""
+  settings: [Setting!]!
   terminal(id: ID!): Terminal!
   terminals(filter: TerminalFilterInput): TerminalsPage!
   user(id: ID!): User!
@@ -291,6 +300,29 @@ input SchoolClassFilterInput {
 type SchoolClassPage {
   elements: [SchoolClass!]!
   total: Int!
+}
+
+"""Paramètre global à l'école, avec sa valeur actuelle"""
+type Setting {
+  """Vrai si l'administrateur a changé la valeur par défaut"""
+  customized: Boolean!
+  defaultValue: Int!
+  description: String!
+
+  """Fonctionnalité qui utilise le paramètre"""
+  group: String!
+
+  """Identifiant stable du paramètre"""
+  key: String!
+  label: String!
+  max: Int!
+  min: Int!
+
+  """SECONDS ou MINUTES"""
+  unit: String!
+
+  """Valeur appliquée"""
+  value: Int!
 }
 
 """Fiche d'un professeur, liée à son compte"""
@@ -398,6 +430,11 @@ input UpdateProgramInput {
 input UpdateSchoolClassInput {
   description: String
   name: String!
+}
+
+input UpdateSettingInput {
+  key: String!
+  value: Int!
 }
 
 input UpdateTeachingHoursInput {

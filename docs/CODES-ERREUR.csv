@@ -15,6 +15,8 @@ TERMINAL_REVOKED;409;Cette borne est révoquée : créez-en une nouvelle;existan
 PAIRING_CODE_INVALID;400;Code d'appairage invalide ou déjà utilisé;existant
 TERMINAL_SESSION_INVALID;401;La session de la borne a expiré ou la borne a été révoquée : saisissez un nouveau code;nouveau
 TERMINAL_QR_INVALID;400;QR de borne invalide ou expiré;nouveau
+SETTING_NOT_FOUND;404;Paramètre introuvable;nouveau
+SETTING_VALUE_INVALID;400;La valeur du paramètre est invalide;nouveau
 INVALID_CREDENTIALS;401;Adresse e-mail ou mot de passe incorrect;nouveau
 INVALID_SESSION;401;Session expirée ou invalide, reconnectez-vous;nouveau
 PASSWORD_CHANGE_REQUIRED;403;Vous devez changer votre mot de passe avant de continuer;nouveau

@@ -120,26 +120,26 @@ L'API écoute sur `http://localhost:3000` (variable `PORT`). L'interface GraphiQ
 
 Le modèle est `.env.example`. Le fichier `.env` n'est jamais commité.
 
-| Variable                                                      | Rôle                                                                                                | Défaut / remarque                                                                                                                     |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                    | `development` ou `production`                                                                       | `production` active des contrôles stricts au démarrage                                                                                |
-| `PORT`                                                        | Port HTTP                                                                                           | `3000`                                                                                                                                |
-| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Connexion PostgreSQL                                                                                | `localhost`, `5432`, `postgres`, `postgres`, `time_tracker`                                                                           |
-| `DB_SYNCHRONIZE`                                              | Création automatique des tables                                                                     | `true` en développement seulement                                                                                                     |
-| `DB_LOGGING`                                                  | Journaliser les requêtes SQL                                                                        | `false`                                                                                                                               |
-| `JWT_ACCESS_SECRET`                                           | Secret de signature du jeton d'accès                                                                | obligatoire en production (32 octets minimum) ; absent en développement : secret temporaire, les sessions sont perdues au redémarrage |
-| `JWT_ACCESS_DUREE_SECONDES`                                   | Durée du jeton d'accès                                                                              | `900` (15 minutes)                                                                                                                    |
-| `REFRESH_DUREE_JOURS`                                         | Durée de la session (cookie)                                                                        | `7`                                                                                                                                   |
-| `ORIGINES_AUTORISEES`                                         | Origines CORS et origines acceptées pour le cookie, séparées par des virgules                       | `http://localhost:4200`                                                                                                               |
-| `PROXY_FIABLE`                                                | `true` derrière Nginx ou Traefik pour lire la vraie IP du client                                    | `false`                                                                                                                               |
-| `ADMIN_EMAIL`                                                 | Adresse du premier administrateur créé au démarrage s'il n'y en a aucun                             | voir section 4                                                                                                                        |
-| `CLE_CHIFFREMENT`                                             | Clé de 32 octets en base64 qui chiffre les codes d'appairage des bornes                             | obligatoire                                                                                                                           |
-| `QR_BORNE_ROTATION_SECONDES`                                  | Cadence de changement du QR affiché sur une borne                                                   | `30`                                                                                                                                  |
-| `INACTIVITE_BORNE_MINUTES`                                    | Une borne qui ne demande plus de QR depuis ce délai perd sa session (chaque QR demandé la prolonge) | `10080` (7 jours)                                                                                                                     |
-| `RESEND_API_KEY`                                              | Clé Resend                                                                                          | vide : les courriels sont seulement écrits dans les logs (hors production)                                                            |
-| `COURRIEL_EXPEDITEUR`                                         | Adresse d'expédition                                                                                | `onboarding@resend.dev`                                                                                                               |
-| `COURRIEL_REDIRECTION`                                        | En développement sans domaine, redirige tous les courriels vers cette adresse                       | vide                                                                                                                                  |
-| `APP_URL`                                                     | Adresse du front, utilisée dans les liens des courriels                                             | `http://localhost:4200`                                                                                                               |
+| Variable                                                      | Rôle                                                                                                   | Défaut / remarque                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                    | `development` ou `production`                                                                          | `production` active des contrôles stricts au démarrage                                                                                |
+| `PORT`                                                        | Port HTTP                                                                                              | `3000`                                                                                                                                |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Connexion PostgreSQL                                                                                   | `localhost`, `5432`, `postgres`, `postgres`, `time_tracker`                                                                           |
+| `DB_SYNCHRONIZE`                                              | Création automatique des tables                                                                        | `true` en développement seulement                                                                                                     |
+| `DB_LOGGING`                                                  | Journaliser les requêtes SQL                                                                           | `false`                                                                                                                               |
+| `JWT_ACCESS_SECRET`                                           | Secret de signature du jeton d'accès                                                                   | obligatoire en production (32 octets minimum) ; absent en développement : secret temporaire, les sessions sont perdues au redémarrage |
+| `JWT_ACCESS_DUREE_SECONDES`                                   | Durée du jeton d'accès                                                                                 | `900` (15 minutes)                                                                                                                    |
+| `REFRESH_DUREE_JOURS`                                         | Durée de la session (cookie)                                                                           | `7`                                                                                                                                   |
+| `ORIGINES_AUTORISEES`                                         | Origines CORS et origines acceptées pour le cookie, séparées par des virgules                          | `http://localhost:4200`                                                                                                               |
+| `PROXY_FIABLE`                                                | `true` derrière Nginx ou Traefik pour lire la vraie IP du client                                       | `false`                                                                                                                               |
+| `ADMIN_EMAIL`                                                 | Adresse du premier administrateur créé au démarrage s'il n'y en a aucun                                | voir section 4                                                                                                                        |
+| `CLE_CHIFFREMENT`                                             | Clé de 32 octets en base64 qui chiffre les codes d'appairage des bornes                                | obligatoire                                                                                                                           |
+| `QR_BORNE_ROTATION_SECONDES`                                  | Valeur par défaut du changement du QR affiché sur une borne (modifiable dans le paramétrage)           | `30`                                                                                                                                  |
+| `INACTIVITE_BORNE_MINUTES`                                    | Valeur par défaut du délai d'inactivité avant déconnexion d'une borne (modifiable dans le paramétrage) | `10080` (7 jours)                                                                                                                     |
+| `RESEND_API_KEY`                                              | Clé Resend                                                                                             | vide : les courriels sont seulement écrits dans les logs (hors production)                                                            |
+| `COURRIEL_EXPEDITEUR`                                         | Adresse d'expédition                                                                                   | `onboarding@resend.dev`                                                                                                               |
+| `COURRIEL_REDIRECTION`                                        | En développement sans domaine, redirige tous les courriels vers cette adresse                          | vide                                                                                                                                  |
+| `APP_URL`                                                     | Adresse du front, utilisée dans les liens des courriels                                                | `http://localhost:4200`                                                                                                               |
 
 Générer un secret :
 
@@ -175,6 +175,7 @@ Opérations disponibles :
 | Compte connecté              | `me`                                | `changeMyPassword`                                                                                                                                                                                 |
 | Utilisateurs                 | `users`, `user`, `myTeacherProfile` | `createUser`, `updateUser` (y compris la fiche professeur), `changeUserActivation`, `resetUserPassword`, `deleteUser`                                                                              |
 | Bornes                       | `terminals` (paginée), `terminal`   | `createTerminal`, `regeneratePairingCode`, `disconnectTerminal`, `revokeTerminal`, `deleteTerminal`, `pairTerminal` (publique) ; requête publique `qrTerminal` (appareil identifié par son cookie) |
+| Paramétrage                  | `settings`                          | `updateSetting`, `resetSetting` (administrateur)                                                                                                                                                   |
 | Cours                        | `courses`, `course`                 | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                                                     |
 
 Exemple complet avec `curl` :
@@ -268,6 +269,8 @@ Pour lever une erreur : `throw error('EMAIL_ALREADY_USED')`. Le code, le statut 
 | ---------------------------------------------------------------- | -------- | ------------------------------------------- |
 | `NOT_AUTHENTICATED`                                              | 401      | jeton absent, invalide ou expiré            |
 | `FORBIDDEN`                                                      | 403      | rôle ou permission insuffisant              |
+| `SETTING_NOT_FOUND`                                              | 404      | paramètre inconnu                           |
+| `SETTING_VALUE_INVALID`                                          | 400      | valeur hors des bornes du paramètre         |
 | `INVALID_CREDENTIALS`                                            | 401      | e-mail ou mot de passe incorrect            |
 | `INVALID_SESSION`                                                | 401      | cookie de session absent, expiré ou révoqué |
 | `PASSWORD_CHANGE_REQUIRED`                                       | 403      | mot de passe temporaire à changer           |
@@ -296,6 +299,7 @@ src/
     securite/                   hachage scrypt, chiffrement
     temps/                      Horloge (seule source de l'heure)
   authentification/             connexion, sessions, mot de passe oublié, amorçage admin
+  parametres/                   paramétrage de l'école : registre, valeurs choisies par l'administrateur, cache
   utilisateurs/                 comptes (admin, gestionnaires, professeurs)
   professeurs/                  fiche professeur liée à un compte
   bornes/                       appareils de pointage
@@ -316,17 +320,17 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 - **Unicité et soft delete** : une contrainte d'unicité est un **index unique partiel** (`WHERE supprime_le IS NULL`), pour qu'une valeur d'un enregistrement supprimé puisse être réutilisée. Exemples : `UQ_utilisateurs_email_non_supprime`, `UQ_professeurs_telephone_non_supprime`.
 - **Le serveur est seul juge du pointage** : l'heure et la fenêtre de pointage sont décidées par l'API, jamais par le front ni par le téléphone. La fenêtre (avant et après le début du cours) est un **paramètre de l'école**, modifiable dans le paramétrage, jamais une valeur écrite dans le code. Pour la date et l'heure, utiliser `Clock` : pas de `new Date()` dans une règle.
 - **Un refus de pointage est un résultat enregistré** (avec son motif), pas une exception.
-- **Paramètres globaux à l'école** (fenêtre de pointage, durées de validité) : lus depuis le paramétrage, jamais de valeur en dur.
+- **Paramètres globaux à l'école** (fenêtre de pointage, durées de validité) : lus depuis le paramétrage, jamais de valeur en dur. Chaque fonctionnalité déclare ses paramètres dans le registre (`SettingsRegistry`) avec clé, unité, valeur par défaut, minimum et maximum ; l'administrateur les change dans la page Paramétrage, sans redémarrage (cache de 30 secondes au plus). Sans valeur choisie, la valeur par défaut s'applique (pour les bornes, elle peut venir des variables `QR_BORNE_ROTATION_SECONDES` et `INACTIVITE_BORNE_MINUTES`). Un retour à la valeur par défaut supprime logiquement la valeur choisie. Pour ajouter un paramètre : le déclarer dans le fichier de définitions de la fonctionnalité, l'enregistrer dans son module, le lire avec `SettingsService.get(clé)`. Paramètres actuels : changement du QR code (10 à 3600 s), déconnexion d'une borne inactive (5 minutes à 365 jours), pointage ouvert avant et après le début de la séance (0 à 240 min), prix de l'heure pour la facturation (1 à 10 000 000, entier).
 - **Bornes** : appairées par un code, sans connexion humaine. Mode libre-service par défaut : le professeur scanne le QR de la borne et le serveur retrouve sa séance. Fonctionnement :
   1. L'administrateur crée la borne. Son code d'appairage (8 caractères) reste consultable sur la fiche de la borne tant qu'elle n'est pas révoquée.
   2. Sur l'appareil, la page `/borne` du front demande ce code et appelle `pairTerminal`. L'API pose un cookie `jeton_borne` (HttpOnly, SameSite=Strict) ; le jeton n'est jamais renvoyé dans la réponse, seul son haché est stocké.
-  3. L'appareil appelle `qrTerminal` : le contenu est `TT1.<idBorne>.<créneau>.<signature HMAC>`, il change toutes les `QR_BORNE_ROTATION_SECONDES`. Le serveur calcule le temps restant, l'horloge de l'appareil ne compte pas.
+  3. L'appareil appelle `qrTerminal` : le contenu est `TT1.<idBorne>.<créneau>.<signature HMAC>`, il change selon le paramètre « Changement du QR code » (30 secondes par défaut). Le serveur calcule le temps restant, l'horloge de l'appareil ne compte pas.
   4. `BornesService.verifierQr` valide un QR scanné : signature, créneau courant ou précédent, borne encore active. Le pointage l'utilisera.
   5. Un seul appareil à la fois : tant que la borne est connectée, son code est refusé (`PAIRING_CODE_INVALID`).
-  6. Une borne allumée ne se déconnecte jamais d'elle-même : chaque demande de QR prolonge sa session. Elle ne s'arrête qu'après `INACTIVITE_BORNE_MINUTES` sans aucune demande (7 jours par défaut).
+  6. Une borne allumée ne se déconnecte jamais d'elle-même : chaque demande de QR prolonge sa session. Elle ne s'arrête qu'après le délai du paramètre « Déconnexion d'une borne inactive » sans aucune demande (7 jours par défaut).
   7. `disconnectTerminal` coupe la session tout de suite et garde le code : la borne peut être reconnectée avec le même code. `revokeTerminal`, `regeneratePairingCode` et la suppression coupent aussi la session (la révocation efface le code, la régénération en crée un nouveau). L'API répond alors `TERMINAL_SESSION_INVALID` et l'appareil revient à la saisie du code.
-- **Facturation mensuelle** : une séance pointée est une séance effectuée en entier (durée planifiée multipliée par le taux). Les retards ne sont pas gérés et il n'y a pas de pointage de sortie.
-- **Le taux horaire est défini par cours**, pas par professeur. Les montants sont des chaînes décimales (`"4000.00"`, colonne `numeric`), jamais des nombres à virgule flottante.
+- **Facturation mensuelle** : une séance pointée est une séance effectuée en entier (durée planifiée multipliée par le prix de l'heure). Les retards ne sont pas gérés et il n'y a pas de pointage de sortie.
+- **Le prix de l'heure est unique** : un seul paramètre global (`billing.hourlyRate`, 10 000 FCFA par défaut, modifiable dans le paramétrage) pour tous les cours et tous les professeurs. Il n'est défini ni par cours ni par professeur. Les montants sont des chaînes décimales (`"4000.00"`, colonne `numeric`), jamais des nombres à virgule flottante.
 
 ### API GraphQL
 
@@ -376,7 +380,7 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 1. Chaque liste renvoyée est paginée.
 2. Aucune suppression physique ; les unicités sont des index partiels.
 3. Chaque opération a ses rôles ou permissions, et un test de refus.
-4. Aucune valeur de règle en dur (fenêtre de pointage, taux, durées) : tout vient du paramétrage.
+4. Aucune valeur de règle en dur (fenêtre de pointage, prix de l'heure, durées) : tout vient du paramétrage.
 5. Les erreurs passent par le catalogue (et le CSV est à jour).
 6. Pas de secret ni de donnée personnelle dans le code ou les logs.
 7. Tests, lint et typage passent. Le README est à jour si le comportement change.
@@ -492,13 +496,14 @@ Chaque image est aussi étiquetée `sha-<commit>`. Dans Coolify, changer l'étiq
 
 ## 13. État d'avancement
 
-| Fonctionnalité                                                    | État                                             |
-| ----------------------------------------------------------------- | ------------------------------------------------ |
-| Authentification (connexion, session, mot de passe oublié, rôles) | faite                                            |
-| Comptes utilisateurs, professeurs et gestionnaires                | faite                                            |
-| Bornes (création, code d'appairage, révocation, QR tournant)      | faite ; le pointage par scan du QR reste à faire |
-| Cours                                                             | commencée                                        |
-| Classes, affectations, séances                                    | à faire                                          |
-| Pointage                                                          | à faire                                          |
-| Facturation mensuelle                                             | à faire                                          |
-| Paramétrage                                                       | à faire                                          |
+| Fonctionnalité                                                    | État                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------- |
+| Authentification (connexion, session, mot de passe oublié, rôles) | faite                                                |
+| Comptes utilisateurs, professeurs et gestionnaires                | faite                                                |
+| Bornes (création, code d'appairage, révocation, QR tournant)      | faite ; le pointage par scan du QR reste à faire     |
+| Paramétrage (QR, inactivité des bornes, plage de pointage)        | fait ; la plage de pointage sera lue par le pointage |
+| Cours                                                             | commencée                                            |
+| Classes, affectations, séances                                    | à faire                                              |
+| Pointage                                                          | à faire                                              |
+| Facturation mensuelle                                             | à faire                                              |
+| Paramétrage                                                       | à faire                                              |

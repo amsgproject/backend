@@ -66,6 +66,11 @@ export const ERROR_CATALOG = {
     status: 400,
     message: 'QR de borne invalide ou expiré',
   },
+  SETTING_NOT_FOUND: { status: 404, message: 'Paramètre introuvable' },
+  SETTING_VALUE_INVALID: {
+    status: 400,
+    message: 'La valeur du paramètre est invalide',
+  },
   INVALID_CREDENTIALS: {
     status: 401,
     message: 'Adresse e-mail ou mot de passe incorrect',

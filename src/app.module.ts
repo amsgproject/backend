@@ -10,6 +10,7 @@ import { AppService } from './app.service';
 import { formatGraphqlError } from './commun/erreurs/formater-erreur-graphql';
 import { getDatabaseConfig } from './config/database.config';
 import { TerminalsModule } from './bornes/bornes.module';
+import { SettingsModule } from './parametres/parametres.module';
 import { CommonModule } from './commun/commun.module';
 import { AuthenticationModule } from './authentification/authentification.module';
 import { UsersModule } from './utilisateurs/utilisateurs.module';
@@ -45,6 +46,7 @@ import { ClassesModule } from './classes/classes.module';
     CommonModule,
     UsersModule,
     AuthenticationModule,
+    SettingsModule,
     TerminalsModule,
     CoursesModule,
     ProgramsModule,

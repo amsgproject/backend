@@ -138,7 +138,7 @@ export class TerminalsService {
       Object.assign(candidate, {
         status: TerminalStatus.ACTIVE,
         deviceTokenHash: this.hashing.hash(deviceToken),
-        tokenExpiresAt: this.sessionExpiry(now),
+        tokenExpiresAt: await this.sessionExpiry(now),
         lastActivityAt: now,
       });
       return this.terminals.sauvegarder(candidate, manager);
@@ -172,15 +172,15 @@ export class TerminalsService {
     await this.terminals.recordActivity(
       terminal.id,
       now,
-      this.sessionExpiry(now),
+      await this.sessionExpiry(now),
     );
     return terminal;
   }
 
   /** QR courant de la borne : le serveur est seul juge du créneau, l'horloge de l'appareil ne compte pas. */
-  emitQr(terminal: Terminal): TerminalQr {
+  async emitQr(terminal: Terminal): Promise<TerminalQr> {
     const nowMs = this.clock.now().getTime();
-    const { rotationQrMs } = this.configuration;
+    const rotationQrMs = await this.configuration.rotationQrMs();
     const slot = Math.floor(nowMs / rotationQrMs);
 
     return {
@@ -210,7 +210,7 @@ export class TerminalsService {
     }
 
     const currentSlot = Math.floor(
-      this.clock.now().getTime() / this.configuration.rotationQrMs,
+      this.clock.now().getTime() / (await this.configuration.rotationQrMs()),
     );
     if (slot > currentSlot || slot < currentSlot - 1) {
       throw this.invalidQr();
@@ -260,8 +260,8 @@ export class TerminalsService {
     );
   }
 
-  private sessionExpiry(now: Date): Date {
-    return new Date(now.getTime() + this.configuration.inactivityMs);
+  private async sessionExpiry(now: Date): Promise<Date> {
+    return new Date(now.getTime() + (await this.configuration.inactivityMs()));
   }
 
   private pairingCodeFields(code: string) {

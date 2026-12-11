@@ -19,6 +19,7 @@ import { ThrottleGuard } from './../src/commun/debit/garde-debit';
 import { THROTTLE_WINDOWS } from './../src/commun/debit/limites';
 import { error } from './../src/commun/erreurs/catalogue-erreurs';
 import { formatGraphqlError } from './../src/commun/erreurs/formater-erreur-graphql';
+import { SettingsService } from './../src/parametres/parametres.service';
 import { UsersService } from './../src/utilisateurs/utilisateurs.service';
 
 interface GraphqlResponse {
@@ -66,6 +67,7 @@ describe("Bornes : session d'appareil (e2e GraphQL, services simulés)", () => {
         { provide: APP_GUARD, useClass: AuthenticationGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: TerminalsService, useValue: terminals },
+        { provide: SettingsService, useValue: { get: jest.fn() } },
         { provide: TokensService, useValue: {} },
         { provide: UsersService, useValue: {} },
       ],
@@ -122,7 +124,7 @@ describe("Bornes : session d'appareil (e2e GraphQL, services simulés)", () => {
 
   it('le QR est servi à la borne identifiée par son cookie, sans connexion humaine', async () => {
     terminals.authenticateDevice.mockResolvedValue({ id: 'b1' });
-    terminals.emitQr.mockReturnValue({
+    terminals.emitQr.mockResolvedValue({
       content: 'TT1.b1.5.sig',
       expiresInMs: 12_000,
       rotationSeconds: 30,

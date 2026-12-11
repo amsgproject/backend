@@ -19,8 +19,8 @@ const NOW = new Date('2026-12-10T08:00:00Z');
 const ROTATION_MS = 30_000;
 const INACTIVITY_MS = 7 * 24 * 3_600_000;
 const configuration = {
-  rotationQrMs: ROTATION_MS,
-  inactivityMs: INACTIVITY_MS,
+  rotationQrMs: async () => ROTATION_MS,
+  inactivityMs: async () => INACTIVITY_MS,
   enProduction: false,
 } as TerminalConfiguration;
 const manager = {} as EntityManager;
@@ -384,8 +384,8 @@ describe('TerminalsService', () => {
       clock.now = () => new Date(NOW.getTime() + offsetMs);
     };
 
-    it("n'expose que le nom et l'emplacement, avec le temps restant calculé par le serveur", () => {
-      const qr = service.emitQr(active);
+    it("n'expose que le nom et l'emplacement, avec le temps restant calculé par le serveur", async () => {
+      const qr = await service.emitQr(active);
 
       expect(qr.terminalName).toBe('Entrée principale');
       expect(qr.terminalLocation).toBe('Hall');
@@ -395,14 +395,14 @@ describe('TerminalsService', () => {
       expect(qr.content.startsWith('TT1.b1.')).toBe(true);
     });
 
-    it('garde le même contenu dans un créneau et en change au suivant', () => {
+    it('garde le même contenu dans un créneau et en change au suivant', async () => {
       const start = Math.ceil(NOW.getTime() / ROTATION_MS) * ROTATION_MS;
       clock.now = () => new Date(start);
-      const first = service.emitQr(active);
+      const first = await service.emitQr(active);
       clock.now = () => new Date(start + ROTATION_MS - 1);
-      const last = service.emitQr(active);
+      const last = await service.emitQr(active);
       clock.now = () => new Date(start + ROTATION_MS);
-      const next = service.emitQr(active);
+      const next = await service.emitQr(active);
 
       expect(last.content).toBe(first.content);
       expect(last.expiresInMs).toBe(1);
@@ -411,7 +411,7 @@ describe('TerminalsService', () => {
 
     it("accepte un QR du créneau courant et du précédent, pas d'un plus ancien", async () => {
       terminals.findById.mockResolvedValue(active);
-      const issued = service.emitQr(active).content;
+      const issued = (await service.emitQr(active)).content;
 
       hour(ROTATION_MS);
       await expect(service.verifyQr(issued)).resolves.toBe(active);
@@ -425,7 +425,7 @@ describe('TerminalsService', () => {
     it('refuse un QR du futur', async () => {
       terminals.findById.mockResolvedValue(active);
       hour(5 * ROTATION_MS);
-      const future = service.emitQr(active).content;
+      const future = (await service.emitQr(active)).content;
       hour(0);
 
       await expect(service.verifyQr(future)).rejects.toBeInstanceOf(
@@ -435,7 +435,7 @@ describe('TerminalsService', () => {
 
     it('refuse un QR falsifié ou mal formé', async () => {
       terminals.findById.mockResolvedValue(active);
-      const issued = service.emitQr(active).content;
+      const issued = (await service.emitQr(active)).content;
       const [prefix, , slot, signature] = issued.split('.');
 
       for (const forgedQr of [
@@ -453,7 +453,7 @@ describe('TerminalsService', () => {
     });
 
     it("refuse le QR d'une borne révoquée ou supprimée", async () => {
-      const issued = service.emitQr(active).content;
+      const issued = (await service.emitQr(active)).content;
 
       terminals.findById.mockResolvedValue(
         aTerminal({ status: TerminalStatus.REVOKED }),
