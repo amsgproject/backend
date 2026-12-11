@@ -100,6 +100,7 @@ jobs:
             exit 1
           fi
           reponse=$(curl --fail --silent --show-error \
+            --request POST \
             --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
             "${COOLIFY_WEBHOOK}")
           echo "${reponse}"
