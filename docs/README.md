@@ -1,7 +1,16 @@
-# Dossier docs
+# Dossier `docs/`
 
-- `CODES-ERREUR.csv` : liste des codes d'erreur de l'API (`code;statut_http;message;etat`). C'est la copie lisible du catalogue `src/commun/erreurs/catalogue-erreurs.ts`, et le test `catalogue-erreurs.spec.ts` vérifie que les deux restent identiques. Toute modification se fait dans les deux fichiers.
+Chaque sous-dossier a une responsabilité unique (principe de *Common Closure* appliqué à la documentation) :
 
-- `DEPLOIEMENT-COOLIFY.md` : guide pas à pas pour déployer l'API et le front sur Coolify (Docker Hub, GitHub Actions, variables d'environnement).
+- [`CODES-ERREUR.csv`](./CODES-ERREUR.csv) : liste des codes d'erreur de l'API (`code;statut_http;message;etat`). Copie lisible de `src/commun/erreurs/catalogue-erreurs.ts`, vérifiée automatiquement par `catalogue-erreurs.spec.ts`. Toute modification se fait dans les deux fichiers.
+- [`DEPLOIEMENT-COOLIFY.md`](./DEPLOIEMENT-COOLIFY.md) : guide pas à pas pour déployer l'API et le front sur Coolify (Docker Hub, GitHub Actions, variables d'environnement).
+- [`adrs/`](./adrs/) : **Architecture Decision Records** — le *pourquoi* des décisions d'architecture et de modélisation métier (courts, datés, numérotés, immuables une fois acceptés).
+  - [ADR-0001 — Méthodologie TDD/TPP, design émergent et règles OO pures](./adrs/0001-tdd-tpp-et-oo-pur.md)
+  - [ADR-0002 — Modèle métier Programme → Maquette → Enseignement](./adrs/0002-modele-programme-maquette-enseignement.md)
+  - [ADR-0003 — Architecture Vertical Slice sur la couche applicative](./adrs/0003-architecture-vertical-slice.md)
+- [`specs/`](./specs/) : **Spécifications vivantes en Gherkin** (`.feature`) — le *quoi* exprimé en langage métier pur (français, zéro jargon technique).
+  - [programmes.feature](./specs/programmes.feature)
+- [`suivi/`](./suivi/) : **Tableaux TPP TF/TL & bilans qualité** — l'*avancement* concret par fonctionnalité (`RED`/`GREEN`, couverture 100 %, score de mutation StrykerJS, conformité OO).
+  - [programmes-tpp.md](./suivi/programmes-tpp.md)
 
-La documentation du projet (lancement, variables d'environnement, sécurité, rôles, règles de développement, dépendances) se trouve dans le fichier `README.md` à la racine du dépôt.
+La documentation générale du projet (lancement, variables d'environnement, sécurité, rôles, dépendances) se trouve dans [`README.md`](../README.md) à la racine du dépôt.

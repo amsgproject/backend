@@ -2,6 +2,11 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+input AddTeachingInput {
+  annualHours: Int!
+  courseId: ID!
+}
+
 input AppairerBorneInput {
   """Code d'appairage affiché à l'administrateur"""
   code: String!
@@ -51,6 +56,12 @@ input CreateCourseInput {
   description: String!
 
   """Titre du cours"""
+  title: String!
+}
+
+input CreateProgramInput {
+  description: String
+  teachings: [TeachingInput!]
   title: String!
 }
 
@@ -120,6 +131,9 @@ input ModifierUtilisateurInput {
 }
 
 type Mutation {
+  """Ajouter un enseignement à la maquette du programme"""
+  addProgramTeaching(id: ID!, input: AddTeachingInput!): Program!
+
   """Échange un code d'appairage contre un jeton d'appareil"""
   appairerBorne(entree: AppairerBorneInput!): ResultatAppairage!
 
@@ -133,6 +147,9 @@ type Mutation {
   connexion(entree: ConnexionInput!): ResultatConnexion!
   createCourse(data: CreateCourseInput!): Course!
 
+  """Créer un programme pédagogique avec ou sans maquette initiale"""
+  createProgram(input: CreateProgramInput!): Program!
+
   """Créer une borne ; le code d'appairage est affiché une seule fois"""
   creerBorne(entree: CreerBorneInput!): BorneAvecCodeAppairage!
 
@@ -141,6 +158,9 @@ type Mutation {
   """
   creerUtilisateur(entree: CreerUtilisateurInput!): ResultatEnvoiIdentifiants!
   deconnexion: Boolean!
+
+  """Suppression logique du programme et de sa maquette"""
+  deleteProgram(id: ID!): Program!
 
   """Répond toujours true : ne révèle pas si le compte existe"""
   demanderReinitialisationMotDePasse(email: String!): Boolean!
@@ -163,6 +183,9 @@ type Mutation {
   """Génère un nouveau mot de passe temporaire"""
   reinitialiserMotDePasseUtilisateur(id: ID!): ResultatEnvoiIdentifiants!
   removeCourse(id: Int!): Boolean!
+
+  """Retirer un enseignement de la maquette du programme"""
+  removeProgramTeaching(id: ID!, input: RemoveTeachingInput!): Program!
   revoquerBorne(id: ID!): Borne!
 
   """Suppression logique : la borne est aussi révoquée"""
@@ -171,6 +194,12 @@ type Mutation {
   """Suppression logique : la ligne reste en base"""
   supprimerUtilisateur(id: ID!): Utilisateur!
   updateCourse(data: UpdateCourseInput!, id: Int!): Course!
+
+  """Modifier le libellé et la description d'un programme"""
+  updateProgram(id: ID!, input: UpdateProgramInput!): Program!
+
+  """Modifier le volume horaire annuel d'un enseignement"""
+  updateProgramTeachingHours(id: ID!, input: UpdateTeachingHoursInput!): Program!
 }
 
 type PageBornes {
@@ -189,6 +218,29 @@ type Professeur {
   telephone: String
 }
 
+"""Programme pédagogique et sa maquette"""
+type Program {
+  description: String
+  id: ID!
+
+  """Enseignements de la maquette (chargés par lot via DataLoader)"""
+  teachings: [Teaching!]!
+  title: String!
+}
+
+input ProgramFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  taillePage: Int! = 20
+}
+
+"""Liste paginée des programmes"""
+type ProgramPage {
+  elements: [Program!]!
+  total: Int!
+}
+
 type Query {
   borne(id: ID!): Borne!
   bornes(filtre: FiltreBornesInput): PageBornes!
@@ -200,10 +252,20 @@ type Query {
 
   """L'utilisateur connecté"""
   moi: Utilisateur!
+
+  """Consulter un programme pédagogique par son identifiant"""
+  program(id: ID!): Program!
+
+  """Liste paginée des programmes pédagogiques"""
+  programs(filter: ProgramFilterInput): ProgramPage!
   utilisateur(id: ID!): Utilisateur!
 
   """Liste des comptes ; un gestionnaire ne voit que les professeurs"""
   utilisateurs(filtre: FiltreUtilisateursInput): PageUtilisateurs!
+}
+
+input RemoveTeachingInput {
+  courseId: ID!
 }
 
 """Le jeton d'appareil n'est renvoyé qu'ici, une seule fois"""
@@ -248,12 +310,34 @@ enum StatutBorne {
   REVOQUEE
 }
 
+"""Enseignement composant la maquette pédagogique"""
+type Teaching {
+  """Volume horaire annuel en heures entières"""
+  annualHours: Int!
+  courseId: ID!
+}
+
+input TeachingInput {
+  annualHours: Int!
+  courseId: ID!
+}
+
 input UpdateCourseInput {
   """Description du cours"""
   description: String
 
   """Titre du cours"""
   title: String
+}
+
+input UpdateProgramInput {
+  description: String
+  title: String!
+}
+
+input UpdateTeachingHoursInput {
+  annualHours: Int!
+  courseId: ID!
 }
 
 """Utilisateur du système"""
