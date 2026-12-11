@@ -31,27 +31,27 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
-  journaliserDemarrage(port);
+  logStartup(port);
 }
 
-function journaliserDemarrage(port: number): void {
-  const journal = new Logger('Demarrage');
+function logStartup(port: number): void {
+  const logger = new Logger('Demarrage');
   const env = process.env;
   const url = `http://localhost:${port}`;
 
-  let courriels = 'simules dans les logs (RESEND_API_KEY absente)';
+  let emails = 'simules dans les logs (RESEND_API_KEY absente)';
   if (env.RESEND_API_KEY) {
-    courriels = env.COURRIEL_REDIRECTION
+    emails = env.COURRIEL_REDIRECTION
       ? `Resend, redirigés vers ${env.COURRIEL_REDIRECTION}`
       : `Resend, expéditeur ${env.COURRIEL_EXPEDITEUR ?? 'onboarding@resend.dev'}`;
   }
 
-  journal.log(`[bootstrap] API       : ${url}`);
-  journal.log(`[bootstrap] GraphQL   : ${url}/graphql`);
-  journal.log(
+  logger.log(`[bootstrap] API       : ${url}`);
+  logger.log(`[bootstrap] GraphQL   : ${url}/graphql`);
+  logger.log(
     `[bootstrap] Base      : ${env.DB_HOST ?? 'localhost'}:${env.DB_PORT ?? 5432}/${env.DB_NAME ?? '?'} (utilisateur ${env.DB_USERNAME ?? '?'})`,
   );
-  journal.log(`[bootstrap] Mode      : ${env.NODE_ENV ?? 'development'}`);
-  journal.log(`[bootstrap] Courriels : ${courriels}`);
+  logger.log(`[bootstrap] Mode      : ${env.NODE_ENV ?? 'development'}`);
+  logger.log(`[bootstrap] Courriels : ${emails}`);
 }
 void bootstrap();

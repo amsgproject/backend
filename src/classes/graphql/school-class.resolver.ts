@@ -10,9 +10,9 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import * as DataLoader from 'dataloader';
-import { ContexteGraphql } from '../../authentification/cookies';
-import { GardePermissions } from '../../commun/auth/garde-permissions';
-import { Peut } from '../../commun/auth/peut.decorateur';
+import { GraphqlContext } from '../../authentification/cookies';
+import { PermissionsGuard } from '../../commun/auth/garde-permissions';
+import { Can } from '../../commun/auth/peut.decorateur';
 import { GetProgram } from '../../programs/get-program';
 import { ProgramType } from '../../programs/graphql/program.graphql-types';
 import { Program } from '../../programs/program';
@@ -34,7 +34,7 @@ import {
 } from './school-class.graphql-types';
 
 @Resolver(() => SchoolClassType)
-@UseGuards(GardePermissions)
+@UseGuards(PermissionsGuard)
 export class SchoolClassResolver {
   constructor(
     private readonly listSchoolClassesPage: ListSchoolClassesPage,
@@ -48,7 +48,7 @@ export class SchoolClassResolver {
     private readonly getProgram: GetProgram,
   ) {}
 
-  @Peut('read', 'Classe')
+  @Can('read', 'Classe')
   @Query(() => SchoolClassPageType, {
     name: 'schoolClasses',
     description: 'Liste paginée des classes',
@@ -59,12 +59,12 @@ export class SchoolClassResolver {
   ): Promise<SchoolClassPageType> {
     const page = await this.listSchoolClassesPage.execute(
       filter.page,
-      filter.taillePage,
+      filter.pageSize,
     );
     return new SchoolClassPageType(page.elements, page.total);
   }
 
-  @Peut('read', 'Classe')
+  @Can('read', 'Classe')
   @Query(() => SchoolClassType, {
     name: 'schoolClass',
     description: 'Consulter une classe par son identifiant',
@@ -76,7 +76,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(schoolClass);
   }
 
-  @Peut('read', 'Classe')
+  @Can('read', 'Classe')
   @Query(() => SchoolClassPageType, {
     name: 'classesByProgram',
     description: 'Liste paginée des classes actives qui suivent un programme',
@@ -89,12 +89,12 @@ export class SchoolClassResolver {
     const page = await this.listClassesByProgram.execute(
       programId,
       filter.page,
-      filter.taillePage,
+      filter.pageSize,
     );
     return new SchoolClassPageType(page.elements, page.total);
   }
 
-  @Peut('create', 'Classe')
+  @Can('create', 'Classe')
   @Mutation(() => SchoolClassType, {
     name: 'createSchoolClass',
     description: 'Créer une nouvelle classe',
@@ -109,7 +109,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(created);
   }
 
-  @Peut('update', 'Classe')
+  @Can('update', 'Classe')
   @Mutation(() => SchoolClassType, {
     name: 'updateSchoolClass',
     description: "Modifier le nom et la description d'une classe",
@@ -126,7 +126,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(updated);
   }
 
-  @Peut('update', 'Classe')
+  @Can('update', 'Classe')
   @Mutation(() => SchoolClassType, {
     name: 'assignProgramToClass',
     description:
@@ -142,7 +142,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(assigned);
   }
 
-  @Peut('update', 'Classe')
+  @Can('update', 'Classe')
   @Mutation(() => SchoolClassType, {
     name: 'unassignProgramFromClass',
     description: 'Retirer le programme suivi par une classe',
@@ -154,7 +154,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(unassigned);
   }
 
-  @Peut('delete', 'Classe')
+  @Can('delete', 'Classe')
   @Mutation(() => SchoolClassType, {
     name: 'deleteSchoolClass',
     description: 'Suppression logique de la classe',
@@ -172,7 +172,7 @@ export class SchoolClassResolver {
   })
   async resolveProgram(
     @Parent() schoolClass: SchoolClassType,
-    @Context() context: ContexteGraphql,
+    @Context() context: GraphqlContext,
   ): Promise<ProgramType | undefined> {
     if (schoolClass.assignedProgramId === undefined) {
       return undefined;
@@ -187,16 +187,14 @@ export class SchoolClassResolver {
    * Un programme n'est chargé qu'une fois par requête GraphQL,
    * quel que soit le nombre de classes qui le suivent.
    */
-  private programsLoader(
-    context: ContexteGraphql,
-  ): DataLoader<string, Program> {
-    context.chargeurs ??= {};
-    context.chargeurs['classPrograms'] ??= new DataLoader<string, Program>(
+  private programsLoader(context: GraphqlContext): DataLoader<string, Program> {
+    context.loaders ??= {};
+    context.loaders['classPrograms'] ??= new DataLoader<string, Program>(
       (programIds) =>
         Promise.all(
           programIds.map((programId) => this.getProgram.execute(programId)),
         ),
     );
-    return context.chargeurs['classPrograms'] as DataLoader<string, Program>;
+    return context.loaders['classPrograms'] as DataLoader<string, Program>;
   }
 }

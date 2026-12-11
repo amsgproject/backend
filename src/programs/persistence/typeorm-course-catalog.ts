@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { erreur } from '../../commun/erreurs/catalogue-erreurs';
+import { error } from '../../commun/erreurs/catalogue-erreurs';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseCatalog } from '../curriculum';
 
@@ -18,14 +18,14 @@ export class TypeOrmCourseCatalog implements CourseCatalog {
 
   async ensureExists(courseId: string): Promise<void> {
     if (!/^[1-9]\d*$/.test(courseId)) {
-      throw erreur('MATIERE_INTROUVABLE');
+      throw error('MATIERE_INTROUVABLE');
     }
 
     const exists = await this.courseRepository.existsBy({
       id: Number(courseId),
     });
     if (!exists) {
-      throw erreur('MATIERE_INTROUVABLE');
+      throw error('MATIERE_INTROUVABLE');
     }
   }
 }

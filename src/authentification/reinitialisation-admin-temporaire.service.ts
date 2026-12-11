@@ -10,39 +10,37 @@ import { DataSource } from 'typeorm';
  * Retirer la variable après le premier démarrage, sinon chaque redémarrage recrée l'administrateur.
  */
 @Injectable()
-export class ReinitialisationAdminTemporaire implements OnModuleInit {
-  private readonly journal = new Logger(ReinitialisationAdminTemporaire.name);
+export class TemporaryAdminReset implements OnModuleInit {
+  private readonly logger = new Logger(TemporaryAdminReset.name);
 
-  constructor(private readonly baseDeDonnees: DataSource) {}
+  constructor(private readonly database: DataSource) {}
 
   async onModuleInit(): Promise<void> {
     if (process.env.REINITIALISER_ADMIN !== 'oui') return;
 
     if (!process.env.ADMIN_EMAIL?.trim()) {
-      this.journal.error(
+      this.logger.error(
         '[onModuleInit] REINITIALISER_ADMIN ignoree : ADMIN_EMAIL est absent, personne ne pourrait se reconnecter',
       );
       return;
     }
 
-    const supprimes = await this.baseDeDonnees.transaction(async (manager) => {
-      const admins = `(SELECT id FROM utilisateurs WHERE role = 'ADMIN')`;
+    const deleted = await this.database.transaction(async (manager) => {
+      const admins = `(SELECT id FROM users WHERE role = 'ADMIN')`;
+      await manager.query(`DELETE FROM sessions WHERE user_id IN ${admins}`);
       await manager.query(
-        `DELETE FROM sessions WHERE utilisateur_id IN ${admins}`,
+        `DELETE FROM password_reset_tokens WHERE user_id IN ${admins}`,
       );
-      await manager.query(
-        `DELETE FROM jetons_reinitialisation WHERE utilisateur_id IN ${admins}`,
+      const result: unknown = await manager.query(
+        `DELETE FROM users WHERE role = 'ADMIN'`,
       );
-      const resultat: unknown = await manager.query(
-        `DELETE FROM utilisateurs WHERE role = 'ADMIN'`,
-      );
-      return Array.isArray(resultat) && typeof resultat[1] === 'number'
-        ? resultat[1]
+      return Array.isArray(result) && typeof result[1] === 'number'
+        ? result[1]
         : 0;
     });
 
-    this.journal.warn(
-      `[onModuleInit] ${supprimes} compte(s) administrateur supprime(s). RETIRER la variable REINITIALISER_ADMIN apres ce demarrage`,
+    this.logger.warn(
+      `[onModuleInit] ${deleted} compte(s) administrateur supprime(s). RETIRER la variable REINITIALISER_ADMIN apres ce demarrage`,
     );
   }
 }

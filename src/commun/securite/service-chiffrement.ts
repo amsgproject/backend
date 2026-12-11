@@ -7,9 +7,9 @@ import {
 } from 'node:crypto';
 
 const ALGORITHME = 'aes-256-gcm';
-const LONGUEUR_CLE = 32;
-const LONGUEUR_IV = 12;
-const SEPARATEUR = '.';
+const KEY_LENGTH = 32;
+const IV_LENGTH = 12;
+const SEPARATOR = '.';
 
 /**
  * Chiffrement réversible (AES-256-GCM) pour les rares secrets que l'administrateur
@@ -18,66 +18,62 @@ const SEPARATEUR = '.';
  * une clé temporaire est créée : les valeurs chiffrées deviennent illisibles au redémarrage.
  */
 @Injectable()
-export class ServiceChiffrement {
-  private readonly journal = new Logger(ServiceChiffrement.name);
-  private readonly cle: Buffer;
+export class EncryptionService {
+  private readonly logger = new Logger(EncryptionService.name);
+  private readonly key: Buffer;
 
   constructor() {
-    this.cle = this.chargerCle();
+    this.key = this.loadKey();
   }
 
-  chiffrer(texte: string): string {
-    const iv = randomBytes(LONGUEUR_IV);
-    const chiffreur = createCipheriv(ALGORITHME, this.cle, iv);
-    const donnees = Buffer.concat([
-      chiffreur.update(texte, 'utf8'),
-      chiffreur.final(),
-    ]);
-    return [iv, chiffreur.getAuthTag(), donnees]
-      .map((partie) => partie.toString('base64url'))
-      .join(SEPARATEUR);
+  encrypt(text: string): string {
+    const iv = randomBytes(IV_LENGTH);
+    const cipher = createCipheriv(ALGORITHME, this.key, iv);
+    const data = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    return [iv, cipher.getAuthTag(), data]
+      .map((part) => part.toString('base64url'))
+      .join(SEPARATOR);
   }
 
   /** Signature HMAC-SHA256 : la clé est dérivée par usage, elle ne sert jamais telle quelle à signer. */
-  signer(usage: string, donnees: string): string {
-    const cleDerivee = createHmac('sha256', this.cle).update(usage).digest();
-    return createHmac('sha256', cleDerivee).update(donnees).digest('base64url');
+  signer(usage: string, data: string): string {
+    const derivedKey = createHmac('sha256', this.key).update(usage).digest();
+    return createHmac('sha256', derivedKey).update(data).digest('base64url');
   }
 
   /** Renvoie null si la valeur est illisible (clé changée, donnée altérée). */
-  dechiffrer(valeur: string): string | null {
-    const [iv, balise, donnees] = valeur
-      .split(SEPARATEUR)
-      .map((partie) => Buffer.from(partie, 'base64url'));
-    if (!iv || !balise || !donnees) return null;
+  decrypt(value: string): string | null {
+    const [iv, authTag, data] = value
+      .split(SEPARATOR)
+      .map((part) => Buffer.from(part, 'base64url'));
+    if (!iv || !authTag || !data) return null;
     try {
-      const dechiffreur = createDecipheriv(ALGORITHME, this.cle, iv);
-      dechiffreur.setAuthTag(balise);
-      return Buffer.concat([
-        dechiffreur.update(donnees),
-        dechiffreur.final(),
-      ]).toString('utf8');
+      const decipher = createDecipheriv(ALGORITHME, this.key, iv);
+      decipher.setAuthTag(authTag);
+      return Buffer.concat([decipher.update(data), decipher.final()]).toString(
+        'utf8',
+      );
     } catch {
       return null;
     }
   }
 
-  private chargerCle(): Buffer {
+  private loadKey(): Buffer {
     const configuree = process.env.CLE_CHIFFREMENT;
     if (configuree) {
-      const cle = Buffer.from(configuree, 'base64');
-      if (cle.length !== LONGUEUR_CLE)
+      const key = Buffer.from(configuree, 'base64');
+      if (key.length !== KEY_LENGTH)
         throw new Error(
           'CLE_CHIFFREMENT doit contenir 32 octets encodés en base64',
         );
-      return cle;
+      return key;
     }
     if (process.env.NODE_ENV === 'production')
       throw new Error('CLE_CHIFFREMENT est obligatoire en production');
 
-    this.journal.warn(
-      '[chargerCle] CLE_CHIFFREMENT absente : clé temporaire, les codes affichés seront illisibles après un redémarrage',
+    this.logger.warn(
+      '[loadKey] CLE_CHIFFREMENT absente : clé temporaire, les codes affichés seront illisibles après un redémarrage',
     );
-    return randomBytes(LONGUEUR_CLE);
+    return randomBytes(KEY_LENGTH);
   }
 }

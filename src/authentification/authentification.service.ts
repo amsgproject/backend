@@ -1,295 +1,255 @@
-import { ModifierMonProfilInput } from './dto/authentification.dto';
+import { UpdateMyProfileInput } from './dto/authentification.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
-import { ServiceCourriel } from '../commun/courriel/service-courriel';
-import { ServiceHachage } from '../commun/securite/service-hachage';
-import { Horloge } from '../commun/temps/horloge';
-import { Utilisateur } from '../utilisateurs/entities/utilisateur.entity';
-import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
-import { ConfigurationAuthentification } from './configuration-authentification';
-import { JetonsService } from './jetons.service';
-import { verifierMotDePasse } from './politique-mot-de-passe';
+import { error } from '../commun/erreurs/catalogue-erreurs';
+import { EmailService } from '../commun/courriel/service-courriel';
+import { HashingService } from '../commun/securite/service-hachage';
+import { Clock } from '../commun/temps/horloge';
+import { User } from '../utilisateurs/entities/utilisateur.entity';
+import { UsersService } from '../utilisateurs/utilisateurs.service';
+import { AuthenticationConfiguration } from './configuration-authentification';
+import { TokensService } from './jetons.service';
+import { verifyPassword } from './politique-mot-de-passe';
 import { SessionsRepository } from './sessions.repository';
 
-export interface ContexteAppel {
+export interface CallContext {
   ip: string | null;
-  agentUtilisateur: string | null;
+  userAgent: string | null;
 }
 
-export interface SessionEmise {
+export interface IssuedSession {
   accessToken: string;
-  expireDans: number;
-  jetonRafraichissement: string;
-  utilisateur: Utilisateur;
+  expiresIn: number;
+  refreshToken: string;
+  user: User;
 }
 
-const MOT_DE_PASSE_FACTICE = 'mot-de-passe-factice-pour-temps-constant';
+const FAKE_PASSWORD = 'mot-de-passe-factice-pour-temps-constant';
 
 @Injectable()
-export class AuthentificationService {
-  private readonly journal = new Logger(AuthentificationService.name);
-  private hacheFactice?: Promise<string>;
+export class AuthenticationService {
+  private readonly logger = new Logger(AuthenticationService.name);
+  private fakeHash?: Promise<string>;
 
   constructor(
-    private readonly utilisateurs: UtilisateursService,
+    private readonly users: UsersService,
     private readonly sessions: SessionsRepository,
-    private readonly jetons: JetonsService,
-    private readonly hachage: ServiceHachage,
-    private readonly courriel: ServiceCourriel,
-    private readonly horloge: Horloge,
-    private readonly configuration: ConfigurationAuthentification,
+    private readonly tokens: TokensService,
+    private readonly hashing: HashingService,
+    private readonly email: EmailService,
+    private readonly clock: Clock,
+    private readonly configuration: AuthenticationConfiguration,
   ) {}
 
   /**
    * Même erreur pour compte inconnu, mauvais mot de passe, compte désactivé ou verrouillé,
    * et un hachage est toujours calculé : la réponse ne dit pas si le compte existe.
    */
-  async connexion(
+  async login(
     email: string,
-    motDePasse: string,
-    contexte: ContexteAppel,
-  ): Promise<SessionEmise> {
-    const utilisateur = await this.utilisateurs.trouverPourConnexion(email);
-    const maintenant = this.horloge.maintenant();
+    password: string,
+    context: CallContext,
+  ): Promise<IssuedSession> {
+    const user = await this.users.findForLogin(email);
+    const now = this.clock.now();
 
-    const motDePasseValide = await this.hachage.verifier(
-      motDePasse,
-      utilisateur?.motDePasseHache ?? (await this.obtenirHacheFactice()),
+    const validPassword = await this.hashing.verify(
+      password,
+      user?.passwordHash ?? (await this.getFakeHash()),
     );
-    const verrouille =
-      !!utilisateur?.verrouilleJusqua &&
-      utilisateur.verrouilleJusqua > maintenant;
+    const locked = !!user?.lockedUntil && user.lockedUntil > now;
 
-    if (!utilisateur || verrouille || !motDePasseValide || !utilisateur.actif) {
-      if (utilisateur && !verrouille && !motDePasseValide) {
-        await this.enregistrerEchec(utilisateur, maintenant);
+    if (!user || locked || !validPassword || !user.active) {
+      if (user && !locked && !validPassword) {
+        await this.recordFailure(user, now);
       }
-      this.journal.warn(
-        `[connexion] echec${utilisateur ? ` pour l'utilisateur ${utilisateur.id}` : ''}`,
+      this.logger.warn(
+        `[login] echec${user ? ` pour l'utilisateur ${user.id}` : ''}`,
       );
-      throw erreur('IDENTIFIANTS_INVALIDES');
+      throw error('INVALID_CREDENTIALS');
     }
 
-    await this.utilisateurs.enregistrerConnexionReussie(utilisateur.id);
-    if (
-      utilisateur.motDePasseHache &&
-      this.hachage.doitEtreRehache(utilisateur.motDePasseHache)
-    ) {
-      await this.utilisateurs.remplacerMotDePasseHache(
-        utilisateur.id,
-        await this.hachage.hacher(motDePasse),
+    await this.users.recordSuccessfulLogin(user.id);
+    if (user.passwordHash && this.hashing.mustBeRehashed(user.passwordHash)) {
+      await this.users.replacePasswordHash(
+        user.id,
+        await this.hashing.hashPassword(password),
       );
     }
 
-    this.journal.log(`[connexion] utilisateur ${utilisateur.id} connecte`);
-    return this.ouvrirSession(utilisateur, randomUUID(), contexte);
+    this.logger.log(`[login] utilisateur ${user.id} connecte`);
+    return this.openSession(user, randomUUID(), context);
   }
 
   /** Rotation : chaque jeton ne sert qu'une fois. Un jeton déjà utilisé révoque toute la connexion. */
-  async rafraichir(
-    jetonBrut: string | undefined,
-    contexte: ContexteAppel,
-  ): Promise<SessionEmise> {
-    if (!jetonBrut) throw erreur('SESSION_INVALIDE');
-    const maintenant = this.horloge.maintenant();
-    const session = await this.sessions.trouverParEmpreinte(
-      this.hachage.empreinte(jetonBrut),
-    );
-    if (!session || session.revoqueLe || session.expireLe <= maintenant) {
-      throw erreur('SESSION_INVALIDE');
+  async refresh(
+    rawToken: string | undefined,
+    context: CallContext,
+  ): Promise<IssuedSession> {
+    if (!rawToken) throw error('INVALID_SESSION');
+    const now = this.clock.now();
+    const session = await this.sessions.findByHash(this.hashing.hash(rawToken));
+    if (!session || session.revokedAt || session.expiresAt <= now) {
+      throw error('INVALID_SESSION');
     }
 
-    const consommee =
-      !session.utiliseLe &&
-      (await this.sessions.marquerUtilisee(session.id, maintenant));
-    if (!consommee) {
-      await this.sessions.revoquerFamille(session.famille, maintenant);
-      this.journal.warn(
-        `[rafraichir] jeton reutilise : connexion de l'utilisateur ${session.utilisateurId} revoquee`,
+    const consumed =
+      !session.usedAt && (await this.sessions.markUsed(session.id, now));
+    if (!consumed) {
+      await this.sessions.revokeFamily(session.family, now);
+      this.logger.warn(
+        `[refresh] jeton reutilise : connexion de l'utilisateur ${session.userId} revoquee`,
       );
-      throw erreur('SESSION_INVALIDE');
+      throw error('INVALID_SESSION');
     }
 
-    const utilisateur = await this.utilisateurs.trouverActif(
-      session.utilisateurId,
-    );
-    const coupeLe = utilisateur?.sessionsValidesDepuis;
-    if (!utilisateur || (coupeLe && session.creeLe < coupeLe)) {
-      await this.sessions.revoquerFamille(session.famille, maintenant);
-      throw erreur('SESSION_INVALIDE');
+    const user = await this.users.findActive(session.userId);
+    const cutoffAt = user?.sessionsValidSince;
+    if (!user || (cutoffAt && session.createdAt < cutoffAt)) {
+      await this.sessions.revokeFamily(session.family, now);
+      throw error('INVALID_SESSION');
     }
-    return this.ouvrirSession(utilisateur, session.famille, contexte);
+    return this.openSession(user, session.family, context);
   }
 
-  async deconnecter(jetonBrut: string | undefined): Promise<void> {
-    if (!jetonBrut) return;
-    const session = await this.sessions.trouverParEmpreinte(
-      this.hachage.empreinte(jetonBrut),
-    );
+  async logout(rawToken: string | undefined): Promise<void> {
+    if (!rawToken) return;
+    const session = await this.sessions.findByHash(this.hashing.hash(rawToken));
     if (!session) return;
-    await this.sessions.revoquerFamille(
-      session.famille,
-      this.horloge.maintenant(),
-    );
-    this.journal.log(
-      `[deconnecter] utilisateur ${session.utilisateurId} deconnecte`,
-    );
+    await this.sessions.revokeFamily(session.family, this.clock.now());
+    this.logger.log(`[logout] utilisateur ${session.userId} deconnecte`);
   }
 
   /** Coupe toutes les anciennes sessions puis en ouvre une nouvelle : l'utilisateur reste connecté ici. */
-  async changerMotDePasse(
-    utilisateurId: string,
-    ancienMotDePasse: string | null | undefined,
-    nouveauMotDePasse: string,
-    contexte: ContexteAppel,
-  ): Promise<SessionEmise> {
-    const existant =
-      await this.utilisateurs.trouverPourConnexionParId(utilisateurId);
-    if (!existant?.actif || !existant.motDePasseHache) {
-      throw erreur('NON_AUTHENTIFIE');
+  async changePassword(
+    userId: string,
+    oldPassword: string | null | undefined,
+    newPassword: string,
+    context: CallContext,
+  ): Promise<IssuedSession> {
+    const existing = await this.users.findForLoginById(userId);
+    if (!existing?.active || !existing.passwordHash) {
+      throw error('NOT_AUTHENTICATED');
     }
     // Premier changement : le mot de passe temporaire vient d'être saisi à la connexion.
-    if (!existant.doitChangerMotDePasse) {
+    if (!existing.mustChangePassword) {
       if (
-        !ancienMotDePasse ||
-        !(await this.hachage.verifier(
-          ancienMotDePasse,
-          existant.motDePasseHache,
-        ))
+        !oldPassword ||
+        !(await this.hashing.verify(oldPassword, existing.passwordHash))
       ) {
-        throw erreur('ANCIEN_MOT_DE_PASSE_INCORRECT');
+        throw error('OLD_PASSWORD_INCORRECT');
       }
     }
-    verifierMotDePasse(nouveauMotDePasse, existant);
-    if (
-      await this.hachage.verifier(nouveauMotDePasse, existant.motDePasseHache)
-    ) {
-      throw erreur('MOT_DE_PASSE_FAIBLE', {
+    verifyPassword(newPassword, existing);
+    if (await this.hashing.verify(newPassword, existing.passwordHash)) {
+      throw error('WEAK_PASSWORD', {
         detail: "Le nouveau mot de passe doit différer de l'ancien",
       });
     }
 
-    await this.utilisateurs.changerMotDePasse(utilisateurId, nouveauMotDePasse);
-    await this.notifierChangement(existant);
-    const utilisateur = await this.utilisateurs.trouver(utilisateurId);
-    return this.ouvrirSession(utilisateur, randomUUID(), contexte);
+    await this.users.changePassword(userId, newPassword);
+    await this.notifyChange(existing);
+    const user = await this.users.find(userId);
+    return this.openSession(user, randomUUID(), context);
   }
 
   /** Prénom, nom, e-mail du compte connecté ; changer d'e-mail exige le mot de passe actuel. */
-  async modifierMonProfil(
-    utilisateurId: string,
-    entree: ModifierMonProfilInput,
-  ): Promise<Utilisateur> {
-    const existant =
-      await this.utilisateurs.trouverPourConnexionParId(utilisateurId);
-    if (!existant?.actif || !existant.motDePasseHache) {
-      throw erreur('NON_AUTHENTIFIE');
+  async updateMyProfile(
+    userId: string,
+    input: UpdateMyProfileInput,
+  ): Promise<User> {
+    const existing = await this.users.findForLoginById(userId);
+    if (!existing?.active || !existing.passwordHash) {
+      throw error('NOT_AUTHENTICATED');
     }
-    const { motDePasseActuel, ...champs } = entree;
+    const { currentPassword, ...fields } = input;
     const changeEmail =
-      champs.email !== undefined && champs.email !== existant.email;
+      fields.email !== undefined && fields.email !== existing.email;
     if (
       changeEmail &&
-      (!motDePasseActuel ||
-        !(await this.hachage.verifier(
-          motDePasseActuel,
-          existant.motDePasseHache,
-        )))
+      (!currentPassword ||
+        !(await this.hashing.verify(currentPassword, existing.passwordHash)))
     ) {
-      throw erreur('ANCIEN_MOT_DE_PASSE_INCORRECT');
+      throw error('OLD_PASSWORD_INCORRECT');
     }
 
-    const modifie = await this.utilisateurs.modifier(
-      utilisateurId,
-      champs,
-      utilisateurId,
-    );
-    if (changeEmail)
-      await this.notifierChangementEmail(existant, modifie.email);
-    return modifie;
+    const updated = await this.users.update(userId, fields, userId);
+    if (changeEmail) await this.notifyEmailChange(existing, updated.email);
+    return updated;
   }
 
-  private async notifierChangementEmail(
-    ancien: Utilisateur,
-    nouvelleAdresse: string,
+  private async notifyEmailChange(
+    old: User,
+    newAddress: string,
   ): Promise<void> {
     try {
-      await this.courriel.envoyer({
-        destinataire: ancien.email,
-        sujet: 'Votre adresse e-mail a été modifiée',
-        texte:
-          `Bonjour ${ancien.prenom},\n\nL'adresse e-mail de votre compte est maintenant ${nouvelleAdresse}.\n` +
+      await this.email.send({
+        recipient: old.email,
+        subject: 'Votre adresse e-mail a été modifiée',
+        text:
+          `Bonjour ${old.firstName},\n\nL'adresse e-mail de votre compte est maintenant ${newAddress}.\n` +
           "Si ce n'est pas vous, contactez immédiatement un administrateur.",
       });
     } catch (e) {
-      this.journal.error(
-        `[notifierChangementEmail] courriel non envoye a l'utilisateur ${ancien.id} : ${(e as Error).message}`,
+      this.logger.error(
+        `[notifyEmailChange] courriel non envoye a l'utilisateur ${old.id} : ${(e as Error).message}`,
       );
     }
   }
 
-  private async ouvrirSession(
-    utilisateur: Utilisateur,
-    famille: string,
-    contexte: ContexteAppel,
-  ): Promise<SessionEmise> {
-    const jetonRafraichissement = this.hachage.genererJeton();
-    await this.sessions.creer({
-      utilisateurId: utilisateur.id,
-      famille,
-      empreinteJeton: this.hachage.empreinte(jetonRafraichissement),
-      expireLe: new Date(
-        this.horloge.maintenant().getTime() +
-          this.configuration.dureeRafraichissementMs,
+  private async openSession(
+    user: User,
+    family: string,
+    context: CallContext,
+  ): Promise<IssuedSession> {
+    const refreshToken = this.hashing.generateToken();
+    await this.sessions.create({
+      userId: user.id,
+      family,
+      tokenHash: this.hashing.hash(refreshToken),
+      expiresAt: new Date(
+        this.clock.now().getTime() + this.configuration.refreshDurationMs,
       ),
-      agentUtilisateur: contexte.agentUtilisateur?.slice(0, 255) ?? null,
-      ip: contexte.ip,
+      userAgent: context.userAgent?.slice(0, 255) ?? null,
+      ip: context.ip,
     });
     return {
-      accessToken: await this.jetons.signerAcces(utilisateur.id),
-      expireDans: this.configuration.dureeAccesSecondes,
-      jetonRafraichissement,
-      utilisateur,
+      accessToken: await this.tokens.signAccess(user.id),
+      expiresIn: this.configuration.accessDurationSeconds,
+      refreshToken,
+      user,
     };
   }
 
-  private async enregistrerEchec(
-    utilisateur: Utilisateur,
-    maintenant: Date,
-  ): Promise<void> {
-    const echecs = await this.utilisateurs.enregistrerEchecConnexion(
-      utilisateur.id,
-    );
-    if (echecs >= this.configuration.echecsAvantVerrouillage) {
-      await this.utilisateurs.verrouillerConnexion(
-        utilisateur.id,
-        new Date(maintenant.getTime() + this.configuration.dureeVerrouillageMs),
+  private async recordFailure(user: User, now: Date): Promise<void> {
+    const failures = await this.users.recordLoginFailure(user.id);
+    if (failures >= this.configuration.failuresBeforeLockout) {
+      await this.users.lockLogin(
+        user.id,
+        new Date(now.getTime() + this.configuration.lockoutDurationMs),
       );
-      this.journal.warn(
-        `[enregistrerEchec] utilisateur ${utilisateur.id} verrouille`,
-      );
+      this.logger.warn(`[recordFailure] utilisateur ${user.id} verrouille`);
     }
   }
 
-  private obtenirHacheFactice(): Promise<string> {
-    this.hacheFactice ??= this.hachage.hacher(MOT_DE_PASSE_FACTICE);
-    return this.hacheFactice;
+  private getFakeHash(): Promise<string> {
+    this.fakeHash ??= this.hashing.hashPassword(FAKE_PASSWORD);
+    return this.fakeHash;
   }
 
-  private async notifierChangement(utilisateur: Utilisateur): Promise<void> {
+  private async notifyChange(user: User): Promise<void> {
     try {
-      await this.courriel.envoyer({
-        destinataire: utilisateur.email,
-        sujet: 'Votre mot de passe a été modifié',
-        texte:
-          `Bonjour ${utilisateur.prenom},\n\nVotre mot de passe vient d'être modifié ` +
+      await this.email.send({
+        recipient: user.email,
+        subject: 'Votre mot de passe a été modifié',
+        text:
+          `Bonjour ${user.firstName},\n\nVotre mot de passe vient d'être modifié ` +
           "et vos autres sessions ont été fermées.\nSi ce n'est pas vous, " +
           'contactez immédiatement un administrateur.',
       });
     } catch (e) {
-      this.journal.error(
-        `[notifierChangement] courriel non envoye a l'utilisateur ${utilisateur.id} : ${(e as Error).message}`,
+      this.logger.error(
+        `[notifyChange] courriel non envoye a l'utilisateur ${user.id} : ${(e as Error).message}`,
       );
     }
   }

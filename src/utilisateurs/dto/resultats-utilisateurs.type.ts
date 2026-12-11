@@ -1,10 +1,10 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
-import { Utilisateur } from '../entities/utilisateur.entity';
+import { User } from '../entities/utilisateur.entity';
 
 @ObjectType()
-export class PageUtilisateurs {
-  @Field(() => [Utilisateur])
-  elements: Utilisateur[];
+export class UsersPage {
+  @Field(() => [User])
+  elements: User[];
 
   @Field(() => Int)
   total: number;
@@ -14,13 +14,13 @@ export class PageUtilisateurs {
   description:
     "Le mot de passe temporaire est envoyé par courriel et n'est jamais renvoyé par l'API",
 })
-export class ResultatEnvoiIdentifiants {
-  @Field(() => Utilisateur)
-  utilisateur: Utilisateur;
+export class CredentialsDeliveryResult {
+  @Field(() => User)
+  user: User;
 
   @Field({
     description:
       "Faux si le courriel n'a pas pu partir : réinitialiser le mot de passe pour réessayer",
   })
-  courrielEnvoye: boolean;
+  emailSent: boolean;
 }

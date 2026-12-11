@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
-import { ReinitialisationAdminTemporaire } from './reinitialisation-admin-temporaire.service';
+import { TemporaryAdminReset } from './reinitialisation-admin-temporaire.service';
 
-describe('ReinitialisationAdminTemporaire', () => {
+describe('TemporaryAdminReset', () => {
   const requetes: string[] = [];
   const manager = {
     query: jest.fn((requete: string) => {
@@ -11,12 +11,12 @@ describe('ReinitialisationAdminTemporaire', () => {
       );
     }),
   };
-  const baseDeDonnees = {
-    transaction: jest.fn((travail: (m: typeof manager) => Promise<number>) =>
-      travail(manager),
+  const database = {
+    transaction: jest.fn((work: (m: typeof manager) => Promise<number>) =>
+      work(manager),
     ),
   };
-  let service: ReinitialisationAdminTemporaire;
+  let service: TemporaryAdminReset;
   const environnement = { ...process.env };
 
   beforeEach(() => {
@@ -24,9 +24,7 @@ describe('ReinitialisationAdminTemporaire', () => {
     requetes.length = 0;
     process.env = { ...environnement };
     delete process.env.REINITIALISER_ADMIN;
-    service = new ReinitialisationAdminTemporaire(
-      baseDeDonnees as unknown as DataSource,
-    );
+    service = new TemporaryAdminReset(database as unknown as DataSource);
   });
 
   afterAll(() => {
@@ -38,7 +36,7 @@ describe('ReinitialisationAdminTemporaire', () => {
 
     await service.onModuleInit();
 
-    expect(baseDeDonnees.transaction).not.toHaveBeenCalled();
+    expect(database.transaction).not.toHaveBeenCalled();
   });
 
   it('ne supprime rien sans ADMIN_EMAIL (personne ne pourrait se reconnecter)', async () => {
@@ -47,7 +45,7 @@ describe('ReinitialisationAdminTemporaire', () => {
 
     await service.onModuleInit();
 
-    expect(baseDeDonnees.transaction).not.toHaveBeenCalled();
+    expect(database.transaction).not.toHaveBeenCalled();
   });
 
   it('supprime les sessions, les jetons puis les comptes ADMIN dans une transaction', async () => {
@@ -56,10 +54,10 @@ describe('ReinitialisationAdminTemporaire', () => {
 
     await service.onModuleInit();
 
-    expect(baseDeDonnees.transaction).toHaveBeenCalledTimes(1);
+    expect(database.transaction).toHaveBeenCalledTimes(1);
     expect(requetes).toHaveLength(3);
     expect(requetes[0]).toContain('DELETE FROM sessions');
-    expect(requetes[1]).toContain('DELETE FROM jetons_reinitialisation');
-    expect(requetes[2]).toBe("DELETE FROM utilisateurs WHERE role = 'ADMIN'");
+    expect(requetes[1]).toContain('DELETE FROM password_reset_tokens');
+    expect(requetes[2]).toBe("DELETE FROM users WHERE role = 'ADMIN'");
   });
 });

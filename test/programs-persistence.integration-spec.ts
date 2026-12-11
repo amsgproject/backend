@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { CommunModule } from '../src/commun/commun.module';
+import { CommonModule } from '../src/commun/commun.module';
 import { Course } from '../src/courses/entities/course.entity';
 import { AddTeaching } from '../src/programs/add-teaching';
 import { CreateProgram } from '../src/programs/create-program';
@@ -53,7 +53,7 @@ describe('Programs TypeORM Persistence (Testcontainers PostgreSQL)', () => {
     moduleRef = await Test.createTestingModule({
       imports: [
         TypeOrmModule.forRoot(postgres.typeOrmOptions()),
-        CommunModule,
+        CommonModule,
         ProgramsModule,
       ],
     }).compile();

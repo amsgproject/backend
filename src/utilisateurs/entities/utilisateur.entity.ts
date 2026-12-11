@@ -10,13 +10,13 @@ import {
 } from 'typeorm';
 import { Role } from '../../commun/auth/role.enum';
 
-@Entity('utilisateurs')
-@Index('UQ_utilisateurs_email_non_supprime', ['email'], {
+@Entity('users')
+@Index('UQ_users_email_not_deleted', ['email'], {
   unique: true,
-  where: '"supprime_le" IS NULL',
+  where: '"deleted_at" IS NULL',
 })
 @ObjectType({ description: 'Utilisateur du système' })
-export class Utilisateur {
+export class User {
   @PrimaryGeneratedColumn('uuid')
   @Field(() => ID)
   id: string;
@@ -25,13 +25,13 @@ export class Utilisateur {
   @Field({ description: 'Unique parmi les comptes non supprimés' })
   email: string;
 
-  @Column()
+  @Column({ name: 'first_name' })
   @Field()
-  prenom: string;
+  firstName: string;
 
-  @Column()
+  @Column({ name: 'last_name' })
   @Field()
-  nom: string;
+  lastName: string;
 
   @Column({ type: 'enum', enum: Role })
   @Field(() => Role)
@@ -39,46 +39,46 @@ export class Utilisateur {
 
   @Column({ default: true })
   @Field({ description: 'false : compte désactivé, réversible' })
-  actif: boolean;
+  active: boolean;
 
   /** Jamais exposé en GraphQL ni chargé par défaut. */
   @Column({
-    name: 'mot_de_passe_hache',
+    name: 'password_hash',
     type: 'varchar',
     nullable: true,
     select: false,
   })
-  motDePasseHache: string | null;
+  passwordHash: string | null;
 
-  @Column({ name: 'doit_changer_mot_de_passe', default: true })
+  @Column({ name: 'must_change_password', default: true })
   @Field({
     description: 'true tant que le mot de passe temporaire est en place',
   })
-  doitChangerMotDePasse: boolean;
+  mustChangePassword: boolean;
 
-  @Column({ name: 'echecs_connexion', type: 'int', default: 0 })
-  echecsConnexion: number;
+  @Column({ name: 'failed_login_attempts', type: 'int', default: 0 })
+  failedLoginAttempts: number;
 
-  @Column({ name: 'verrouille_jusqua', type: 'timestamptz', nullable: true })
-  verrouilleJusqua: Date | null;
+  @Column({ name: 'locked_until', type: 'timestamptz', nullable: true })
+  lockedUntil: Date | null;
 
   /** Tout jeton émis avant cette date est refusé : coupe d'un coup toutes les sessions du compte. */
   @Column({
-    name: 'sessions_valides_depuis',
+    name: 'sessions_valid_since',
     type: 'timestamptz',
     nullable: true,
   })
-  sessionsValidesDepuis: Date | null;
+  sessionsValidSince: Date | null;
 
-  @CreateDateColumn({ name: 'cree_le' })
+  @CreateDateColumn({ name: 'created_at' })
   @Field()
-  creeLe: Date;
+  createdAt: Date;
 
-  @UpdateDateColumn({ name: 'modifie_le' })
+  @UpdateDateColumn({ name: 'updated_at' })
   @Field()
-  modifieLe: Date;
+  updatedAt: Date;
 
   /** Suppression logique : la ligne reste en base. */
-  @DeleteDateColumn({ name: 'supprime_le' })
-  supprimeLe?: Date;
+  @DeleteDateColumn({ name: 'deleted_at' })
+  deletedAt?: Date;
 }

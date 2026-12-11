@@ -1,16 +1,16 @@
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { GqlContextType, GqlExecutionContext } from '@nestjs/graphql';
 import { ThrottlerGuard, ThrottlerLimitDetail } from '@nestjs/throttler';
-import { erreur } from '../erreurs/catalogue-erreurs';
+import { error } from '../erreurs/catalogue-erreurs';
 
 /** ThrottlerGuard adapté à GraphQL : la requête et la réponse HTTP sont dans le contexte GraphQL. */
 @Injectable()
-export class GardeDebit extends ThrottlerGuard {
-  protected getRequestResponse(contexte: ExecutionContext) {
-    if (contexte.getType<GqlContextType>() !== 'graphql') {
-      return super.getRequestResponse(contexte);
+export class ThrottleGuard extends ThrottlerGuard {
+  protected getRequestResponse(context: ExecutionContext) {
+    if (context.getType<GqlContextType>() !== 'graphql') {
+      return super.getRequestResponse(context);
     }
-    const { req, res } = GqlExecutionContext.create(contexte).getContext<{
+    const { req, res } = GqlExecutionContext.create(context).getContext<{
       req: Record<string, unknown>;
       res: Record<string, unknown>;
     }>();
@@ -21,8 +21,8 @@ export class GardeDebit extends ThrottlerGuard {
     _contexte: ExecutionContext,
     detail: ThrottlerLimitDetail,
   ): Promise<void> {
-    throw erreur('TROP_DE_REQUETES', {
-      reessayerDansSecondes: detail.timeToBlockExpire || detail.timeToExpire,
+    throw error('TOO_MANY_REQUESTS', {
+      retryInSeconds: detail.timeToBlockExpire || detail.timeToExpire,
     });
   }
 }

@@ -1,4 +1,4 @@
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 
 export interface ProgramCatalog {
   ensureExists(programId: string): Promise<void>;
@@ -17,7 +17,7 @@ export class NoAssignedProgram implements AssignedProgram {
   }
 
   unassign(): AssignedProgram {
-    throw erreur('CLASSE_SANS_PROGRAMME');
+    throw error('CLASSE_SANS_PROGRAMME');
   }
 
   matches(): boolean {
@@ -33,7 +33,7 @@ export class ProgramAssignment implements AssignedProgram {
   constructor(private readonly programId: string) {}
 
   assign(): AssignedProgram {
-    throw erreur('CLASSE_A_DEJA_UN_PROGRAMME');
+    throw error('CLASSE_A_DEJA_UN_PROGRAMME');
   }
 
   unassign(): AssignedProgram {

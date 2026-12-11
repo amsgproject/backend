@@ -1,18 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ProfesseursModule } from '../professeurs/professeurs.module';
-import { Utilisateur } from './entities/utilisateur.entity';
-import { UtilisateursRepository } from './utilisateurs.repository';
-import { UtilisateursResolver } from './utilisateurs.resolver';
-import { UtilisateursService } from './utilisateurs.service';
+import { TeachersModule } from '../professeurs/professeurs.module';
+import { User } from './entities/utilisateur.entity';
+import { UsersRepository } from './utilisateurs.repository';
+import { UsersResolver } from './utilisateurs.resolver';
+import { UsersService } from './utilisateurs.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Utilisateur]), ProfesseursModule],
-  providers: [
-    UtilisateursResolver,
-    UtilisateursService,
-    UtilisateursRepository,
-  ],
-  exports: [UtilisateursService],
+  imports: [TypeOrmModule.forFeature([User]), TeachersModule],
+  providers: [UsersResolver, UsersService, UsersRepository],
+  exports: [UsersService],
 })
-export class UtilisateursModule {}
+export class UsersModule {}

@@ -1,4 +1,4 @@
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 
 export interface CourseCatalog {
   ensureExists(courseId: string): Promise<void>;
@@ -20,7 +20,7 @@ export class Teaching {
 
   constructor(courseId: string, annualHours: number) {
     if (!Number.isInteger(annualHours) || annualHours <= 0) {
-      throw erreur('VOLUME_HORAIRE_INVALIDE');
+      throw error('VOLUME_HORAIRE_INVALIDE');
     }
 
     this.courseId = courseId;
@@ -62,7 +62,7 @@ export class Curriculum {
             existing.hasSameCourseAs(candidate),
           )
         ) {
-          throw erreur('MATIERE_DEJA_DANS_PROGRAMME');
+          throw error('MATIERE_DEJA_DANS_PROGRAMME');
         }
         return [...uniqueTeachings, candidate];
       },
@@ -85,7 +85,7 @@ export class Curriculum {
 
   updateHours(courseId: string, annualHours: number): Curriculum {
     if (!this.teachings.some((teaching) => teaching.isForCourse(courseId))) {
-      throw erreur('MATIERE_ABSENTE_DU_PROGRAMME');
+      throw error('MATIERE_ABSENTE_DU_PROGRAMME');
     }
 
     return new Curriculum(
@@ -99,7 +99,7 @@ export class Curriculum {
 
   remove(courseId: string): Curriculum {
     if (!this.teachings.some((teaching) => teaching.isForCourse(courseId))) {
-      throw erreur('MATIERE_ABSENTE_DU_PROGRAMME');
+      throw error('MATIERE_ABSENTE_DU_PROGRAMME');
     }
 
     return new Curriculum(

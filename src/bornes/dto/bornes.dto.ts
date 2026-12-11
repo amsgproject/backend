@@ -10,33 +10,33 @@ import {
   MinLength,
 } from 'class-validator';
 import { PaginationInput } from '../../commun/pagination/pagination.input';
-import { Borne } from '../entities/borne.entity';
+import { Terminal } from '../entities/borne.entity';
 
-const nettoyer = ({ value }: { value: unknown }) =>
+const sanitize = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 @InputType()
-export class CreerBorneInput {
+export class CreateTerminalInput {
   @Field()
-  @Transform(nettoyer)
+  @Transform(sanitize)
   @IsString()
   @IsNotEmpty()
   @MinLength(2)
   @MaxLength(80)
-  nom: string;
+  name: string;
 
   @Field({ nullable: true })
   @IsOptional()
-  @Transform(nettoyer)
+  @Transform(sanitize)
   @IsString()
   @MaxLength(120)
-  emplacement?: string;
+  location?: string;
 }
 
 @InputType()
-export class AppairerBorneInput {
+export class PairTerminalInput {
   @Field({ description: "Code d'appairage affiché à l'administrateur" })
-  @Transform(nettoyer)
+  @Transform(sanitize)
   @IsString()
   @Length(8, 8)
   @Matches(/^[A-Za-z0-9]+$/)
@@ -46,55 +46,55 @@ export class AppairerBorneInput {
 @ObjectType({
   description: "Le code d'appairage n'est renvoyé qu'ici, une seule fois",
 })
-export class BorneAvecCodeAppairage {
-  @Field(() => Borne)
-  borne: Borne;
+export class TerminalWithPairingCode {
+  @Field(() => Terminal)
+  terminal: Terminal;
 
   @Field()
-  codeAppairage: string;
+  pairingCode: string;
 }
 
 @ObjectType({
   description:
     "Le jeton d'appareil n'est jamais renvoyé : il est posé dans un cookie HttpOnly",
 })
-export class ResultatAppairage {
-  @Field(() => Borne)
-  borne: Borne;
+export class PairingResult {
+  @Field(() => Terminal)
+  terminal: Terminal;
 
   @Field({ description: "Fin de la session de l'appareil" })
-  sessionExpireLe: Date;
+  sessionExpiresAt: Date;
 }
 
 @ObjectType({
   description: 'QR à afficher sur la borne ; il change à chaque rotation',
 })
-export class QrBorne {
+export class TerminalQr {
   @Field({ description: 'Contenu signé à encoder dans le QR' })
-  contenu: string;
+  content: string;
 
   @Field(() => Int, {
     description: 'Temps restant avant la rotation, calculé par le serveur',
   })
-  expireDansMs: number;
+  expiresInMs: number;
 
   @Field(() => Int)
-  rotationSecondes: number;
+  rotationSeconds: number;
 
   @Field()
-  nomBorne: string;
+  terminalName: string;
 
   @Field(() => String, { nullable: true })
-  emplacementBorne: string | null;
+  terminalLocation: string | null;
 }
 
 @InputType()
-export class FiltreBornesInput extends PaginationInput {}
+export class TerminalFilterInput extends PaginationInput {}
 
 @ObjectType()
-export class PageBornes {
-  @Field(() => [Borne])
-  elements: Borne[];
+export class TerminalsPage {
+  @Field(() => [Terminal])
+  elements: Terminal[];
 
   @Field(() => Int)
   total: number;

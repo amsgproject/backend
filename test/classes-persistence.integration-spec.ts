@@ -15,7 +15,7 @@ import { ListSchoolClassesPage } from '../src/classes/list-school-classes-page';
 import { SchoolClassOrmEntity } from '../src/classes/persistence/school-class.orm-entity';
 import { UnassignProgram } from '../src/classes/unassign-program';
 import { UpdateSchoolClass } from '../src/classes/update-school-class';
-import { CommunModule } from '../src/commun/commun.module';
+import { CommonModule } from '../src/commun/commun.module';
 import { CreateProgram } from '../src/programs/create-program';
 import { DeleteProgram } from '../src/programs/delete-program';
 import { NoDescription } from '../src/programs/program-description';
@@ -46,7 +46,7 @@ describe('Classes TypeORM Persistence (Testcontainers PostgreSQL)', () => {
     moduleRef = await Test.createTestingModule({
       imports: [
         TypeOrmModule.forRoot(postgres.typeOrmOptions()),
-        CommunModule,
+        CommonModule,
         ClassesModule,
       ],
     }).compile();

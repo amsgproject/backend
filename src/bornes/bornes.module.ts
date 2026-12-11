@@ -1,20 +1,20 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BornesRepository } from './bornes.repository';
-import { AppareilBorneResolver, BornesResolver } from './bornes.resolver';
-import { BornesService } from './bornes.service';
-import { ConfigurationBorne } from './configuration-borne';
-import { Borne } from './entities/borne.entity';
+import { TerminalsRepository } from './bornes.repository';
+import { TerminalDeviceResolver, TerminalsResolver } from './bornes.resolver';
+import { TerminalsService } from './bornes.service';
+import { TerminalConfiguration } from './configuration-borne';
+import { Terminal } from './entities/borne.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Borne])],
+  imports: [TypeOrmModule.forFeature([Terminal])],
   providers: [
-    BornesResolver,
-    AppareilBorneResolver,
-    BornesService,
-    BornesRepository,
-    ConfigurationBorne,
+    TerminalsResolver,
+    TerminalDeviceResolver,
+    TerminalsService,
+    TerminalsRepository,
+    TerminalConfiguration,
   ],
-  exports: [BornesService],
+  exports: [TerminalsService],
 })
-export class BornesModule {}
+export class TerminalsModule {}

@@ -7,12 +7,12 @@ import { JwtModule } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
-import { ConfigurationAuthentification } from '../src/authentification/configuration-authentification';
-import { GardeAuthentification } from '../src/authentification/garde-authentification';
-import { JetonsService } from '../src/authentification/jetons.service';
-import { GardePermissions } from '../src/commun/auth/garde-permissions';
+import { AuthenticationConfiguration } from '../src/authentification/configuration-authentification';
+import { AuthenticationGuard } from '../src/authentification/garde-authentification';
+import { TokensService } from '../src/authentification/jetons.service';
+import { PermissionsGuard } from '../src/commun/auth/garde-permissions';
 import { Role } from '../src/commun/auth/role.enum';
-import { formaterErreurGraphql } from '../src/commun/erreurs/formater-erreur-graphql';
+import { formatGraphqlError } from '../src/commun/erreurs/formater-erreur-graphql';
 import { AddTeaching } from '../src/programs/add-teaching';
 import { CreateProgram } from '../src/programs/create-program';
 import { DeleteProgram } from '../src/programs/delete-program';
@@ -30,8 +30,8 @@ import { ListProgramsPage } from '../src/programs/list-programs-page';
 import { RemoveTeaching } from '../src/programs/remove-teaching';
 import { UpdateProgram } from '../src/programs/update-program';
 import { UpdateTeachingHours } from '../src/programs/update-teaching-hours';
-import { Utilisateur } from '../src/utilisateurs/entities/utilisateur.entity';
-import { UtilisateursService } from '../src/utilisateurs/utilisateurs.service';
+import { User } from '../src/utilisateurs/entities/utilisateur.entity';
+import { UsersService } from '../src/utilisateurs/utilisateurs.service';
 
 interface GraphqlError {
   readonly message: string;
@@ -56,22 +56,22 @@ interface ProgramResponse {
 }
 
 class InMemoryActiveUsersLookup {
-  private readonly users = new Map<string, Utilisateur>();
+  private readonly users = new Map<string, User>();
 
   register(id: string, role: Role): void {
-    const user = new Utilisateur();
+    const user = new User();
     user.id = id;
     user.email = `${id}@ecole.test`;
-    user.prenom = 'Test';
-    user.nom = role;
+    user.firstName = 'Test';
+    user.lastName = role;
     user.role = role;
-    user.actif = true;
-    user.doitChangerMotDePasse = false;
-    user.sessionsValidesDepuis = null;
+    user.active = true;
+    user.mustChangePassword = false;
+    user.sessionsValidSince = null;
     this.users.set(id, user);
   }
 
-  trouverActif(id: string): Promise<Utilisateur | null> {
+  findActive(id: string): Promise<User | null> {
     return Promise.resolve(this.users.get(id) ?? null);
   }
 }
@@ -88,8 +88,8 @@ class ProgramsE2eHarness {
     const idGenerator = new SequentialIdGenerator();
     const usersLookup = new InMemoryActiveUsersLookup();
     usersLookup.register('user-admin', Role.ADMIN);
-    usersLookup.register('user-manager', Role.GESTIONNAIRE);
-    usersLookup.register('user-teacher', Role.PROFESSEUR);
+    usersLookup.register('user-manager', Role.MANAGER);
+    usersLookup.register('user-teacher', Role.TEACHER);
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -104,15 +104,15 @@ class ProgramsE2eHarness {
             req,
             res,
           }),
-          formatError: formaterErreurGraphql,
+          formatError: formatGraphqlError,
         }),
       ],
       providers: [
-        ConfigurationAuthentification,
-        JetonsService,
-        GardePermissions,
-        { provide: APP_GUARD, useClass: GardeAuthentification },
-        { provide: UtilisateursService, useValue: usersLookup },
+        AuthenticationConfiguration,
+        TokensService,
+        PermissionsGuard,
+        { provide: APP_GUARD, useClass: AuthenticationGuard },
+        { provide: UsersService, useValue: usersLookup },
         { provide: TEACHINGS_BATCH_LOADER, useValue: repository },
         {
           provide: ListProgramsPage,
@@ -148,11 +148,11 @@ class ProgramsE2eHarness {
     );
     await app.init();
 
-    const jetons = moduleRef.get(JetonsService);
+    const tokensService = moduleRef.get(TokensService);
     const tokens = new Map<Role, string>([
-      [Role.ADMIN, await jetons.signerAcces('user-admin')],
-      [Role.GESTIONNAIRE, await jetons.signerAcces('user-manager')],
-      [Role.PROFESSEUR, await jetons.signerAcces('user-teacher')],
+      [Role.ADMIN, await tokensService.signAccess('user-admin')],
+      [Role.MANAGER, await tokensService.signAccess('user-manager')],
+      [Role.TEACHER, await tokensService.signAccess('user-teacher')],
     ]);
 
     return new ProgramsE2eHarness(app, tokens);
@@ -268,27 +268,27 @@ describe('Programs GraphQL (e2e)', () => {
     const harness = await ProgramsE2eHarness.boot();
     try {
       const anonymous = await harness.graphql(LIST_PROGRAMS_QUERY, {});
-      expect(anonymous.errors?.[0].extensions.code).toBe('NON_AUTHENTIFIE');
+      expect(anonymous.errors?.[0].extensions.code).toBe('NOT_AUTHENTICATED');
 
       const teacherRead = await harness.graphql(
         LIST_PROGRAMS_QUERY,
         {},
-        Role.PROFESSEUR,
+        Role.TEACHER,
       );
-      expect(teacherRead.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(teacherRead.errors?.[0].extensions.code).toBe('FORBIDDEN');
 
       const teacherCreate = await harness.graphql(
         CREATE_PROGRAM_MUTATION,
         { input: { title: 'Licence 1' } },
-        Role.PROFESSEUR,
+        Role.TEACHER,
       );
-      expect(teacherCreate.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(teacherCreate.errors?.[0].extensions.code).toBe('FORBIDDEN');
     } finally {
       await harness.close();
     }
   });
 
-  it('exécute le cycle complet création → consultation paginée → enseignements → modification → suppression (GESTIONNAIRE & ADMIN)', async () => {
+  it('exécute le cycle complet création → consultation paginée → enseignements → modification → suppression (MANAGER & ADMIN)', async () => {
     const harness = await ProgramsE2eHarness.boot();
     try {
       const created = await harness.graphql<{ createProgram: ProgramResponse }>(
@@ -300,7 +300,7 @@ describe('Programs GraphQL (e2e)', () => {
             teachings: [{ courseId: '1', annualHours: 60 }],
           },
         },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(created.errors).toBeUndefined();
       expect(created.data?.createProgram).toEqual({
@@ -314,8 +314,8 @@ describe('Programs GraphQL (e2e)', () => {
         programs: { total: number; elements: ReadonlyArray<ProgramResponse> };
       }>(
         LIST_PROGRAMS_QUERY,
-        { filter: { page: 1, taillePage: 10 } },
-        Role.GESTIONNAIRE,
+        { filter: { page: 1, pageSize: 10 } },
+        Role.MANAGER,
       );
       expect(page.errors).toBeUndefined();
       expect(page.data?.programs.total).toBe(1);
@@ -328,7 +328,7 @@ describe('Programs GraphQL (e2e)', () => {
       }>(
         ADD_TEACHING_MUTATION,
         { id: 'program-1', input: { courseId: '2', annualHours: 30 } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(added.errors).toBeUndefined();
       expect(added.data?.addProgramTeaching.teachings).toEqual([
@@ -341,7 +341,7 @@ describe('Programs GraphQL (e2e)', () => {
       }>(
         UPDATE_TEACHING_HOURS_MUTATION,
         { id: 'program-1', input: { courseId: '1', annualHours: 75 } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(updatedHours.errors).toBeUndefined();
       expect(updatedHours.data?.updateProgramTeachingHours.teachings).toEqual([
@@ -354,7 +354,7 @@ describe('Programs GraphQL (e2e)', () => {
       }>(
         REMOVE_TEACHING_MUTATION,
         { id: 'program-1', input: { courseId: '2' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(removed.errors).toBeUndefined();
       expect(removed.data?.removeProgramTeaching.teachings).toEqual([
@@ -367,7 +367,7 @@ describe('Programs GraphQL (e2e)', () => {
           id: 'program-1',
           input: { title: 'Master 2 GL', description: 'Parcours final' },
         },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(updated.errors).toBeUndefined();
       expect(updated.data?.updateProgram.title).toBe('Master 2 GL');
@@ -376,9 +376,9 @@ describe('Programs GraphQL (e2e)', () => {
       const managerDelete = await harness.graphql(
         DELETE_PROGRAM_MUTATION,
         { id: 'program-1' },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
-      expect(managerDelete.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(managerDelete.errors?.[0].extensions.code).toBe('FORBIDDEN');
 
       const adminDelete = await harness.graphql<{
         deleteProgram: ProgramResponse;
@@ -416,9 +416,7 @@ describe('Programs GraphQL (e2e)', () => {
         },
         Role.ADMIN,
       );
-      expect(invalidVolume.errors?.[0].extensions.code).toBe(
-        'REQUETE_INVALIDE',
-      );
+      expect(invalidVolume.errors?.[0].extensions.code).toBe('INVALID_REQUEST');
 
       const duplicate = await harness.graphql(
         CREATE_PROGRAM_MUTATION,

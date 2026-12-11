@@ -1,45 +1,45 @@
 import type { Request, Response } from 'express';
-import { ConfigurationBorne } from './configuration-borne';
+import { TerminalConfiguration } from './configuration-borne';
 
-export const NOM_COOKIE_BORNE = 'jeton_borne';
-const CHEMIN_COOKIE = '/graphql';
+export const TERMINAL_COOKIE_NAME = 'jeton_borne';
+const COOKIE_PATH = '/graphql';
 
 /** HttpOnly : le jeton d'appareil reste illisible par JavaScript, même sur la page de la borne. */
-export function poserCookieBorne(
+export function setTerminalCookie(
   res: Response,
-  jeton: string,
-  configuration: ConfigurationBorne,
+  token: string,
+  configuration: TerminalConfiguration,
 ): void {
-  res.cookie(NOM_COOKIE_BORNE, jeton, {
+  res.cookie(TERMINAL_COOKIE_NAME, token, {
     httpOnly: true,
     secure: configuration.enProduction,
     sameSite: 'strict',
-    path: CHEMIN_COOKIE,
-    maxAge: configuration.dureeSessionMs,
+    path: COOKIE_PATH,
+    maxAge: configuration.sessionDurationMs,
   });
 }
 
-export function effacerCookieBorne(
+export function clearTerminalCookie(
   res: Response,
-  configuration: ConfigurationBorne,
+  configuration: TerminalConfiguration,
 ): void {
-  res.clearCookie(NOM_COOKIE_BORNE, {
+  res.clearCookie(TERMINAL_COOKIE_NAME, {
     httpOnly: true,
     secure: configuration.enProduction,
     sameSite: 'strict',
-    path: CHEMIN_COOKIE,
+    path: COOKIE_PATH,
   });
 }
 
-export function lireCookieBorne(req: Request): string | undefined {
-  const entete = req.headers?.cookie;
-  if (!entete) return undefined;
-  for (const morceau of entete.split(';')) {
-    const separateur = morceau.indexOf('=');
-    if (separateur < 0) continue;
-    if (morceau.slice(0, separateur).trim() === NOM_COOKIE_BORNE) {
-      const valeur = morceau.slice(separateur + 1).trim();
-      return valeur ? decodeURIComponent(valeur) : undefined;
+export function readTerminalCookie(req: Request): string | undefined {
+  const header = req.headers?.cookie;
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() === TERMINAL_COOKIE_NAME) {
+      const value = part.slice(separator + 1).trim();
+      return value ? decodeURIComponent(value) : undefined;
     }
   }
   return undefined;

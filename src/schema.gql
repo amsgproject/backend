@@ -7,42 +7,9 @@ input AddTeachingInput {
   courseId: ID!
 }
 
-input AppairerBorneInput {
-  """Code d'appairage affiché à l'administrateur"""
-  code: String!
-}
-
 input AssignProgramInput {
   classId: ID!
   programId: ID!
-}
-
-"""Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
-type Borne {
-  """
-  Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée
-  """
-  codeAppairage: String
-  creeLe: DateTime!
-  derniereActiviteLe: DateTime
-  emplacement: String
-
-  """Activité dans les 2 dernières minutes"""
-  enLigne: Boolean!
-  id: ID!
-  nom: String!
-  statut: StatutBorne!
-}
-
-"""Le code d'appairage n'est renvoyé qu'ici, une seule fois"""
-type BorneAvecCodeAppairage {
-  borne: Borne!
-  codeAppairage: String!
-}
-
-input ConnexionInput {
-  email: String!
-  motDePasse: String!
 }
 
 """Cours (matière) enseigné à l'école"""
@@ -75,20 +42,31 @@ input CreateSchoolClassInput {
   name: String!
 }
 
-input CreerBorneInput {
-  emplacement: String
-  nom: String!
+input CreateTerminalInput {
+  location: String
+  name: String!
 }
 
 """Création d'un utilisateur"""
-input CreerUtilisateurInput {
+input CreateUserInput {
   email: String!
-  nom: String!
-  prenom: String!
+  firstName: String!
+  lastName: String!
+  role: Role!
 
   """Réservé au rôle PROFESSEUR"""
-  professeur: FicheProfesseurInput
-  role: Role!
+  teacher: TeacherProfileInput
+}
+
+"""
+Le mot de passe temporaire est envoyé par courriel et n'est jamais renvoyé par l'API
+"""
+type CredentialsDeliveryResult {
+  """
+  Faux si le courriel n'a pas pu partir : réinitialiser le mot de passe pour réessayer
+  """
+  emailSent: Boolean!
+  user: User!
 }
 
 """
@@ -96,70 +74,34 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
-input FicheProfesseurInput {
-  telephone: String
+input LoginInput {
+  email: String!
+  password: String!
 }
 
-input FiltreBornesInput {
-  page: Int! = 1
+type LoginResult {
+  """JWT d'accès, à garder en mémoire (jamais en stockage local)"""
+  accessToken: String!
 
-  """Maximum 100"""
-  taillePage: Int! = 20
-}
-
-input FiltreUtilisateursInput {
-  actif: Boolean
-  page: Int! = 1
-
-  """Recherche sur le nom, le prénom ou l'e-mail"""
-  recherche: String
-  role: Role
-
-  """Maximum 100"""
-  taillePage: Int! = 20
-}
-
-"""
-Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel
-"""
-input ModifierMonProfilInput {
-  email: String
-  motDePasseActuel: String
-  nom: String
-  prenom: String
-}
-
-"""Modification d'un utilisateur (champs optionnels)"""
-input ModifierUtilisateurInput {
-  email: String
-  nom: String
-  prenom: String
-
-  """Fiche professeur : téléphone et taux horaire"""
-  professeur: FicheProfesseurInput
-  role: Role
+  """Durée de validité du jeton d'accès, en secondes"""
+  expiresIn: Int!
+  user: User!
 }
 
 type Mutation {
   """Ajouter un enseignement à la maquette du programme"""
   addProgramTeaching(id: ID!, input: AddTeachingInput!): Program!
 
-  """
-  Échange un code d'appairage contre une session d'appareil (cookie HttpOnly)
-  """
-  appairerBorne(entree: AppairerBorneInput!): ResultatAppairage!
-
   """Attribuer un programme à une classe (rejeté si elle en suit déjà un)"""
   assignProgramToClass(input: AssignProgramInput!): SchoolClass!
-
-  """Désactiver ou réactiver un compte"""
-  changerActivationUtilisateur(actif: Boolean!, id: ID!): Utilisateur!
 
   """
   Change son mot de passe ; l'ancien n'est requis que hors premier changement. Les autres sessions sont fermées, celle-ci reste ouverte
   """
-  changerMonMotDePasse(ancienMotDePasse: String, nouveauMotDePasse: String!): ResultatConnexion!
-  connexion(entree: ConnexionInput!): ResultatConnexion!
+  changeMyPassword(newPassword: String!, oldPassword: String): LoginResult!
+
+  """Désactiver ou réactiver un compte"""
+  changeUserActivation(active: Boolean!, id: ID!): User!
   createCourse(data: CreateCourseInput!): Course!
 
   """Créer un programme pédagogique avec ou sans maquette initiale"""
@@ -169,13 +111,12 @@ type Mutation {
   createSchoolClass(input: CreateSchoolClassInput!): SchoolClass!
 
   """Créer une borne ; le code d'appairage est affiché une seule fois"""
-  creerBorne(entree: CreerBorneInput!): BorneAvecCodeAppairage!
+  createTerminal(input: CreateTerminalInput!): TerminalWithPairingCode!
 
   """
   Créer un compte (un gestionnaire ne crée que des professeurs) ; le mot de passe temporaire est envoyé par courriel
   """
-  creerUtilisateur(entree: CreerUtilisateurInput!): ResultatEnvoiIdentifiants!
-  deconnexion: Boolean!
+  createUser(input: CreateUserInput!): CredentialsDeliveryResult!
 
   """Suppression logique du programme et de sa maquette"""
   deleteProgram(id: ID!): Program!
@@ -183,41 +124,45 @@ type Mutation {
   """Suppression logique de la classe"""
   deleteSchoolClass(id: ID!): SchoolClass!
 
-  """Répond toujours true : ne révèle pas si le compte existe"""
-  demanderReinitialisationMotDePasse(email: String!): Boolean!
+  """Suppression logique : la borne est aussi révoquée"""
+  deleteTerminal(id: ID!): Terminal!
+
+  """Suppression logique : la ligne reste en base"""
+  deleteUser(id: ID!): User!
+  login(input: LoginInput!): LoginResult!
+  logout: Boolean!
 
   """
-  Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)
+  Échange un code d'appairage contre une session d'appareil (cookie HttpOnly)
   """
-  modifierMonProfil(entree: ModifierMonProfilInput!): Utilisateur!
-
-  """Un gestionnaire ne modifie que des professeurs, sans changer de rôle"""
-  modifierUtilisateur(entree: ModifierUtilisateurInput!, id: ID!): Utilisateur!
+  pairTerminal(input: PairTerminalInput!): PairingResult!
 
   """Renouvelle la session à partir du cookie de rafraîchissement"""
-  rafraichirSession: ResultatConnexion!
+  refreshSession: LoginResult!
 
   """Nouveau code d'appairage : l'appareil actuel perd son accès"""
-  regenererCodeAppairage(id: ID!): BorneAvecCodeAppairage!
-  reinitialiserMotDePasse(jeton: String!, nouveauMotDePasse: String!): Boolean!
-
-  """Génère un nouveau mot de passe temporaire"""
-  reinitialiserMotDePasseUtilisateur(id: ID!): ResultatEnvoiIdentifiants!
+  regeneratePairingCode(id: ID!): TerminalWithPairingCode!
   removeCourse(id: Int!): Boolean!
 
   """Retirer un enseignement de la maquette du programme"""
   removeProgramTeaching(id: ID!, input: RemoveTeachingInput!): Program!
-  revoquerBorne(id: ID!): Borne!
 
-  """Suppression logique : la borne est aussi révoquée"""
-  supprimerBorne(id: ID!): Borne!
+  """Répond toujours true : ne révèle pas si le compte existe"""
+  requestPasswordReset(email: String!): Boolean!
+  resetPassword(newPassword: String!, token: String!): Boolean!
 
-  """Suppression logique : la ligne reste en base"""
-  supprimerUtilisateur(id: ID!): Utilisateur!
+  """Génère un nouveau mot de passe temporaire"""
+  resetUserPassword(id: ID!): CredentialsDeliveryResult!
+  revokeTerminal(id: ID!): Terminal!
 
   """Retirer le programme suivi par une classe"""
   unassignProgramFromClass(classId: ID!): SchoolClass!
   updateCourse(data: UpdateCourseInput!, id: Int!): Course!
+
+  """
+  Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)
+  """
+  updateMyProfile(input: UpdateMyProfileInput!): User!
 
   """Modifier le libellé et la description d'un programme"""
   updateProgram(id: ID!, input: UpdateProgramInput!): Program!
@@ -227,22 +172,23 @@ type Mutation {
 
   """Modifier le nom et la description d'une classe"""
   updateSchoolClass(id: ID!, input: UpdateSchoolClassInput!): SchoolClass!
+
+  """Un gestionnaire ne modifie que des professeurs, sans changer de rôle"""
+  updateUser(id: ID!, input: UpdateUserInput!): User!
 }
 
-type PageBornes {
-  elements: [Borne!]!
-  total: Int!
+input PairTerminalInput {
+  """Code d'appairage affiché à l'administrateur"""
+  code: String!
 }
 
-type PageUtilisateurs {
-  elements: [Utilisateur!]!
-  total: Int!
-}
-
-"""Fiche d'un professeur, liée à son compte"""
-type Professeur {
-  id: ID!
-  telephone: String
+"""
+Le jeton d'appareil n'est jamais renvoyé : il est posé dans un cookie HttpOnly
+"""
+type PairingResult {
+  """Fin de la session de l'appareil"""
+  sessionExpiresAt: DateTime!
+  terminal: Terminal!
 }
 
 """Programme pédagogique et sa maquette"""
@@ -259,7 +205,7 @@ input ProgramFilterInput {
   page: Int! = 1
 
   """Maximum 100"""
-  taillePage: Int! = 20
+  pageSize: Int! = 20
 }
 
 """Liste paginée des programmes"""
@@ -268,32 +214,17 @@ type ProgramPage {
   total: Int!
 }
 
-"""QR à afficher sur la borne ; il change à chaque rotation"""
-type QrBorne {
-  """Contenu signé à encoder dans le QR"""
-  contenu: String!
-  emplacementBorne: String
-
-  """Temps restant avant la rotation, calculé par le serveur"""
-  expireDansMs: Int!
-  nomBorne: String!
-  rotationSecondes: Int!
-}
-
 type Query {
-  borne(id: ID!): Borne!
-  bornes(filtre: FiltreBornesInput): PageBornes!
-
   """Liste paginée des classes actives qui suivent un programme"""
   classesByProgram(filter: SchoolClassFilterInput, programId: ID!): SchoolClassPage!
   course(id: Int!): Course!
   courses: [Course!]!
 
-  """Fiche du professeur connecté"""
-  maFicheProfesseur: Professeur
-
   """L'utilisateur connecté"""
-  moi: Utilisateur!
+  me: User!
+
+  """Fiche du professeur connecté"""
+  myTeacherProfile: Teacher
 
   """Consulter un programme pédagogique par son identifiant"""
   program(id: ID!): Program!
@@ -304,58 +235,30 @@ type Query {
   """
   QR courant de la borne, identifiée par son cookie ; SESSION_BORNE_INVALIDE si la session a expiré ou si la borne est révoquée
   """
-  qrBorne: QrBorne!
+  qrTerminal: TerminalQr!
 
   """Consulter une classe par son identifiant"""
   schoolClass(id: ID!): SchoolClass!
 
   """Liste paginée des classes"""
   schoolClasses(filter: SchoolClassFilterInput): SchoolClassPage!
-  utilisateur(id: ID!): Utilisateur!
+  terminal(id: ID!): Terminal!
+  terminals(filter: TerminalFilterInput): TerminalsPage!
+  user(id: ID!): User!
 
   """Liste des comptes ; un gestionnaire ne voit que les professeurs"""
-  utilisateurs(filtre: FiltreUtilisateursInput): PageUtilisateurs!
+  users(filter: UserFilterInput): UsersPage!
 }
 
 input RemoveTeachingInput {
   courseId: ID!
 }
 
-"""
-Le jeton d'appareil n'est jamais renvoyé : il est posé dans un cookie HttpOnly
-"""
-type ResultatAppairage {
-  borne: Borne!
-
-  """Fin de la session de l'appareil"""
-  sessionExpireLe: DateTime!
-}
-
-type ResultatConnexion {
-  """JWT d'accès, à garder en mémoire (jamais en stockage local)"""
-  accessToken: String!
-
-  """Durée de validité du jeton d'accès, en secondes"""
-  expireDans: Int!
-  utilisateur: Utilisateur!
-}
-
-"""
-Le mot de passe temporaire est envoyé par courriel et n'est jamais renvoyé par l'API
-"""
-type ResultatEnvoiIdentifiants {
-  """
-  Faux si le courriel n'a pas pu partir : réinitialiser le mot de passe pour réessayer
-  """
-  courrielEnvoye: Boolean!
-  utilisateur: Utilisateur!
-}
-
 """Rôle d'un utilisateur (la borne n'est pas un utilisateur)"""
 enum Role {
   ADMIN
-  GESTIONNAIRE
-  PROFESSEUR
+  MANAGER
+  TEACHER
 }
 
 """Classe de l'établissement"""
@@ -374,7 +277,7 @@ input SchoolClassFilterInput {
   page: Int! = 1
 
   """Maximum 100"""
-  taillePage: Int! = 20
+  pageSize: Int! = 20
 }
 
 """Liste paginée des classes"""
@@ -383,13 +286,14 @@ type SchoolClassPage {
   total: Int!
 }
 
-"""
-EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée
-"""
-enum StatutBorne {
-  ACTIVE
-  EN_ATTENTE
-  REVOQUEE
+"""Fiche d'un professeur, liée à son compte"""
+type Teacher {
+  id: ID!
+  phone: String
+}
+
+input TeacherProfileInput {
+  phone: String
 }
 
 """Enseignement composant la maquette pédagogique"""
@@ -404,12 +308,79 @@ input TeachingInput {
   courseId: ID!
 }
 
+"""Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
+type Terminal {
+  createdAt: DateTime!
+  id: ID!
+  lastActivityAt: DateTime
+  location: String
+  name: String!
+
+  """Activité dans les 2 dernières minutes"""
+  online: Boolean!
+
+  """
+  Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée
+  """
+  pairingCode: String
+  status: TerminalStatus!
+}
+
+input TerminalFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+}
+
+"""QR à afficher sur la borne ; il change à chaque rotation"""
+type TerminalQr {
+  """Contenu signé à encoder dans le QR"""
+  content: String!
+
+  """Temps restant avant la rotation, calculé par le serveur"""
+  expiresInMs: Int!
+  rotationSeconds: Int!
+  terminalLocation: String
+  terminalName: String!
+}
+
+"""
+EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée
+"""
+enum TerminalStatus {
+  ACTIVE
+  PENDING
+  REVOKED
+}
+
+"""Le code d'appairage n'est renvoyé qu'ici, une seule fois"""
+type TerminalWithPairingCode {
+  pairingCode: String!
+  terminal: Terminal!
+}
+
+type TerminalsPage {
+  elements: [Terminal!]!
+  total: Int!
+}
+
 input UpdateCourseInput {
   """Description du cours"""
   description: String
 
   """Titre du cours"""
   title: String
+}
+
+"""
+Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel
+"""
+input UpdateMyProfileInput {
+  currentPassword: String
+  email: String
+  firstName: String
+  lastName: String
 }
 
 input UpdateProgramInput {
@@ -427,28 +398,56 @@ input UpdateTeachingHoursInput {
   courseId: ID!
 }
 
-"""Utilisateur du système"""
-type Utilisateur {
-  """false : compte désactivé, réversible"""
-  actif: Boolean!
-  creeLe: DateTime!
+"""Modification d'un utilisateur (champs optionnels)"""
+input UpdateUserInput {
+  email: String
+  firstName: String
+  lastName: String
+  role: Role
 
-  """true tant que le mot de passe temporaire est en place"""
-  doitChangerMotDePasse: Boolean!
+  """Fiche professeur : téléphone et taux horaire"""
+  teacher: TeacherProfileInput
+}
+
+"""Utilisateur du système"""
+type User {
+  """false : compte désactivé, réversible"""
+  active: Boolean!
+  createdAt: DateTime!
 
   """Unique parmi les comptes non supprimés"""
   email: String!
+  firstName: String!
   id: ID!
-  modifieLe: DateTime!
-  nom: String!
+  lastName: String!
+
+  """true tant que le mot de passe temporaire est en place"""
+  mustChangePassword: Boolean!
 
   """
   Droits (règles CASL, JSON) : sert à masquer les actions interdites, l’API refuse de toute façon
   """
   permissions: String!
-  prenom: String!
+  role: Role!
 
   """Fiche professeur, uniquement pour le rôle PROFESSEUR"""
-  professeur: Professeur
-  role: Role!
+  teacher: Teacher
+  updatedAt: DateTime!
+}
+
+input UserFilterInput {
+  active: Boolean
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+  role: Role
+
+  """Recherche sur le nom, le prénom ou l'e-mail"""
+  search: String
+}
+
+type UsersPage {
+  elements: [User!]!
+  total: Int!
 }

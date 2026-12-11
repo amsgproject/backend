@@ -13,57 +13,57 @@ import {
 } from 'class-validator';
 import { Role } from '../../commun/auth/role.enum';
 
-const nettoyer = ({ value }: { value: unknown }) =>
+const sanitize = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-const nettoyerTelephone = ({ value }: { value: unknown }) =>
+const sanitizePhone = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.replace(/[\s.\-()]/g, '') : value;
 
-const nettoyerEmail = ({ value }: { value: unknown }) =>
+const sanitizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 @InputType()
-export class FicheProfesseurInput {
+export class TeacherProfileInput {
   @Field({ nullable: true })
   @IsOptional()
-  @Transform(nettoyerTelephone)
+  @Transform(sanitizePhone)
   @Matches(/^\+?\d{8,15}$/, { message: 'Le numéro de téléphone est invalide' })
-  telephone?: string;
+  phone?: string;
 }
 
 @InputType({ description: "Création d'un utilisateur" })
-export class CreerUtilisateurInput {
+export class CreateUserInput {
   @Field()
-  @Transform(nettoyerEmail)
+  @Transform(sanitizeEmail)
   @IsEmail({}, { message: "L'adresse e-mail est invalide" })
   email: string;
 
   @Field()
-  @Transform(nettoyer)
+  @Transform(sanitize)
   @IsString()
   @IsNotEmpty()
   @MinLength(2)
   @MaxLength(80)
-  prenom: string;
+  firstName: string;
 
   @Field()
-  @Transform(nettoyer)
+  @Transform(sanitize)
   @IsString()
   @IsNotEmpty()
   @MinLength(2)
   @MaxLength(80)
-  nom: string;
+  lastName: string;
 
   @Field(() => Role)
   @IsEnum(Role, { message: 'Rôle inconnu' })
   role: Role;
 
-  @Field(() => FicheProfesseurInput, {
+  @Field(() => TeacherProfileInput, {
     nullable: true,
-    description: 'Réservé au rôle PROFESSEUR',
+    description: 'Réservé au rôle TEACHER',
   })
   @IsOptional()
   @ValidateNested()
-  @Type(() => FicheProfesseurInput)
-  professeur?: FicheProfesseurInput;
+  @Type(() => TeacherProfileInput)
+  teacher?: TeacherProfileInput;
 }

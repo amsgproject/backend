@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { GestionnaireTransaction } from '../../commun/base-de-donnees/gestionnaire-transaction';
-import { erreur } from '../../commun/erreurs/catalogue-erreurs';
-import { estViolationUnicite } from '../../commun/erreurs/erreurs';
+import { TransactionManager } from '../../commun/base-de-donnees/gestionnaire-transaction';
+import { error } from '../../commun/erreurs/catalogue-erreurs';
+import { isUniquenessViolation } from '../../commun/erreurs/erreurs';
 import { Curriculum, Teaching, TeachingView } from '../curriculum';
 import {
   Program,
@@ -23,7 +23,7 @@ export class TypeOrmProgramRepository
     private readonly programRepository: Repository<ProgramOrmEntity>,
     @InjectRepository(TeachingOrmEntity)
     private readonly teachingRepository: Repository<TeachingOrmEntity>,
-    private readonly transactions: GestionnaireTransaction,
+    private readonly transactions: TransactionManager,
   ) {}
 
   async findAll(): Promise<ReadonlyArray<Program>> {
@@ -49,7 +49,7 @@ export class TypeOrmProgramRepository
       take: 1,
     });
     if (matching.length === 0) {
-      throw erreur('PROGRAMME_INTROUVABLE');
+      throw error('PROGRAMME_INTROUVABLE');
     }
     const teachingEntities = await this.teachingRepository.find({
       where: { programId: id },
@@ -88,7 +88,7 @@ export class TypeOrmProgramRepository
     );
 
     try {
-      await this.transactions.executer(async (manager) => {
+      await this.transactions.execute(async (manager) => {
         const programsRepo = manager.getRepository(ProgramOrmEntity);
         const teachingsRepo = manager.getRepository(TeachingOrmEntity);
 
@@ -143,21 +143,21 @@ export class TypeOrmProgramRepository
         }
       });
     } catch (caught: unknown) {
-      if (estViolationUnicite(caught)) {
-        throw erreur('MATIERE_DEJA_DANS_PROGRAMME');
+      if (isUniquenessViolation(caught)) {
+        throw error('MATIERE_DEJA_DANS_PROGRAMME');
       }
       throw caught;
     }
   }
 
   async delete(id: string): Promise<void> {
-    await this.transactions.executer(async (manager) => {
+    await this.transactions.execute(async (manager) => {
       const programsRepo = manager.getRepository(ProgramOrmEntity);
       const teachingsRepo = manager.getRepository(TeachingOrmEntity);
 
       const matching = await programsRepo.find({ where: { id }, take: 1 });
       if (matching.length === 0) {
-        throw erreur('PROGRAMME_INTROUVABLE');
+        throw error('PROGRAMME_INTROUVABLE');
       }
 
       const activeTeachings = await teachingsRepo.find({

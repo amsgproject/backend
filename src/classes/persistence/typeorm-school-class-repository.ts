@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Not, Repository } from 'typeorm';
-import { erreur } from '../../commun/erreurs/catalogue-erreurs';
-import { estViolationUnicite } from '../../commun/erreurs/erreurs';
+import { error } from '../../commun/erreurs/catalogue-erreurs';
+import { isUniquenessViolation } from '../../commun/erreurs/erreurs';
 import { NoAssignedProgram, ProgramAssignment } from '../assigned-program';
 import { NoClassDescription, TextClassDescription } from '../class-description';
 import {
@@ -51,7 +51,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   async getById(id: string): Promise<SchoolClass> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
-      throw erreur('CLASSE_INTROUVABLE');
+      throw error('CLASSE_INTROUVABLE');
     }
     return this.toDomain(matching[0]);
   }
@@ -95,8 +95,8 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
           : this.repository.create({ id: view.id, ...persisted });
       await this.repository.save(entity);
     } catch (caught: unknown) {
-      if (estViolationUnicite(caught)) {
-        throw erreur('CLASSE_NOM_DEJA_UTILISE');
+      if (isUniquenessViolation(caught)) {
+        throw error('CLASSE_NOM_DEJA_UTILISE');
       }
       throw caught;
     }
@@ -105,7 +105,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   async delete(id: string): Promise<void> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
-      throw erreur('CLASSE_INTROUVABLE');
+      throw error('CLASSE_INTROUVABLE');
     }
     await this.repository.softRemove(matching[0]);
   }

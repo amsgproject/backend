@@ -1,446 +1,413 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { GestionnaireTransaction } from '../commun/base-de-donnees/gestionnaire-transaction';
+import { TransactionManager } from '../commun/base-de-donnees/gestionnaire-transaction';
 import { Role } from '../commun/auth/role.enum';
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 import {
-  contrainteViolee,
-  estViolationUnicite,
+  violatedConstraint,
+  isUniquenessViolation,
 } from '../commun/erreurs/erreurs';
-import { ServiceCourriel } from '../commun/courriel/service-courriel';
-import { ServiceHachage } from '../commun/securite/service-hachage';
-import { ProfesseursRepository } from '../professeurs/professeurs.repository';
+import { EmailService } from '../commun/courriel/service-courriel';
+import { HashingService } from '../commun/securite/service-hachage';
+import { TeachersRepository } from '../professeurs/professeurs.repository';
 import {
-  CreerUtilisateurInput,
-  FicheProfesseurInput,
+  CreateUserInput,
+  TeacherProfileInput,
 } from './dto/creer-utilisateur.input';
-import { FiltreUtilisateursInput } from './dto/filtre-utilisateurs.input';
-import { ModifierUtilisateurInput } from './dto/modifier-utilisateur.input';
+import { UserFilterInput } from './dto/filtre-utilisateurs.input';
+import { UpdateUserInput } from './dto/modifier-utilisateur.input';
 import {
-  PageUtilisateurs,
-  ResultatEnvoiIdentifiants,
+  UsersPage,
+  CredentialsDeliveryResult,
 } from './dto/resultats-utilisateurs.type';
-import { Utilisateur } from './entities/utilisateur.entity';
-import { UtilisateursRepository } from './utilisateurs.repository';
+import { User } from './entities/utilisateur.entity';
+import { UsersRepository } from './utilisateurs.repository';
 
 @Injectable()
-export class UtilisateursService {
-  private readonly journal = new Logger(UtilisateursService.name);
+export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
 
   constructor(
-    private readonly utilisateurs: UtilisateursRepository,
-    private readonly professeurs: ProfesseursRepository,
-    private readonly hachage: ServiceHachage,
-    private readonly courriel: ServiceCourriel,
-    private readonly transaction: GestionnaireTransaction,
+    private readonly users: UsersRepository,
+    private readonly teachers: TeachersRepository,
+    private readonly hashing: HashingService,
+    private readonly email: EmailService,
+    private readonly transaction: TransactionManager,
   ) {}
 
   /** Un gestionnaire ne crée que des comptes de professeurs. */
-  async creerPour(
-    roleActeur: Role,
-    entree: CreerUtilisateurInput,
-  ): Promise<ResultatEnvoiIdentifiants> {
-    if (roleActeur !== Role.ADMIN && entree.role !== Role.PROFESSEUR) {
-      throw erreur('INTERDIT');
+  async createFor(
+    actorRole: Role,
+    input: CreateUserInput,
+  ): Promise<CredentialsDeliveryResult> {
+    if (actorRole !== Role.ADMIN && input.role !== Role.TEACHER) {
+      throw error('FORBIDDEN');
     }
-    return this.creer(entree);
+    return this.create(input);
   }
 
   /** Un gestionnaire ne modifie que des professeurs et ne change aucun rôle. */
-  async modifierPour(
-    roleActeur: Role,
+  async updateFor(
+    actorRole: Role,
     id: string,
-    entree: ModifierUtilisateurInput,
-    acteurId: string,
-  ): Promise<Utilisateur> {
-    if (roleActeur !== Role.ADMIN) {
-      await this.trouverPour(roleActeur, id);
-      if (entree.role !== undefined && entree.role !== Role.PROFESSEUR) {
-        throw erreur('INTERDIT');
+    input: UpdateUserInput,
+    actorId: string,
+  ): Promise<User> {
+    if (actorRole !== Role.ADMIN) {
+      await this.findFor(actorRole, id);
+      if (input.role !== undefined && input.role !== Role.TEACHER) {
+        throw error('FORBIDDEN');
       }
     }
-    return this.modifier(id, entree, acteurId);
+    return this.update(id, input, actorId);
   }
 
-  async creer(
-    entree: CreerUtilisateurInput,
-  ): Promise<ResultatEnvoiIdentifiants> {
-    if (entree.professeur && entree.role !== Role.PROFESSEUR) {
-      throw erreur('FICHE_PROFESSEUR_INTERDITE');
+  async create(input: CreateUserInput): Promise<CredentialsDeliveryResult> {
+    if (input.teacher && input.role !== Role.TEACHER) {
+      throw error('TEACHER_PROFILE_FORBIDDEN');
     }
-    await this.verifierEmailLibre(entree.email);
-    await this.verifierTelephoneLibre(entree.professeur?.telephone);
+    await this.verifyEmailAvailable(input.email);
+    await this.verifyPhoneAvailable(input.teacher?.phone);
 
-    const motDePasseTemporaire = this.hachage.genererMotDePasseTemporaire();
-    const motDePasseHache = await this.hachage.hacher(motDePasseTemporaire);
+    const temporaryPassword = this.hashing.generateTemporaryPassword();
+    const passwordHash = await this.hashing.hashPassword(temporaryPassword);
 
-    const utilisateur = await this.executerEnTraduisantUnicite(
-      entree.email,
-      entree.professeur?.telephone,
+    const user = await this.executeTranslatingUniqueness(
+      input.email,
+      input.teacher?.phone,
       () =>
-        this.transaction.executer(async (manager) => {
-          const cree = await this.utilisateurs.creer(
+        this.transaction.execute(async (manager) => {
+          const created = await this.users.create(
             {
-              email: entree.email,
-              prenom: entree.prenom,
-              nom: entree.nom,
-              role: entree.role,
-              motDePasseHache,
+              email: input.email,
+              firstName: input.firstName,
+              lastName: input.lastName,
+              role: input.role,
+              passwordHash,
             },
             manager,
           );
-          if (entree.role === Role.PROFESSEUR) {
-            await this.professeurs.creer(
-              { utilisateurId: cree.id, ...entree.professeur },
+          if (input.role === Role.TEACHER) {
+            await this.teachers.create(
+              { userId: created.id, ...input.teacher },
               manager,
             );
           }
-          return cree;
+          return created;
         }),
     );
 
-    this.journal.log(
-      `[creer] utilisateur ${utilisateur.id} cree avec le role ${utilisateur.role}`,
+    this.logger.log(
+      `[create] utilisateur ${user.id} cree avec le role ${user.role}`,
     );
-    const courrielEnvoye = await this.envoyerIdentifiants(
-      utilisateur,
-      motDePasseTemporaire,
+    const emailSent = await this.sendCredentials(
+      user,
+      temporaryPassword,
       'Votre compte a été créé',
     );
-    return { utilisateur, courrielEnvoye };
+    return { user, emailSent };
   }
 
-  async lister(filtre: FiltreUtilisateursInput): Promise<PageUtilisateurs> {
-    return this.utilisateurs.lister(filtre);
+  async list(filter: UserFilterInput): Promise<UsersPage> {
+    return this.users.list(filter);
   }
 
   /** L'administrateur voit tous les comptes ; les autres rôles autorisés seulement les professeurs. */
-  listerPour(
-    role: Role,
-    filtre: FiltreUtilisateursInput,
-  ): Promise<PageUtilisateurs> {
-    if (role !== Role.ADMIN) filtre.role = Role.PROFESSEUR;
-    return this.lister(filtre);
+  listFor(role: Role, filter: UserFilterInput): Promise<UsersPage> {
+    if (role !== Role.ADMIN) filter.role = Role.TEACHER;
+    return this.list(filter);
   }
 
-  async trouverPour(role: Role, id: string): Promise<Utilisateur> {
-    const utilisateur = await this.trouver(id);
-    if (role !== Role.ADMIN && utilisateur.role !== Role.PROFESSEUR) {
-      throw this.utilisateurIntrouvable();
+  async findFor(role: Role, id: string): Promise<User> {
+    const user = await this.find(id);
+    if (role !== Role.ADMIN && user.role !== Role.TEACHER) {
+      throw this.userNotFound();
     }
-    return utilisateur;
+    return user;
   }
 
-  async trouver(id: string): Promise<Utilisateur> {
-    const utilisateur = await this.utilisateurs.trouverParId(id);
-    if (!utilisateur) throw this.utilisateurIntrouvable();
-    return utilisateur;
+  async find(id: string): Promise<User> {
+    const user = await this.users.findById(id);
+    if (!user) throw this.userNotFound();
+    return user;
   }
 
   /** Réservé à l'authentification : seul chemin qui charge le mot de passe haché. */
-  trouverPourConnexion(email: string): Promise<Utilisateur | null> {
-    return this.utilisateurs.trouverParEmailAvecMotDePasse(
-      email.trim().toLowerCase(),
-    );
+  findForLogin(email: string): Promise<User | null> {
+    return this.users.findByEmailWithPassword(email.trim().toLowerCase());
   }
 
-  trouverPourConnexionParId(id: string): Promise<Utilisateur | null> {
-    return this.utilisateurs.trouverParIdAvecMotDePasse(id);
+  findForLoginById(id: string): Promise<User | null> {
+    return this.users.findByIdWithPassword(id);
   }
 
   /** Compte actif correspondant à cette adresse (mot de passe oublié). */
-  async trouverActifParEmail(email: string): Promise<Utilisateur | null> {
-    const utilisateur = await this.utilisateurs.trouverParEmail(
-      email.trim().toLowerCase(),
-    );
-    return utilisateur?.actif ? utilisateur : null;
+  async findActiveByEmail(email: string): Promise<User | null> {
+    const user = await this.users.findByEmail(email.trim().toLowerCase());
+    return user?.active ? user : null;
   }
 
   /** Compte utilisable pour une session : existant (non supprimé) et actif. */
-  async trouverActif(id: string): Promise<Utilisateur | null> {
-    const utilisateur = await this.utilisateurs.trouverParId(id);
-    return utilisateur?.actif ? utilisateur : null;
+  async findActive(id: string): Promise<User | null> {
+    const user = await this.users.findById(id);
+    return user?.active ? user : null;
   }
 
-  enregistrerEchecConnexion(id: string): Promise<number> {
-    return this.utilisateurs.incrementerEchecsConnexion(id);
+  recordLoginFailure(id: string): Promise<number> {
+    return this.users.incrementLoginFailures(id);
   }
 
-  verrouillerConnexion(id: string, jusqua: Date): Promise<void> {
-    return this.utilisateurs.verrouiller(id, jusqua);
+  lockLogin(id: string, until: Date): Promise<void> {
+    return this.users.lock(id, until);
   }
 
-  enregistrerConnexionReussie(id: string): Promise<void> {
-    return this.utilisateurs.reinitialiserEchecsConnexion(id);
+  recordSuccessfulLogin(id: string): Promise<void> {
+    return this.users.resetLoginFailures(id);
   }
 
-  remplacerMotDePasseHache(id: string, motDePasseHache: string): Promise<void> {
-    return this.utilisateurs.remplacerMotDePasseHache(id, motDePasseHache);
+  replacePasswordHash(id: string, passwordHash: string): Promise<void> {
+    return this.users.replacePasswordHash(id, passwordHash);
   }
 
-  compterAdminsActifs(): Promise<number> {
-    return this.utilisateurs.compterAdminsActifs();
+  countActiveAdmins(): Promise<number> {
+    return this.users.countActiveAdmins();
   }
 
-  async modifier(
+  async update(
     id: string,
-    entree: ModifierUtilisateurInput,
-    acteurId: string,
-  ): Promise<Utilisateur> {
-    const { professeur, ...champs } = entree;
-    const utilisateur = await this.executerEnTraduisantUnicite(
-      entree.email,
-      professeur?.telephone,
+    input: UpdateUserInput,
+    actorId: string,
+  ): Promise<User> {
+    const { teacher, ...fields } = input;
+    const user = await this.executeTranslatingUniqueness(
+      input.email,
+      teacher?.phone,
       () =>
-        this.transaction.executer(async (manager) => {
-          const existant = await this.trouverDansTransaction(id, manager);
+        this.transaction.execute(async (manager) => {
+          const existing = await this.findInTransaction(id, manager);
 
-          if (entree.email !== undefined && entree.email !== existant.email) {
-            await this.verifierEmailLibre(entree.email, id, manager);
+          if (input.email !== undefined && input.email !== existing.email) {
+            await this.verifyEmailAvailable(input.email, id, manager);
           }
-          if (entree.role !== undefined && entree.role !== existant.role) {
-            if (existant.role === Role.ADMIN) {
-              await this.verifierRetraitAdminPossible(
-                existant,
-                acteurId,
-                manager,
-              );
+          if (input.role !== undefined && input.role !== existing.role) {
+            if (existing.role === Role.ADMIN) {
+              await this.verifyAdminRemovalPossible(existing, actorId, manager);
             }
-            if (entree.role === Role.PROFESSEUR) {
-              await this.assurerFicheProfesseur(existant.id, manager);
+            if (input.role === Role.TEACHER) {
+              await this.ensureTeacherProfile(existing.id, manager);
             }
           }
 
-          if (professeur) {
-            if ((champs.role ?? existant.role) !== Role.PROFESSEUR) {
-              throw erreur('FICHE_PROFESSEUR_INTERDITE');
+          if (teacher) {
+            if ((fields.role ?? existing.role) !== Role.TEACHER) {
+              throw error('TEACHER_PROFILE_FORBIDDEN');
             }
-            await this.mettreAJourFiche(existant.id, professeur, manager);
+            await this.updateProfile(existing.id, teacher, manager);
           }
 
-          Object.assign(existant, this.champsDefinis(champs));
-          return this.utilisateurs.sauvegarder(existant, manager);
+          Object.assign(existing, this.definedFields(fields));
+          return this.users.sauvegarder(existing, manager);
         }),
     );
 
-    this.journal.log(`[modifier] utilisateur ${id} modifie par ${acteurId}`);
-    return utilisateur;
+    this.logger.log(`[update] utilisateur ${id} modifie par ${actorId}`);
+    return user;
   }
 
-  async changerActivation(
+  async changeActivation(
     id: string,
-    actif: boolean,
-    acteurId: string,
-  ): Promise<Utilisateur> {
-    const utilisateur = await this.transaction.executer(async (manager) => {
-      const existant = await this.trouverDansTransaction(id, manager);
-      if (!actif)
-        await this.verifierRetraitAdminPossible(existant, acteurId, manager);
+    active: boolean,
+    actorId: string,
+  ): Promise<User> {
+    const user = await this.transaction.execute(async (manager) => {
+      const existing = await this.findInTransaction(id, manager);
+      if (!active)
+        await this.verifyAdminRemovalPossible(existing, actorId, manager);
 
-      existant.actif = actif;
-      if (!actif) await this.utilisateurs.invaliderSessions(id, manager);
-      return this.utilisateurs.sauvegarder(existant, manager);
+      existing.active = active;
+      if (!active) await this.users.invalidateSessions(id, manager);
+      return this.users.sauvegarder(existing, manager);
     });
 
-    this.journal.log(
-      `[changerActivation] utilisateur ${id} ${actif ? 'reactive' : 'desactive'} par ${acteurId}`,
+    this.logger.log(
+      `[changeActivation] utilisateur ${id} ${active ? 'reactive' : 'desactive'} par ${actorId}`,
     );
-    return utilisateur;
+    return user;
   }
 
-  async supprimer(id: string, acteurId: string): Promise<Utilisateur> {
-    const utilisateur = await this.transaction.executer(async (manager) => {
-      const existant = await this.trouverDansTransaction(id, manager);
-      await this.verifierRetraitAdminPossible(existant, acteurId, manager);
+  async delete(id: string, actorId: string): Promise<User> {
+    const user = await this.transaction.execute(async (manager) => {
+      const existing = await this.findInTransaction(id, manager);
+      await this.verifyAdminRemovalPossible(existing, actorId, manager);
 
-      existant.actif = false;
-      await this.utilisateurs.sauvegarder(existant, manager);
-      await this.utilisateurs.invaliderSessions(id, manager);
-      await this.professeurs.supprimerLogiquementParUtilisateurId(id, manager);
-      await this.utilisateurs.supprimerLogiquement(existant, manager);
-      return existant;
+      existing.active = false;
+      await this.users.sauvegarder(existing, manager);
+      await this.users.invalidateSessions(id, manager);
+      await this.teachers.softDeleteByUserId(id, manager);
+      await this.users.softDelete(existing, manager);
+      return existing;
     });
 
-    this.journal.log(
-      `[supprimer] utilisateur ${id} supprime logiquement par ${acteurId}`,
+    this.logger.log(
+      `[delete] utilisateur ${id} supprime logiquement par ${actorId}`,
     );
-    return utilisateur;
+    return user;
   }
 
-  async reinitialiserMotDePasse(
-    id: string,
-  ): Promise<ResultatEnvoiIdentifiants> {
-    const utilisateur = await this.trouver(id);
-    const motDePasseTemporaire = this.hachage.genererMotDePasseTemporaire();
-    const motDePasseHache = await this.hachage.hacher(motDePasseTemporaire);
+  async resetPassword(id: string): Promise<CredentialsDeliveryResult> {
+    const user = await this.find(id);
+    const temporaryPassword = this.hashing.generateTemporaryPassword();
+    const passwordHash = await this.hashing.hashPassword(temporaryPassword);
 
-    await this.utilisateurs.mettreAJourMotDePasse(id, motDePasseHache, true);
+    await this.users.updatePassword(id, passwordHash, true);
 
-    this.journal.log(
-      `[reinitialiserMotDePasse] mot de passe de l'utilisateur ${id} reinitialise`,
+    this.logger.log(
+      `[resetPassword] mot de passe de l'utilisateur ${id} reinitialise`,
     );
-    const courrielEnvoye = await this.envoyerIdentifiants(
-      utilisateur,
-      motDePasseTemporaire,
+    const emailSent = await this.sendCredentials(
+      user,
+      temporaryPassword,
       'Votre mot de passe a été réinitialisé',
     );
-    return { utilisateur, courrielEnvoye };
+    return { user, emailSent };
   }
 
   /** Appelé par l'authentification quand l'utilisateur choisit son mot de passe. */
-  async changerMotDePasse(
-    id: string,
-    nouveauMotDePasse: string,
-  ): Promise<void> {
-    const motDePasseHache = await this.hachage.hacher(nouveauMotDePasse);
-    await this.utilisateurs.mettreAJourMotDePasse(id, motDePasseHache, false);
-    this.journal.log(
-      `[changerMotDePasse] mot de passe de l'utilisateur ${id} change`,
+  async changePassword(id: string, newPassword: string): Promise<void> {
+    const passwordHash = await this.hashing.hashPassword(newPassword);
+    await this.users.updatePassword(id, passwordHash, false);
+    this.logger.log(
+      `[changePassword] mot de passe de l'utilisateur ${id} change`,
     );
   }
 
-  private async envoyerIdentifiants(
-    utilisateur: Utilisateur,
-    motDePasseTemporaire: string,
-    sujet: string,
+  private async sendCredentials(
+    user: User,
+    temporaryPassword: string,
+    subject: string,
   ): Promise<boolean> {
-    const lien = process.env.APP_URL
+    const link = process.env.APP_URL
       ? `\nConnexion : ${process.env.APP_URL}\n`
       : '';
     try {
-      await this.courriel.envoyer({
-        destinataire: utilisateur.email,
-        sujet,
-        texte:
-          `Bonjour ${utilisateur.prenom},\n\n${sujet}.\n` +
-          `Adresse e-mail : ${utilisateur.email}\n` +
-          `Mot de passe temporaire : ${motDePasseTemporaire}\n${lien}\n` +
+      await this.email.send({
+        recipient: user.email,
+        subject,
+        text:
+          `Bonjour ${user.firstName},\n\n${subject}.\n` +
+          `Adresse e-mail : ${user.email}\n` +
+          `Mot de passe temporaire : ${temporaryPassword}\n${link}\n` +
           'Vous devrez le changer à votre première connexion.',
       });
       return true;
-    } catch (erreur) {
-      this.journal.error(
-        `[envoyerIdentifiants] courriel non envoye pour l'utilisateur ${utilisateur.id} : ${(erreur as Error).message}`,
+    } catch (error) {
+      this.logger.error(
+        `[sendCredentials] courriel non envoye pour l'utilisateur ${user.id} : ${(error as Error).message}`,
       );
       return false;
     }
   }
 
-  private async trouverDansTransaction(
+  private async findInTransaction(
     id: string,
     manager: EntityManager,
-  ): Promise<Utilisateur> {
-    const utilisateur = await this.utilisateurs.trouverParId(id, manager);
-    if (!utilisateur) throw this.utilisateurIntrouvable();
-    return utilisateur;
+  ): Promise<User> {
+    const user = await this.users.findById(id, manager);
+    if (!user) throw this.userNotFound();
+    return user;
   }
 
-  private async verifierEmailLibre(
+  private async verifyEmailAvailable(
     email: string,
-    exclureId?: string,
+    excludeId?: string,
     manager?: EntityManager,
   ): Promise<void> {
-    const existant = await this.utilisateurs.trouverParEmail(email, manager);
-    if (existant && existant.id !== exclureId) throw this.emailDejaUtilise();
+    const existing = await this.users.findByEmail(email, manager);
+    if (existing && existing.id !== excludeId) throw this.emailAlreadyUsed();
   }
 
   /** Interdit d'agir sur soi-même et de retirer le dernier administrateur actif. */
-  private async verifierRetraitAdminPossible(
-    utilisateur: Utilisateur,
-    acteurId: string,
+  private async verifyAdminRemovalPossible(
+    user: User,
+    actorId: string,
     manager: EntityManager,
   ): Promise<void> {
-    if (utilisateur.id === acteurId) {
-      throw erreur('ACTION_SUR_SOI_INTERDITE');
+    if (user.id === actorId) {
+      throw error('ACTION_ON_SELF_FORBIDDEN');
     }
-    if (utilisateur.role !== Role.ADMIN || !utilisateur.actif) return;
+    if (user.role !== Role.ADMIN || !user.active) return;
 
-    const adminsActifs =
-      await this.utilisateurs.verrouillerAdminsActifs(manager);
-    if (adminsActifs.length <= 1) {
-      throw erreur('DERNIER_ADMIN');
+    const activeAdmins = await this.users.lockActiveAdmins(manager);
+    if (activeAdmins.length <= 1) {
+      throw error('LAST_ADMIN');
     }
   }
 
-  private async assurerFicheProfesseur(
-    utilisateurId: string,
-    manager: EntityManager,
-  ) {
-    const fiche = await this.professeurs.trouverParUtilisateurId(
-      utilisateurId,
-      manager,
-    );
-    if (!fiche) await this.professeurs.creer({ utilisateurId }, manager);
+  private async ensureTeacherProfile(userId: string, manager: EntityManager) {
+    const profile = await this.teachers.findByUserId(userId, manager);
+    if (!profile) await this.teachers.create({ userId }, manager);
   }
 
   /** Deux créations simultanées passent le contrôle : l'index unique tranche, on traduit son erreur. */
-  private async executerEnTraduisantUnicite<T>(
+  private async executeTranslatingUniqueness<T>(
     email: string | undefined,
-    telephone: string | undefined,
+    phone: string | undefined,
     operation: () => Promise<T>,
   ): Promise<T> {
     try {
       return await operation();
-    } catch (erreur) {
-      if (estViolationUnicite(erreur)) {
-        if (telephone && contrainteViolee(erreur)?.includes('telephone'))
-          throw this.telephoneDejaUtilise();
-        if (email) throw this.emailDejaUtilise();
+    } catch (error) {
+      if (isUniquenessViolation(error)) {
+        if (phone && violatedConstraint(error)?.includes('phone'))
+          throw this.phoneAlreadyUsed();
+        if (email) throw this.emailAlreadyUsed();
       }
-      throw erreur;
+      throw error;
     }
   }
 
-  private async mettreAJourFiche(
-    utilisateurId: string,
-    saisie: FicheProfesseurInput,
+  private async updateProfile(
+    userId: string,
+    entry: TeacherProfileInput,
     manager: EntityManager,
   ): Promise<void> {
-    const fiche =
-      (await this.professeurs.trouverParUtilisateurId(
-        utilisateurId,
-        manager,
-      )) ?? (await this.professeurs.creer({ utilisateurId }, manager));
+    const profile =
+      (await this.teachers.findByUserId(userId, manager)) ??
+      (await this.teachers.create({ userId }, manager));
 
-    if (
-      saisie.telephone !== undefined &&
-      saisie.telephone !== fiche.telephone
-    ) {
-      const autre = await this.professeurs.trouverParTelephone(
-        saisie.telephone,
-        manager,
-      );
-      if (autre && autre.id !== fiche.id) {
-        throw this.telephoneDejaUtilise();
+    if (entry.phone !== undefined && entry.phone !== profile.phone) {
+      const other = await this.teachers.findByPhone(entry.phone, manager);
+      if (other && other.id !== profile.id) {
+        throw this.phoneAlreadyUsed();
       }
-      fiche.telephone = saisie.telephone;
+      profile.phone = entry.phone;
     }
-    await this.professeurs.sauvegarder(fiche, manager);
+    await this.teachers.sauvegarder(profile, manager);
   }
 
-  private champsDefinis(
-    entree: Omit<ModifierUtilisateurInput, 'professeur'>,
-  ): Partial<Utilisateur> {
+  private definedFields(
+    input: Omit<UpdateUserInput, 'teacher'>,
+  ): Partial<User> {
     return Object.fromEntries(
-      Object.entries(entree).filter(([, valeur]) => valeur !== undefined),
+      Object.entries(input).filter(([, value]) => value !== undefined),
     );
   }
 
-  private utilisateurIntrouvable() {
-    return erreur('UTILISATEUR_INTROUVABLE');
+  private userNotFound() {
+    return error('USER_NOT_FOUND');
   }
 
-  private async verifierTelephoneLibre(telephone?: string): Promise<void> {
-    if (!telephone) return;
-    const existant = await this.professeurs.trouverParTelephone(telephone);
-    if (existant) throw this.telephoneDejaUtilise();
+  private async verifyPhoneAvailable(phone?: string): Promise<void> {
+    if (!phone) return;
+    const existing = await this.teachers.findByPhone(phone);
+    if (existing) throw this.phoneAlreadyUsed();
   }
 
-  private telephoneDejaUtilise() {
-    return erreur('TELEPHONE_DEJA_UTILISE');
+  private phoneAlreadyUsed() {
+    return error('PHONE_ALREADY_USED');
   }
 
-  private emailDejaUtilise() {
-    return erreur('EMAIL_DEJA_UTILISE');
+  private emailAlreadyUsed() {
+    return error('EMAIL_ALREADY_USED');
   }
 }

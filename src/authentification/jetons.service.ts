@@ -1,48 +1,48 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigurationAuthentification } from './configuration-authentification';
+import { AuthenticationConfiguration } from './configuration-authentification';
 
-export interface JetonAccesVerifie {
-  utilisateurId: string;
-  emisLe: number;
+export interface VerifiedAccessToken {
+  userId: string;
+  issuedAt: number;
 }
 
 /** JWT d'accès : HS256 imposé, émetteur et audience vérifiés, aucune donnée personnelle dedans. */
 @Injectable()
-export class JetonsService {
+export class TokensService {
   constructor(
     private readonly jwt: JwtService,
-    private readonly configuration: ConfigurationAuthentification,
+    private readonly configuration: AuthenticationConfiguration,
   ) {}
 
-  signerAcces(utilisateurId: string): Promise<string> {
+  signAccess(userId: string): Promise<string> {
     return this.jwt.signAsync(
       {},
       {
-        subject: utilisateurId,
-        secret: this.configuration.secretAcces,
+        subject: userId,
+        secret: this.configuration.accessSecret,
         algorithm: 'HS256',
-        expiresIn: this.configuration.dureeAccesSecondes,
-        issuer: this.configuration.emetteur,
+        expiresIn: this.configuration.accessDurationSeconds,
+        issuer: this.configuration.issuer,
         audience: this.configuration.audience,
       },
     );
   }
 
   /** `null` pour tout jeton invalide : signature, expiration, algorithme, émetteur ou audience. */
-  async verifierAcces(jeton: string): Promise<JetonAccesVerifie | null> {
+  async verifyAccess(token: string): Promise<VerifiedAccessToken | null> {
     try {
-      const contenu = await this.jwt.verifyAsync<{
+      const content = await this.jwt.verifyAsync<{
         sub?: string;
         iat?: number;
-      }>(jeton, {
-        secret: this.configuration.secretAcces,
+      }>(token, {
+        secret: this.configuration.accessSecret,
         algorithms: ['HS256'],
-        issuer: this.configuration.emetteur,
+        issuer: this.configuration.issuer,
         audience: this.configuration.audience,
       });
-      if (!contenu.sub || typeof contenu.iat !== 'number') return null;
-      return { utilisateurId: contenu.sub, emisLe: contenu.iat };
+      if (!content.sub || typeof content.iat !== 'number') return null;
+      return { userId: content.sub, issuedAt: content.iat };
     } catch {
       return null;
     }

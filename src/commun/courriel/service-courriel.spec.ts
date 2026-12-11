@@ -1,14 +1,14 @@
-import { ServiceCourriel } from './service-courriel';
+import { EmailService } from './service-courriel';
 
-describe('ServiceCourriel', () => {
-  const courriel = { destinataire: 'a@b.sn', sujet: 'Sujet', texte: 'Texte' };
+describe('EmailService', () => {
+  const email = { recipient: 'a@b.sn', subject: 'Sujet', text: 'Texte' };
   const env = { ...process.env };
-  let service: ServiceCourriel;
-  let fetchSimule: jest.SpyInstance;
+  let service: EmailService;
+  let fakeFetch: jest.SpyInstance;
 
   beforeEach(() => {
-    service = new ServiceCourriel();
-    fetchSimule = jest.spyOn(global, 'fetch');
+    service = new EmailService();
+    fakeFetch = jest.spyOn(global, 'fetch');
   });
 
   afterEach(() => {
@@ -18,11 +18,11 @@ describe('ServiceCourriel', () => {
 
   it('appelle Resend avec la cle et le destinataire', async () => {
     process.env.RESEND_API_KEY = 're_test';
-    fetchSimule.mockResolvedValue({ ok: true, status: 200 });
+    fakeFetch.mockResolvedValue({ ok: true, status: 200 });
 
-    await service.envoyer(courriel);
+    await service.send(email);
 
-    const [url, options] = fetchSimule.mock.calls[0] as [string, RequestInit];
+    const [url, options] = fakeFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.resend.com/emails');
     expect((options.headers as Record<string, string>).Authorization).toBe(
       'Bearer re_test',
@@ -38,11 +38,11 @@ describe('ServiceCourriel', () => {
     process.env.RESEND_API_KEY = 're_test';
     process.env.NODE_ENV = 'development';
     process.env.COURRIEL_REDIRECTION = 'moi@test.sn';
-    fetchSimule.mockResolvedValue({ ok: true, status: 200 });
+    fakeFetch.mockResolvedValue({ ok: true, status: 200 });
 
-    await service.envoyer(courriel);
+    await service.send(email);
 
-    const options = fetchSimule.mock.calls[0][1] as RequestInit;
+    const options = fakeFetch.mock.calls[0][1] as RequestInit;
     expect(JSON.parse(options.body as string)).toMatchObject({
       to: ['moi@test.sn'],
       subject: '[pour a@b.sn] Sujet',
@@ -51,27 +51,27 @@ describe('ServiceCourriel', () => {
 
   it('echoue quand Resend refuse', async () => {
     process.env.RESEND_API_KEY = 're_test';
-    fetchSimule.mockResolvedValue({
+    fakeFetch.mockResolvedValue({
       ok: false,
       status: 403,
       text: () => Promise.resolve('refuse'),
     });
 
-    await expect(service.envoyer(courriel)).rejects.toThrow('403');
+    await expect(service.send(email)).rejects.toThrow('403');
   });
 
   it("simule l'envoi sans cle hors production", async () => {
     delete process.env.RESEND_API_KEY;
     process.env.NODE_ENV = 'development';
 
-    await expect(service.envoyer(courriel)).resolves.toBeUndefined();
-    expect(fetchSimule).not.toHaveBeenCalled();
+    await expect(service.send(email)).resolves.toBeUndefined();
+    expect(fakeFetch).not.toHaveBeenCalled();
   });
 
   it('refuse de simuler en production', async () => {
     delete process.env.RESEND_API_KEY;
     process.env.NODE_ENV = 'production';
 
-    await expect(service.envoyer(courriel)).rejects.toThrow('RESEND_API_KEY');
+    await expect(service.send(email)).rejects.toThrow('RESEND_API_KEY');
   });
 });

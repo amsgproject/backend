@@ -1,8 +1,8 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
 import { IsInt, Max, Min } from 'class-validator';
 
-export const TAILLE_PAGE_MAXIMALE = 100;
-export const TAILLE_PAGE_PAR_DEFAUT = 20;
+export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_PAGE_SIZE = 20;
 
 /**
  * Toute requête qui renvoie une liste étend ce filtre : pas de liste sans pagination.
@@ -16,11 +16,11 @@ export class PaginationInput {
   page = 1;
 
   @Field(() => Int, {
-    defaultValue: TAILLE_PAGE_PAR_DEFAUT,
-    description: `Maximum ${TAILLE_PAGE_MAXIMALE}`,
+    defaultValue: DEFAULT_PAGE_SIZE,
+    description: `Maximum ${MAX_PAGE_SIZE}`,
   })
   @IsInt()
   @Min(1)
-  @Max(TAILLE_PAGE_MAXIMALE)
-  taillePage = TAILLE_PAGE_PAR_DEFAUT;
+  @Max(MAX_PAGE_SIZE)
+  pageSize = DEFAULT_PAGE_SIZE;
 }

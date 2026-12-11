@@ -1,7 +1,7 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { requeteDu, UtilisateurAuthentifie } from './utilisateur-authentifie';
+import { requeteDu, AuthenticatedUser } from './utilisateur-authentifie';
 
-export const UtilisateurCourant = createParamDecorator(
-  (_donnee: unknown, contexte: ExecutionContext): UtilisateurAuthentifie =>
-    requeteDu(contexte).utilisateur as UtilisateurAuthentifie,
+export const CurrentUser = createParamDecorator(
+  (_donnee: unknown, context: ExecutionContext): AuthenticatedUser =>
+    requeteDu(context).user as AuthenticatedUser,
 );

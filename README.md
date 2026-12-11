@@ -32,7 +32,7 @@ Le front est dans le dépôt `time-tracker-web-app`.
 | Rôles et permissions      | CASL (`@casl/ability`)                                                                |
 | Limitation du débit       | `@nestjs/throttler`                                                                   |
 | En-têtes de sécurité      | `helmet`                                                                              |
-| Courriels                 | Resend (service partagé `ServiceCourriel`)                                            |
+| Courriels                 | Resend (service partagé `EmailService`)                                               |
 | Tests                     | Jest (unitaires et e2e avec Supertest)                                                |
 | Qualité                   | ESLint, Prettier                                                                      |
 
@@ -170,13 +170,13 @@ Point d'entrée unique : `POST /graphql`. Toutes les opérations exigent un jeto
 
 Opérations disponibles :
 
-| Domaine                      | Requêtes                                           | Mutations                                                                                                                                                               |
-| ---------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentification (publiques) |                                                    | `connexion`, `rafraichirSession`, `deconnexion`, `demanderReinitialisationMotDePasse`, `reinitialiserMotDePasse`                                                        |
-| Compte connecté              | `moi`                                              | `changerMonMotDePasse`                                                                                                                                                  |
-| Utilisateurs                 | `utilisateurs`, `utilisateur`, `maFicheProfesseur` | `creerUtilisateur`, `modifierUtilisateur` (y compris la fiche professeur), `changerActivationUtilisateur`, `reinitialiserMotDePasseUtilisateur`, `supprimerUtilisateur` |
-| Bornes                       | `bornes` (paginée), `borne`                        | `creerBorne`, `regenererCodeAppairage`, `revoquerBorne`, `supprimerBorne`, `appairerBorne` (publique) ; requête publique `qrBorne` (appareil identifié par son cookie)  |
-| Cours                        | `courses`, `course`                                | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                          |
+| Domaine                      | Requêtes                            | Mutations                                                                                                                                                                    |
+| ---------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentification (publiques) |                                     | `login`, `refreshSession`, `logout`, `requestPasswordReset`, `resetPassword`                                                                                                 |
+| Compte connecté              | `me`                                | `changeMyPassword`                                                                                                                                                           |
+| Utilisateurs                 | `users`, `user`, `myTeacherProfile` | `createUser`, `updateUser` (y compris la fiche professeur), `changeUserActivation`, `resetUserPassword`, `deleteUser`                                                        |
+| Bornes                       | `terminals` (paginée), `terminal`   | `createTerminal`, `regeneratePairingCode`, `revokeTerminal`, `deleteTerminal`, `pairTerminal` (publique) ; requête publique `qrTerminal` (appareil identifié par son cookie) |
+| Cours                        | `courses`, `course`                 | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                               |
 
 Exemple complet avec `curl` :
 
@@ -185,7 +185,7 @@ Exemple complet avec `curl` :
 curl -i -X POST http://localhost:3000/graphql \
   -H "Content-Type: application/json" -H "Origin: http://localhost:4200" \
   -c cookies.txt \
-  -d '{"query":"mutation { connexion(entree:{email:\"admin@exemple.com\", motDePasse:\"...\"}) { accessToken expireDans utilisateur { id role } } }"}'
+  -d '{"query":"mutation { login(input:{email:\"admin@exemple.com\", password:\"...\"}) { accessToken expiresIn user { id role } } }"}'
 
 # 2. Appel authentifié
 curl -X POST http://localhost:3000/graphql \
@@ -204,35 +204,35 @@ Les erreurs sont renvoyées dans `errors[].extensions` avec un `code` stable (se
 - **Session** : jeton de rafraîchissement opaque de 32 octets aléatoires, stocké côté serveur sous forme d'empreinte SHA-256 dans la table `sessions`. Il voyage uniquement dans un cookie.
 - **Cookie** `jeton_rafraichissement` : `HttpOnly`, `SameSite=Strict`, `Path=/graphql`, `Secure` en production. Le front et l'API doivent donc être sur le même site (même domaine enregistrable).
 - **Rotation et détection de réutilisation** : chaque renouvellement remplace le jeton. Rejouer un ancien jeton révoque toute la famille de sessions.
-- **Origine** : `rafraichirSession` et `deconnexion` refusent toute requête dont l'en-tête `Origin` n'est pas dans `ORIGINES_AUTORISEES` (protection contre le CSRF).
+- **Origine** : `refreshSession` et `logout` refusent toute requête dont l'en-tête `Origin` n'est pas dans `ORIGINES_AUTORISEES` (protection contre le CSRF).
 - **Fermé par défaut** : tous les gardes sont globaux. Une opération sans `@Public()` exige un jeton valide. Le garde recharge l'utilisateur à chaque requête : désactiver ou supprimer un compte coupe l'accès immédiatement.
-- **Coupure globale** : la colonne `sessions_valides_depuis` de `utilisateurs` invalide d'un coup toutes les sessions et tous les jetons d'un compte (changement de mot de passe, désactivation).
+- **Coupure globale** : la colonne `sessions_valid_since` de `users` invalide d'un coup toutes les sessions et tous les jetons d'un compte (changement de mot de passe, désactivation).
 
 ### Mots de passe
 
 - Hachage scrypt versionné (`scrypt$N$r$p$sel$cle`, N=65536). Un ancien hachage est vérifié puis ré-haché à la connexion suivante.
 - Politique : 12 à 128 caractères, sans l'adresse e-mail, le prénom ou le nom, et hors liste de mots de passe triviaux.
-- Message d'échec unique `IDENTIFIANTS_INVALIDES` pour un compte inconnu ou un mauvais mot de passe, avec temps de réponse égalisé.
+- Message d'échec unique `INVALID_CREDENTIALS` pour un compte inconnu ou un mauvais mot de passe, avec temps de réponse égalisé.
 - Verrouillage du compte 15 minutes après 5 échecs consécutifs.
-- Mot de passe temporaire : changement obligatoire (`CHANGEMENT_MOT_DE_PASSE_REQUIS`). Seules `moi` et `changerMonMotDePasse` restent accessibles.
+- Mot de passe temporaire : changement obligatoire (`PASSWORD_CHANGE_REQUIRED`). Seules `me` et `changeMyPassword` restent accessibles.
 
 ### Mot de passe oublié
 
-`demanderReinitialisationMotDePasse` répond toujours `true`, que le compte existe ou non. Si le compte existe, un lien valable 30 minutes et à usage unique est envoyé : `APP_URL/reinitialiser-mot-de-passe#jeton=...`. Le jeton est dans le fragment de l'URL pour ne pas apparaître dans les logs des serveurs. Trois demandes par heure et par compte au maximum. Le jeton n'est stocké que sous forme d'empreinte.
+`requestPasswordReset` répond toujours `true`, que le compte existe ou non. Si le compte existe, un lien valable 30 minutes et à usage unique est envoyé : `APP_URL/reinitialiser-mot-de-passe#jeton=...`. Le jeton est dans le fragment de l'URL pour ne pas apparaître dans les logs des serveurs. Trois demandes par heure et par compte au maximum. Le jeton n'est stocké que sous forme d'empreinte.
 
 ### Limitation du débit
 
-Tous les seuils sont dans un seul fichier, `src/commun/debit/limites.ts`. Au dépassement, l'API répond `TROP_DE_REQUETES` avec `reessayerDansSecondes`.
+Tous les seuils sont dans un seul fichier, `src/commun/debit/limites.ts`. Au dépassement, l'API répond `TOO_MANY_REQUESTS` avec `retryInSeconds`.
 
-| Opération                                         | Limite                                         |
-| ------------------------------------------------- | ---------------------------------------------- |
-| `connexion`                                       | 5 par minute et 20 par 15 minutes              |
-| `rafraichirSession`                               | 30 par minute                                  |
-| `demanderReinitialisationMotDePasse`              | 3 par 15 minutes                               |
-| `reinitialiserMotDePasse`, `changerMonMotDePasse` | 5 par 15 minutes                               |
-| `appairerBorne`                                   | 10 par 15 minutes                              |
-| `qrBorne`                                         | 20 par minute                                  |
-| Toute l'API                                       | 120 par minute et 1000 par 15 minutes (par IP) |
+| Opération                           | Limite                                         |
+| ----------------------------------- | ---------------------------------------------- |
+| `login`                             | 5 par minute et 20 par 15 minutes              |
+| `refreshSession`                    | 30 par minute                                  |
+| `requestPasswordReset`              | 3 par 15 minutes                               |
+| `resetPassword`, `changeMyPassword` | 5 par 15 minutes                               |
+| `pairTerminal`                      | 10 par 15 minutes                              |
+| `qrTerminal`                        | 20 par minute                                  |
+| Toute l'API                         | 120 par minute et 1000 par 15 minutes (par IP) |
 
 Derrière un proxy, activer `PROXY_FIABLE=true`, sinon toutes les requêtes semblent venir de la même IP.
 
@@ -242,11 +242,11 @@ Derrière un proxy, activer `PROXY_FIABLE=true`, sinon toutes les requêtes semb
 
 ## 7. Rôles et permissions
 
-Trois rôles : `ADMIN`, `GESTIONNAIRE`, `PROFESSEUR`. Les appareils de pointage (bornes) ne sont pas des utilisateurs : ils s'appairent par un code et n'ont pas de connexion humaine.
+Trois rôles : `ADMIN`, `MANAGER`, `TEACHER`. Les appareils de pointage (bornes) ne sont pas des utilisateurs : ils s'appairent par un code et n'ont pas de connexion humaine.
 
 Les droits sont décrits une seule fois, dans `src/commun/auth/permissions.ts`, avec CASL. Le front reçoit les mêmes règles par `moi.permissions` : une seule source de vérité.
 
-|                                                            | ADMIN | GESTIONNAIRE                                                                                                         | PROFESSEUR                        |
+|                                                            | ADMIN | MANAGER                                                                                                              | TEACHER                           |
 | ---------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Comptes utilisateurs (créer, modifier, activer, supprimer) | oui   | non                                                                                                                  | non                               |
 | Professeurs (comptes et fiches)                            | tout  | lire, créer, modifier ; ni changement de rôle, ni désactivation, ni suppression, ni réinitialisation de mot de passe | sa propre fiche, en lecture       |
@@ -255,7 +255,7 @@ Les droits sont décrits une seule fois, dans `src/commun/auth/permissions.ts`, 
 | Bornes                                                     | oui   | non                                                                                                                  | non                               |
 | Paramétrage                                                | oui   | non                                                                                                                  | non                               |
 
-Application sur une opération : `@Roles(Role.ADMIN)` pour un rôle fixe, ou `@Peut('read', 'Pointage')` pour un droit CASL. Un gestionnaire qui appelle `utilisateurs` ne reçoit que les professeurs, et un autre rôle demandé par identifiant donne « introuvable ». Les listes de comptes chargent les fiches professeur en une seule requête (DataLoader). Un professeur n'accède qu'aux données où `professeurId` est le sien.
+Application sur une opération : `@Roles(Role.ADMIN)` pour un rôle fixe, ou `@Can('read', 'Pointage')` pour un droit CASL. Un gestionnaire qui appelle `users` ne reçoit que les professeurs, et un autre rôle demandé par identifiant donne « introuvable ». Les listes de comptes chargent les fiches professeur en une seule requête (DataLoader). Un professeur n'accède qu'aux données où `teacherId` est le sien.
 
 Cette matrice est une hypothèse de l'équipe, à confirmer.
 
@@ -263,22 +263,22 @@ Cette matrice est une hypothèse de l'équipe, à confirmer.
 
 Source unique : `src/commun/erreurs/catalogue-erreurs.ts`. Le fichier `docs/CODES-ERREUR.csv` en est la copie lisible, et un test vérifie qu'ils restent identiques : toute modification se fait dans les deux.
 
-Pour lever une erreur : `throw erreur('EMAIL_DEJA_UTILISE')`. Le code, le statut HTTP et le message en français viennent du catalogue. Les codes principaux :
+Pour lever une erreur : `throw error('EMAIL_ALREADY_USED')`. Le code, le statut HTTP et le message en français viennent du catalogue. Les codes principaux :
 
-| Code                                                             | Statut   | Quand                                           |
-| ---------------------------------------------------------------- | -------- | ----------------------------------------------- |
-| `NON_AUTHENTIFIE`                                                | 401      | jeton absent, invalide ou expiré                |
-| `INTERDIT`                                                       | 403      | rôle ou permission insuffisant                  |
-| `IDENTIFIANTS_INVALIDES`                                         | 401      | e-mail ou mot de passe incorrect                |
-| `SESSION_INVALIDE`                                               | 401      | cookie de session absent, expiré ou révoqué     |
-| `CHANGEMENT_MOT_DE_PASSE_REQUIS`                                 | 403      | mot de passe temporaire à changer               |
-| `MOT_DE_PASSE_FAIBLE`                                            | 400      | politique non respectée (champ `detail`)        |
-| `ANCIEN_MOT_DE_PASSE_INCORRECT`                                  | 400      | ancien mot de passe faux                        |
-| `JETON_REINITIALISATION_INVALIDE`                                | 400      | lien expiré, déjà utilisé ou faux               |
-| `TROP_DE_REQUETES`                                               | 429      | limite de débit (champ `reessayerDansSecondes`) |
-| `EMAIL_DEJA_UTILISE`, `TELEPHONE_DEJA_UTILISE`                   | 409      | unicité                                         |
-| `DERNIER_ADMIN`, `ACTION_SUR_SOI_INTERDITE`                      | 409, 403 | protections sur les comptes                     |
-| `BORNE_INTROUVABLE`, `BORNE_REVOQUEE`, `CODE_APPAIRAGE_INVALIDE` | divers   | bornes                                          |
+| Code                                                             | Statut   | Quand                                       |
+| ---------------------------------------------------------------- | -------- | ------------------------------------------- |
+| `NOT_AUTHENTICATED`                                              | 401      | jeton absent, invalide ou expiré            |
+| `FORBIDDEN`                                                      | 403      | rôle ou permission insuffisant              |
+| `INVALID_CREDENTIALS`                                            | 401      | e-mail ou mot de passe incorrect            |
+| `INVALID_SESSION`                                                | 401      | cookie de session absent, expiré ou révoqué |
+| `PASSWORD_CHANGE_REQUIRED`                                       | 403      | mot de passe temporaire à changer           |
+| `WEAK_PASSWORD`                                                  | 400      | politique non respectée (champ `detail`)    |
+| `OLD_PASSWORD_INCORRECT`                                         | 400      | ancien mot de passe faux                    |
+| `INVALID_RESET_TOKEN`                                            | 400      | lien expiré, déjà utilisé ou faux           |
+| `TOO_MANY_REQUESTS`                                              | 429      | limite de débit (champ `retryInSeconds`)    |
+| `EMAIL_ALREADY_USED`, `PHONE_ALREADY_USED`                       | 409      | unicité                                     |
+| `LAST_ADMIN`, `ACTION_ON_SELF_FORBIDDEN`                         | 409, 403 | protections sur les comptes                 |
+| `TERMINAL_NOT_FOUND`, `TERMINAL_REVOKED`, `PAIRING_CODE_INVALID` | divers   | bornes                                      |
 
 ## 9. Structure du code
 
@@ -315,32 +315,32 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 
 - **Soft delete partout** : on ne supprime jamais une ligne. Une colonne `supprime_le` (`@DeleteDateColumn`) ou un statut marque la suppression, et les requêtes ignorent les lignes supprimées. Aucun `delete`, `remove` ou `DELETE` physique dans le code, y compris pour les données de test et les listes en mémoire.
 - **Unicité et soft delete** : une contrainte d'unicité est un **index unique partiel** (`WHERE supprime_le IS NULL`), pour qu'une valeur d'un enregistrement supprimé puisse être réutilisée. Exemples : `UQ_utilisateurs_email_non_supprime`, `UQ_professeurs_telephone_non_supprime`.
-- **Le serveur est seul juge du pointage** : l'heure et la fenêtre de pointage sont décidées par l'API, jamais par le front ni par le téléphone. La fenêtre (avant et après le début du cours) est un **paramètre de l'école**, modifiable dans le paramétrage, jamais une valeur écrite dans le code. Pour la date et l'heure, utiliser `Horloge` : pas de `new Date()` dans une règle.
+- **Le serveur est seul juge du pointage** : l'heure et la fenêtre de pointage sont décidées par l'API, jamais par le front ni par le téléphone. La fenêtre (avant et après le début du cours) est un **paramètre de l'école**, modifiable dans le paramétrage, jamais une valeur écrite dans le code. Pour la date et l'heure, utiliser `Clock` : pas de `new Date()` dans une règle.
 - **Un refus de pointage est un résultat enregistré** (avec son motif), pas une exception.
 - **Paramètres globaux à l'école** (fenêtre de pointage, durées de validité) : lus depuis le paramétrage, jamais de valeur en dur.
 - **Bornes** : appairées par un code, sans connexion humaine. Mode libre-service par défaut : le professeur scanne le QR de la borne et le serveur retrouve sa séance. Fonctionnement :
   1. L'administrateur crée la borne et lit son code d'appairage (8 caractères, à usage unique).
-  2. Sur l'appareil, la page `/borne` du front demande ce code et appelle `appairerBorne`. L'API pose un cookie `jeton_borne` (HttpOnly, SameSite=Strict) ; le jeton n'est jamais renvoyé dans la réponse, seul son haché est stocké.
-  3. L'appareil appelle `qrBorne` : le contenu est `TT1.<idBorne>.<créneau>.<signature HMAC>`, il change toutes les `QR_BORNE_ROTATION_SECONDES`. Le serveur calcule le temps restant, l'horloge de l'appareil ne compte pas.
+  2. Sur l'appareil, la page `/borne` du front demande ce code et appelle `pairTerminal`. L'API pose un cookie `jeton_borne` (HttpOnly, SameSite=Strict) ; le jeton n'est jamais renvoyé dans la réponse, seul son haché est stocké.
+  3. L'appareil appelle `qrTerminal` : le contenu est `TT1.<idBorne>.<créneau>.<signature HMAC>`, il change toutes les `QR_BORNE_ROTATION_SECONDES`. Le serveur calcule le temps restant, l'horloge de l'appareil ne compte pas.
   4. `BornesService.verifierQr` valide un QR scanné : signature, créneau courant ou précédent, borne encore active. Le pointage l'utilisera.
-  5. La session s'arrête à `SESSION_BORNE_HEURES`, après `INACTIVITE_BORNE_MINUTES` sans demande de QR, ou immédiatement à la révocation, à la régénération du code ou à la suppression de la borne : l'API répond alors `SESSION_BORNE_INVALIDE` et l'appareil revient à la saisie du code.
+  5. La session s'arrête à `SESSION_BORNE_HEURES`, après `INACTIVITE_BORNE_MINUTES` sans demande de QR, ou immédiatement à la révocation, à la régénération du code ou à la suppression de la borne : l'API répond alors `TERMINAL_SESSION_INVALID` et l'appareil revient à la saisie du code.
 - **Facturation mensuelle** : une séance pointée est une séance effectuée en entier (durée planifiée multipliée par le taux). Les retards ne sont pas gérés et il n'y a pas de pointage de sortie.
 - **Le taux horaire est défini par cours**, pas par professeur. Les montants sont des chaînes décimales (`"4000.00"`, colonne `numeric`), jamais des nombres à virgule flottante.
 
 ### API GraphQL
 
-- **Toute requête qui renvoie une liste est paginée**, sans exception. Le filtre étend `PaginationInput` (`src/commun/pagination/pagination.input.ts`, `page` et `taillePage`, 100 au maximum, 20 par défaut) et la réponse est de la forme `{ elements, total }`. Ne jamais renvoyer un tableau brut.
+- **Toute requête qui renvoie une liste est paginée**, sans exception. Le filtre étend `PaginationInput` (`src/commun/pagination/pagination.input.ts`, `page` et `pageSize`, 100 au maximum, 20 par défaut) et la réponse est de la forme `{ elements, total }`. Ne jamais renvoyer un tableau brut.
 - Approche **code-first** : les classes `@ObjectType` et `@InputType` sont le contrat, `src/schema.gql` est généré et n'est jamais édité à la main.
-- Un seul argument `entree` par mutation de création ou de modification. Les noms d'opérations sont en français : `creerX`, `modifierX`, `supprimerX`, `changerActivationX`.
+- Un seul argument `input` par mutation de création ou de modification. Les noms d'opérations sont en anglais : `createX`, `updateX`, `deleteX`, `changeXActivation`.
 - Une mutation de suppression est une suppression logique et renvoie l'élément.
-- Les listes et relations chargées par champ passent par un **DataLoader** (exemple : le champ `professeur` d'un utilisateur) : pas de requête SQL par ligne (problème N+1).
+- Les listes et relations chargées par champ passent par un **DataLoader** (exemple : le champ `teacher` d'un utilisateur) : pas de requête SQL par ligne (problème N+1).
 - Validation à la frontière avec `class-validator` sur chaque `@InputType` ; nettoyer les saisies (`trim`, adresse en minuscules).
-- Une erreur est toujours `throw erreur('CODE')` : code stable, statut et message en français. Pas de message technique, de requête SQL ou de trace envoyés au client.
+- Une erreur est toujours `throw error('CODE')` : code stable, statut et message en français. Pas de message technique, de requête SQL ou de trace envoyés au client.
 
 ### Sécurité
 
 - **Fermé par défaut** : tout est protégé par jeton. Une opération publique doit porter `@Public()` et un `@Throttle(...)` adapté.
-- Chaque opération protégée porte `@Roles(...)` ou `@Peut(action, sujet)`. Les droits sont définis une seule fois dans `src/commun/auth/permissions.ts`, et le front reçoit les mêmes règles.
+- Chaque opération protégée porte `@Roles(...)` ou `@Can(action, sujet)`. Les droits sont définis une seule fois dans `src/commun/auth/permissions.ts`, et le front reçoit les mêmes règles.
 - Un utilisateur n'accède qu'à ce qui le concerne : un professeur ne voit que ses propres séances, pointages et factures, et un gestionnaire ne voit que les professeurs.
 - Un secret (clé, mot de passe, jeton) n'est jamais dans le code, dans Git, dans les logs ni dans une réponse GraphQL.
 - Les seuils de limitation du débit sont tous dans `src/commun/debit/limites.ts`.
@@ -350,9 +350,9 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 
 - Un dossier par fonctionnalité, découpé en `resolver` (GraphQL seulement), `service` (règles métier) et `repository` (requêtes TypeORM). La logique métier ne va ni dans les resolvers ni dans les repositories.
 - Un dossier ne touche pas aux tables d'un autre : il passe par le service de l'autre, qui est le seul exporté.
-- Une opération qui écrit dans plusieurs tables s'exécute dans une transaction (`GestionnaireTransaction`) : tout ou rien.
+- Une opération qui écrit dans plusieurs tables s'exécute dans une transaction (`TransactionManager`) : tout ou rien.
 - Pas de dépendance circulaire. Le code partagé va dans `src/commun/`.
-- Noms du domaine en **français** (`Professeur`, `Seance`, `creerBorne`), noms techniques en anglais (`Service`, `Guard`). Fichiers en `kebab-case`, classes en `PascalCase`, méthodes et variables en `camelCase`, constantes en `SCREAMING_SNAKE_CASE`.
+- Tous les noms du code (classes, méthodes, variables, opérations GraphQL, tables et colonnes) sont en **anglais** (`Teacher`, `createTerminal`, `created_at`). Les textes affichés à l'utilisateur (messages d'erreur, descriptions) restent en français. Fichiers en `kebab-case`, classes en `PascalCase`, méthodes et variables en `camelCase`, constantes en `SCREAMING_SNAKE_CASE`.
 - TypeScript strict : pas de `any`, pas de `@ts-ignore`.
 - Logs au format `[NomClasse] [nomFonction] message`, sans donnée sensible.
 - Code lisible : fonctions courtes, retours anticipés, pas de nombre magique, peu de commentaires (seulement le pourquoi).

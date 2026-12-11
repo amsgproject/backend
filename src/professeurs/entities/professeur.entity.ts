@@ -10,36 +10,36 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Utilisateur } from '../../utilisateurs/entities/utilisateur.entity';
+import { User } from '../../utilisateurs/entities/utilisateur.entity';
 
-@Entity('professeurs')
-@Index('UQ_professeurs_telephone_non_supprime', ['telephone'], {
+@Entity('teachers')
+@Index('UQ_teachers_phone_not_deleted', ['phone'], {
   unique: true,
-  where: '"supprime_le" IS NULL AND "telephone" IS NOT NULL',
+  where: '"deleted_at" IS NULL AND "phone" IS NOT NULL',
 })
 @ObjectType({ description: "Fiche d'un professeur, liée à son compte" })
-export class Professeur {
+export class Teacher {
   @PrimaryGeneratedColumn('uuid')
   @Field(() => ID)
   id: string;
 
-  @OneToOne(() => Utilisateur, { nullable: false })
-  @JoinColumn({ name: 'utilisateur_id' })
-  utilisateur: Utilisateur;
+  @OneToOne(() => User, { nullable: false })
+  @JoinColumn({ name: 'user_id' })
+  user: User;
 
-  @Column({ name: 'utilisateur_id', unique: true })
-  utilisateurId: string;
+  @Column({ name: 'user_id', unique: true })
+  userId: string;
 
   @Column({ type: 'varchar', nullable: true })
   @Field(() => String, { nullable: true })
-  telephone: string | null;
+  phone: string | null;
 
-  @CreateDateColumn({ name: 'cree_le' })
-  creeLe: Date;
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
 
-  @UpdateDateColumn({ name: 'modifie_le' })
-  modifieLe: Date;
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
 
-  @DeleteDateColumn({ name: 'supprime_le' })
-  supprimeLe?: Date;
+  @DeleteDateColumn({ name: 'deleted_at' })
+  deletedAt?: Date;
 }

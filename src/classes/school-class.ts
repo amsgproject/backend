@@ -1,4 +1,4 @@
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 import { AssignedProgram } from './assigned-program';
 import { ClassDescription } from './class-description';
 
@@ -46,7 +46,7 @@ export class SchoolClass {
   ) {
     const trimmedName = name.trim();
     if (trimmedName.length === 0) {
-      throw erreur('CLASSE_NOM_INVALIDE');
+      throw error('CLASSE_NOM_INVALIDE');
     }
 
     this.id = id;

@@ -1,4 +1,4 @@
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 import { Curriculum, TeachingView } from './curriculum';
 import { ProgramDescription } from './program-description';
 
@@ -46,7 +46,7 @@ export class Program {
   ) {
     const trimmedTitle = title.trim();
     if (trimmedTitle.length === 0) {
-      throw erreur('LIBELLE_PROGRAMME_INVALIDE');
+      throw error('LIBELLE_PROGRAMME_INVALIDE');
     }
 
     this.id = id;

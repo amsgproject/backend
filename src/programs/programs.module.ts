@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { GardePermissions } from '../commun/auth/garde-permissions';
+import { PermissionsGuard } from '../commun/auth/garde-permissions';
 import { Course } from '../courses/entities/course.entity';
 import { AddTeaching } from './add-teaching';
 import { CreateProgram } from './create-program';
@@ -34,7 +34,7 @@ export const ID_GENERATOR = Symbol('ID_GENERATOR');
     TypeOrmModule.forFeature([ProgramOrmEntity, TeachingOrmEntity, Course]),
   ],
   providers: [
-    GardePermissions,
+    PermissionsGuard,
     TypeOrmProgramRepository,
     TypeOrmCourseCatalog,
     UuidIdGenerator,

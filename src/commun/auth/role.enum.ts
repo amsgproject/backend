@@ -2,8 +2,8 @@ import { registerEnumType } from '@nestjs/graphql';
 
 export enum Role {
   ADMIN = 'ADMIN',
-  PROFESSEUR = 'PROFESSEUR',
-  GESTIONNAIRE = 'GESTIONNAIRE',
+  TEACHER = 'TEACHER',
+  MANAGER = 'MANAGER',
 }
 
 registerEnumType(Role, {

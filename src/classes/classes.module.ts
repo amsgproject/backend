@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { GardePermissions } from '../commun/auth/garde-permissions';
+import { PermissionsGuard } from '../commun/auth/garde-permissions';
 import { ProgramsModule } from '../programs/programs.module';
 import { AssignProgram } from './assign-program';
 import { ProgramCatalog } from './assigned-program';
@@ -26,7 +26,7 @@ export const PROGRAM_CATALOG = Symbol('PROGRAM_CATALOG');
 @Module({
   imports: [TypeOrmModule.forFeature([SchoolClassOrmEntity]), ProgramsModule],
   providers: [
-    GardePermissions,
+    PermissionsGuard,
     TypeOrmSchoolClassRepository,
     UuidClassIdGenerator,
     GetProgramCatalog,

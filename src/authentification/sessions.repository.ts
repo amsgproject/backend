@@ -3,42 +3,42 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { Session } from './entities/session.entity';
 
-export interface DonneesSession {
-  utilisateurId: string;
-  famille: string;
-  empreinteJeton: string;
-  expireLe: Date;
-  agentUtilisateur: string | null;
+export interface SessionData {
+  userId: string;
+  family: string;
+  tokenHash: string;
+  expiresAt: Date;
+  userAgent: string | null;
   ip: string | null;
 }
 
 @Injectable()
 export class SessionsRepository {
   constructor(
-    @InjectRepository(Session) private readonly depot: Repository<Session>,
+    @InjectRepository(Session) private readonly repository: Repository<Session>,
   ) {}
 
-  creer(donnees: DonneesSession): Promise<Session> {
-    return this.depot.save(this.depot.create(donnees));
+  create(data: SessionData): Promise<Session> {
+    return this.repository.save(this.repository.create(data));
   }
 
-  trouverParEmpreinte(empreinteJeton: string): Promise<Session | null> {
-    return this.depot.findOneBy({ empreinteJeton });
+  findByHash(tokenHash: string): Promise<Session | null> {
+    return this.repository.findOneBy({ tokenHash });
   }
 
   /** Atomique : un seul appel concurrent obtient `true`, les autres voient une réutilisation. */
-  async marquerUtilisee(id: string, quand: Date): Promise<boolean> {
-    const resultat = await this.depot.update(
-      { id, utiliseLe: IsNull(), revoqueLe: IsNull() },
-      { utiliseLe: quand },
+  async markUsed(id: string, when: Date): Promise<boolean> {
+    const result = await this.repository.update(
+      { id, usedAt: IsNull(), revokedAt: IsNull() },
+      { usedAt: when },
     );
-    return resultat.affected === 1;
+    return result.affected === 1;
   }
 
-  async revoquerFamille(famille: string, quand: Date): Promise<void> {
-    await this.depot.update(
-      { famille, revoqueLe: IsNull() },
-      { revoqueLe: quand },
+  async revokeFamily(family: string, when: Date): Promise<void> {
+    await this.repository.update(
+      { family, revokedAt: IsNull() },
+      { revokedAt: when },
     );
   }
 }

@@ -1,4 +1,4 @@
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 import { ProgramCatalog } from './assigned-program';
 import {
   ClassIdGenerator,
@@ -40,7 +40,7 @@ export class InMemorySchoolClassRepository implements SchoolClassRepository {
       schoolClass.hasId(id),
     );
     if (matching.length === 0) {
-      return Promise.reject(erreur('CLASSE_INTROUVABLE'));
+      return Promise.reject(error('CLASSE_INTROUVABLE'));
     }
     return Promise.resolve(matching[0]);
   }
@@ -91,7 +91,7 @@ export class InMemoryProgramCatalog implements ProgramCatalog {
   ensureExists(programId: string): Promise<void> {
     return this.knownProgramIds.includes(programId)
       ? Promise.resolve()
-      : Promise.reject(erreur('PROGRAMME_INTROUVABLE'));
+      : Promise.reject(error('PROGRAMME_INTROUVABLE'));
   }
 }
 

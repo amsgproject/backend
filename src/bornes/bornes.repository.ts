@@ -1,77 +1,75 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { Borne, StatutBorne } from './entities/borne.entity';
+import { Terminal, TerminalStatus } from './entities/borne.entity';
 
 @Injectable()
-export class BornesRepository {
+export class TerminalsRepository {
   constructor(
-    @InjectRepository(Borne) private readonly depot: Repository<Borne>,
+    @InjectRepository(Terminal)
+    private readonly repository: Repository<Terminal>,
   ) {}
 
-  creer(donnees: Partial<Borne>): Promise<Borne> {
-    return this.depot.save(this.depot.create(donnees));
+  create(data: Partial<Terminal>): Promise<Terminal> {
+    return this.repository.save(this.repository.create(data));
   }
 
-  async lister(
+  async list(
     page: number,
-    taillePage: number,
-  ): Promise<{ elements: Borne[]; total: number }> {
-    const [elements, total] = await this.depot.findAndCount({
-      order: { creeLe: 'DESC' },
-      skip: (page - 1) * taillePage,
-      take: taillePage,
+    pageSize: number,
+  ): Promise<{ elements: Terminal[]; total: number }> {
+    const [elements, total] = await this.repository.findAndCount({
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     });
     return { elements, total };
   }
 
-  trouverParId(id: string, manager?: EntityManager): Promise<Borne | null> {
-    return this.depotDe(manager).findOneBy({ id });
+  findById(id: string, manager?: EntityManager): Promise<Terminal | null> {
+    return this.repositoryOf(manager).findOneBy({ id });
   }
 
   /** Verrou en écriture : un code d'appairage ne peut servir qu'une fois, même en cas de requêtes simultanées. */
-  trouverEnAttenteParCodeVerrouille(
-    codeAppairageHache: string,
+  findPendingByCodeLocked(
+    pairingCodeHash: string,
     manager: EntityManager,
-  ): Promise<Borne | null> {
-    return manager.getRepository(Borne).findOne({
-      where: { codeAppairageHache, statut: StatutBorne.EN_ATTENTE },
+  ): Promise<Terminal | null> {
+    return manager.getRepository(Terminal).findOne({
+      where: { pairingCodeHash, status: TerminalStatus.PENDING },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
   /** Seul le haché du jeton est stocké : la recherche se fait sur l'empreinte. */
-  trouverParJetonHache(jetonAppareilHache: string): Promise<Borne | null> {
-    return this.depot.findOneBy({ jetonAppareilHache });
+  findByTokenHash(deviceTokenHash: string): Promise<Terminal | null> {
+    return this.repository.findOneBy({ deviceTokenHash });
   }
 
-  async enregistrerActivite(id: string, le: Date): Promise<void> {
-    await this.depot.update(
-      { id, statut: StatutBorne.ACTIVE },
-      { derniereActiviteLe: le },
+  async recordActivity(id: string, le: Date): Promise<void> {
+    await this.repository.update(
+      { id, status: TerminalStatus.ACTIVE },
+      { lastActivityAt: le },
     );
   }
 
-  async trouverCodeChiffre(id: string): Promise<string | null> {
-    const borne = await this.depot.findOne({
+  async findEncryptedCode(id: string): Promise<string | null> {
+    const terminal = await this.repository.findOne({
       where: { id },
-      select: { id: true, codeAppairageChiffre: true },
+      select: { id: true, encryptedPairingCode: true },
     });
-    return borne?.codeAppairageChiffre ?? null;
+    return terminal?.encryptedPairingCode ?? null;
   }
 
-  sauvegarder(borne: Borne, manager?: EntityManager): Promise<Borne> {
-    return this.depotDe(manager).save(borne);
+  sauvegarder(terminal: Terminal, manager?: EntityManager): Promise<Terminal> {
+    return this.repositoryOf(manager).save(terminal);
   }
 
-  async supprimerLogiquement(
-    borne: Borne,
-    manager?: EntityManager,
-  ): Promise<void> {
-    await this.depotDe(manager).softRemove(borne);
+  async softDelete(terminal: Terminal, manager?: EntityManager): Promise<void> {
+    await this.repositoryOf(manager).softRemove(terminal);
   }
 
-  private depotDe(manager?: EntityManager): Repository<Borne> {
-    return manager ? manager.getRepository(Borne) : this.depot;
+  private repositoryOf(manager?: EntityManager): Repository<Terminal> {
+    return manager ? manager.getRepository(Terminal) : this.repository;
   }
 }

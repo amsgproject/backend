@@ -7,12 +7,12 @@ import type { Request, Response } from 'express';
 import { join } from 'node:path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { formaterErreurGraphql } from './commun/erreurs/formater-erreur-graphql';
+import { formatGraphqlError } from './commun/erreurs/formater-erreur-graphql';
 import { getDatabaseConfig } from './config/database.config';
-import { BornesModule } from './bornes/bornes.module';
-import { CommunModule } from './commun/commun.module';
-import { AuthentificationModule } from './authentification/authentification.module';
-import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
+import { TerminalsModule } from './bornes/bornes.module';
+import { CommonModule } from './commun/commun.module';
+import { AuthenticationModule } from './authentification/authentification.module';
+import { UsersModule } from './utilisateurs/utilisateurs.module';
 import { CoursesModule } from './courses/courses.module';
 import { ProgramsModule } from './programs/programs.module';
 import { ClassesModule } from './classes/classes.module';
@@ -40,12 +40,12 @@ import { ClassesModule } from './classes/classes.module';
         req,
         res,
       }),
-      formatError: formaterErreurGraphql,
+      formatError: formatGraphqlError,
     }),
-    CommunModule,
-    UtilisateursModule,
-    AuthentificationModule,
-    BornesModule,
+    CommonModule,
+    UsersModule,
+    AuthenticationModule,
+    TerminalsModule,
     CoursesModule,
     ProgramsModule,
     ClassesModule,

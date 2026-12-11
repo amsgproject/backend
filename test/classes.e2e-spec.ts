@@ -7,9 +7,9 @@ import { JwtModule } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
-import { ConfigurationAuthentification } from '../src/authentification/configuration-authentification';
-import { GardeAuthentification } from '../src/authentification/garde-authentification';
-import { JetonsService } from '../src/authentification/jetons.service';
+import { AuthenticationConfiguration } from '../src/authentification/configuration-authentification';
+import { AuthenticationGuard } from '../src/authentification/garde-authentification';
+import { TokensService } from '../src/authentification/jetons.service';
 import { AssignProgram } from '../src/classes/assign-program';
 import { CreateSchoolClass } from '../src/classes/create-school-class';
 import { DeleteSchoolClass } from '../src/classes/delete-school-class';
@@ -24,9 +24,9 @@ import { ListSchoolClassesPage } from '../src/classes/list-school-classes-page';
 import { GetProgramCatalog } from '../src/classes/persistence/get-program-catalog';
 import { UnassignProgram } from '../src/classes/unassign-program';
 import { UpdateSchoolClass } from '../src/classes/update-school-class';
-import { GardePermissions } from '../src/commun/auth/garde-permissions';
+import { PermissionsGuard } from '../src/commun/auth/garde-permissions';
 import { Role } from '../src/commun/auth/role.enum';
-import { formaterErreurGraphql } from '../src/commun/erreurs/formater-erreur-graphql';
+import { formatGraphqlError } from '../src/commun/erreurs/formater-erreur-graphql';
 import { AddTeaching } from '../src/programs/add-teaching';
 import { CreateProgram } from '../src/programs/create-program';
 import { DeleteProgram } from '../src/programs/delete-program';
@@ -45,8 +45,8 @@ import { Program } from '../src/programs/program';
 import { RemoveTeaching } from '../src/programs/remove-teaching';
 import { UpdateProgram } from '../src/programs/update-program';
 import { UpdateTeachingHours } from '../src/programs/update-teaching-hours';
-import { Utilisateur } from '../src/utilisateurs/entities/utilisateur.entity';
-import { UtilisateursService } from '../src/utilisateurs/utilisateurs.service';
+import { User } from '../src/utilisateurs/entities/utilisateur.entity';
+import { UsersService } from '../src/utilisateurs/utilisateurs.service';
 
 interface GraphqlError {
   readonly message: string;
@@ -74,22 +74,22 @@ interface SchoolClassResponse {
 }
 
 class InMemoryActiveUsersLookup {
-  private readonly users = new Map<string, Utilisateur>();
+  private readonly users = new Map<string, User>();
 
   register(id: string, role: Role): void {
-    const user = new Utilisateur();
+    const user = new User();
     user.id = id;
     user.email = `${id}@ecole.test`;
-    user.prenom = 'Test';
-    user.nom = role;
+    user.firstName = 'Test';
+    user.lastName = role;
     user.role = role;
-    user.actif = true;
-    user.doitChangerMotDePasse = false;
-    user.sessionsValidesDepuis = null;
+    user.active = true;
+    user.mustChangePassword = false;
+    user.sessionsValidSince = null;
     this.users.set(id, user);
   }
 
-  trouverActif(id: string): Promise<Utilisateur | null> {
+  findActive(id: string): Promise<User | null> {
     return Promise.resolve(this.users.get(id) ?? null);
   }
 }
@@ -151,8 +151,8 @@ class ClassesE2eBootstrapper {
 
     const usersLookup = new InMemoryActiveUsersLookup();
     usersLookup.register('user-admin', Role.ADMIN);
-    usersLookup.register('user-manager', Role.GESTIONNAIRE);
-    usersLookup.register('user-teacher', Role.PROFESSEUR);
+    usersLookup.register('user-manager', Role.MANAGER);
+    usersLookup.register('user-teacher', Role.TEACHER);
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -167,15 +167,15 @@ class ClassesE2eBootstrapper {
             req,
             res,
           }),
-          formatError: formaterErreurGraphql,
+          formatError: formatGraphqlError,
         }),
       ],
       providers: [
-        ConfigurationAuthentification,
-        JetonsService,
-        GardePermissions,
-        { provide: APP_GUARD, useClass: GardeAuthentification },
-        { provide: UtilisateursService, useValue: usersLookup },
+        AuthenticationConfiguration,
+        TokensService,
+        PermissionsGuard,
+        { provide: APP_GUARD, useClass: AuthenticationGuard },
+        { provide: UsersService, useValue: usersLookup },
         { provide: TEACHINGS_BATCH_LOADER, useValue: programRepository },
         {
           provide: ListProgramsPage,
@@ -257,11 +257,11 @@ class ClassesE2eBootstrapper {
     );
     await app.init();
 
-    const jetons = moduleRef.get(JetonsService);
+    const tokensService = moduleRef.get(TokensService);
     const tokens = new Map<Role, string>([
-      [Role.ADMIN, await jetons.signerAcces('user-admin')],
-      [Role.GESTIONNAIRE, await jetons.signerAcces('user-manager')],
-      [Role.PROFESSEUR, await jetons.signerAcces('user-teacher')],
+      [Role.ADMIN, await tokensService.signAccess('user-admin')],
+      [Role.MANAGER, await tokensService.signAccess('user-manager')],
+      [Role.TEACHER, await tokensService.signAccess('user-teacher')],
     ]);
 
     return new ClassesE2eHarness(app, tokens, getProgram);
@@ -343,18 +343,18 @@ const DELETE_CLASS_MUTATION = `
 `;
 
 describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
-  it('applique RBAC : refuse un appel non authentifié et interdit les opérations Classe au rôle PROFESSEUR', async () => {
+  it('applique RBAC : refuse un appel non authentifié et interdit les opérations Classe au rôle TEACHER', async () => {
     const harness = await new ClassesE2eBootstrapper().boot();
     try {
       const anonymous = await harness.graphql(LIST_CLASSES_QUERY, {});
-      expect(anonymous.errors?.[0].extensions.code).toBe('NON_AUTHENTIFIE');
+      expect(anonymous.errors?.[0].extensions.code).toBe('NOT_AUTHENTICATED');
 
       const teacherRead = await harness.graphql(
         LIST_CLASSES_QUERY,
         {},
-        Role.PROFESSEUR,
+        Role.TEACHER,
       );
-      expect(teacherRead.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(teacherRead.errors?.[0].extensions.code).toBe('FORBIDDEN');
     } finally {
       await harness.close();
     }
@@ -371,12 +371,12 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
             teachings: [{ courseId: '1', annualHours: 60 }],
           },
         },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       await harness.graphql(
         CREATE_PROGRAM_MUTATION,
         { input: { title: 'Programme 4ème Renforcé' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
 
       const createdA = await harness.graphql<{
@@ -384,7 +384,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       }>(
         CREATE_CLASS_MUTATION,
         { input: { name: '  4ème A  ', description: 'Section européenne' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(createdA.errors).toBeUndefined();
       expect(createdA.data?.createSchoolClass).toEqual({
@@ -398,7 +398,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       await harness.graphql(
         CREATE_CLASS_MUTATION,
         { input: { name: '4ème B' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
 
       const assignedA = await harness.graphql<{
@@ -406,7 +406,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       }>(
         ASSIGN_PROGRAM_MUTATION,
         { input: { classId: 'class-1', programId: 'program-1' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(assignedA.errors).toBeUndefined();
       expect(assignedA.data?.assignProgramToClass.program).toEqual({
@@ -418,13 +418,13 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       await harness.graphql(
         ASSIGN_PROGRAM_MUTATION,
         { input: { classId: 'class-2', programId: 'program-1' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
 
       const duplicateAssign = await harness.graphql(
         ASSIGN_PROGRAM_MUTATION,
         { input: { classId: 'class-1', programId: 'program-2' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(duplicateAssign.errors?.[0].extensions.code).toBe(
         'CLASSE_A_DEJA_UN_PROGRAMME',
@@ -436,7 +436,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
           total: number;
           elements: ReadonlyArray<SchoolClassResponse>;
         };
-      }>(LIST_CLASSES_QUERY, {}, Role.GESTIONNAIRE);
+      }>(LIST_CLASSES_QUERY, {}, Role.MANAGER);
       expect(listed.errors).toBeUndefined();
       expect(listed.data?.schoolClasses.total).toBe(2);
       expect(harness.getProgramCounter.loadCount()).toBe(1);
@@ -453,7 +453,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       }>(
         LIST_CLASSES_BY_PROGRAM_QUERY,
         { programId: 'program-1' },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(byProgram.errors).toBeUndefined();
       expect(byProgram.data?.classesByProgram).toEqual({
@@ -466,7 +466,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
 
       const unassignedA = await harness.graphql<{
         unassignProgramFromClass: SchoolClassResponse;
-      }>(UNASSIGN_PROGRAM_MUTATION, { classId: 'class-1' }, Role.GESTIONNAIRE);
+      }>(UNASSIGN_PROGRAM_MUTATION, { classId: 'class-1' }, Role.MANAGER);
       expect(unassignedA.errors).toBeUndefined();
       expect(unassignedA.data?.unassignProgramFromClass.assignedProgramId).toBe(
         null,
@@ -476,7 +476,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       const unassignedAgain = await harness.graphql(
         UNASSIGN_PROGRAM_MUTATION,
         { classId: 'class-1' },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
       expect(unassignedAgain.errors?.[0].extensions.code).toBe(
         'CLASSE_SANS_PROGRAMME',
@@ -485,15 +485,15 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
       await harness.graphql(
         ASSIGN_PROGRAM_MUTATION,
         { input: { classId: 'class-1', programId: 'program-2' } },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
 
       const managerDelete = await harness.graphql(
         DELETE_CLASS_MUTATION,
         { id: 'class-2' },
-        Role.GESTIONNAIRE,
+        Role.MANAGER,
       );
-      expect(managerDelete.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(managerDelete.errors?.[0].extensions.code).toBe('FORBIDDEN');
 
       const adminDelete = await harness.graphql(
         DELETE_CLASS_MUTATION,

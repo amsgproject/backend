@@ -1,126 +1,111 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
-import { ServiceCourriel } from '../commun/courriel/service-courriel';
-import { ServiceHachage } from '../commun/securite/service-hachage';
-import { Horloge } from '../commun/temps/horloge';
-import { Utilisateur } from '../utilisateurs/entities/utilisateur.entity';
-import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
-import { ConfigurationAuthentification } from './configuration-authentification';
-import { verifierMotDePasse } from './politique-mot-de-passe';
-import { ReinitialisationsRepository } from './reinitialisations.repository';
+import { error } from '../commun/erreurs/catalogue-erreurs';
+import { EmailService } from '../commun/courriel/service-courriel';
+import { HashingService } from '../commun/securite/service-hachage';
+import { Clock } from '../commun/temps/horloge';
+import { User } from '../utilisateurs/entities/utilisateur.entity';
+import { UsersService } from '../utilisateurs/utilisateurs.service';
+import { AuthenticationConfiguration } from './configuration-authentification';
+import { verifyPassword } from './politique-mot-de-passe';
+import { PasswordResetsRepository } from './reinitialisations.repository';
 
 @Injectable()
-export class ReinitialisationService {
-  private readonly journal = new Logger(ReinitialisationService.name);
+export class PasswordResetService {
+  private readonly logger = new Logger(PasswordResetService.name);
 
   constructor(
-    private readonly utilisateurs: UtilisateursService,
-    private readonly jetons: ReinitialisationsRepository,
-    private readonly hachage: ServiceHachage,
-    private readonly courriel: ServiceCourriel,
-    private readonly horloge: Horloge,
-    private readonly configuration: ConfigurationAuthentification,
+    private readonly users: UsersService,
+    private readonly tokens: PasswordResetsRepository,
+    private readonly hashing: HashingService,
+    private readonly email: EmailService,
+    private readonly clock: Clock,
+    private readonly configuration: AuthenticationConfiguration,
   ) {}
 
   /**
    * Ne dit jamais si le compte existe : mêmes réponse et même durée dans tous les cas.
    * Le courriel part après la réponse.
    */
-  async demander(email: string): Promise<void> {
-    const utilisateur = await this.utilisateurs.trouverActifParEmail(email);
-    if (!utilisateur) return;
+  async request(email: string): Promise<void> {
+    const user = await this.users.findActiveByEmail(email);
+    if (!user) return;
 
-    const maintenant = this.horloge.maintenant();
-    const uneHeure = new Date(maintenant.getTime() - 3600_000);
-    const recentes = await this.jetons.compterDepuis(utilisateur.id, uneHeure);
-    if (recentes >= this.configuration.reinitialisationsParHeure) {
-      this.journal.warn(
-        `[demander] trop de demandes pour l'utilisateur ${utilisateur.id}, ignoree`,
+    const now = this.clock.now();
+    const anHour = new Date(now.getTime() - 3600_000);
+    const recent = await this.tokens.countSince(user.id, anHour);
+    if (recent >= this.configuration.resetsPerHour) {
+      this.logger.warn(
+        `[request] trop de demandes pour l'utilisateur ${user.id}, ignoree`,
       );
       return;
     }
 
-    const jetonBrut = this.hachage.genererJeton();
-    await this.jetons.invaliderActifsDe(utilisateur.id, maintenant);
-    await this.jetons.creer({
-      utilisateurId: utilisateur.id,
-      empreinteJeton: this.hachage.empreinte(jetonBrut),
-      expireLe: new Date(
-        maintenant.getTime() + this.configuration.dureeReinitialisationMs,
-      ),
+    const rawToken = this.hashing.generateToken();
+    await this.tokens.invalidateActiveOf(user.id, now);
+    await this.tokens.create({
+      userId: user.id,
+      tokenHash: this.hashing.hash(rawToken),
+      expiresAt: new Date(now.getTime() + this.configuration.resetDurationMs),
     });
-    void this.envoyerLien(utilisateur, jetonBrut);
+    void this.sendLink(user, rawToken);
   }
 
-  async reinitialiser(
-    jetonBrut: string,
-    nouveauMotDePasse: string,
-  ): Promise<void> {
-    const maintenant = this.horloge.maintenant();
-    const jeton = await this.jetons.trouverParEmpreinte(
-      this.hachage.empreinte(jetonBrut),
-    );
-    if (!jeton || jeton.utiliseLe || jeton.expireLe <= maintenant) {
-      throw erreur('JETON_REINITIALISATION_INVALIDE');
+  async reset(rawToken: string, newPassword: string): Promise<void> {
+    const now = this.clock.now();
+    const token = await this.tokens.findByHash(this.hashing.hash(rawToken));
+    if (!token || token.usedAt || token.expiresAt <= now) {
+      throw error('INVALID_RESET_TOKEN');
     }
-    const utilisateur = await this.utilisateurs.trouverActif(
-      jeton.utilisateurId,
-    );
-    if (!utilisateur) throw erreur('JETON_REINITIALISATION_INVALIDE');
+    const user = await this.users.findActive(token.userId);
+    if (!user) throw error('INVALID_RESET_TOKEN');
 
     // Politique avant consommation : un mot de passe refusé ne brûle pas le lien.
-    verifierMotDePasse(nouveauMotDePasse, utilisateur);
-    if (!(await this.jetons.consommer(jeton.id, maintenant))) {
-      throw erreur('JETON_REINITIALISATION_INVALIDE');
+    verifyPassword(newPassword, user);
+    if (!(await this.tokens.consume(token.id, now))) {
+      throw error('INVALID_RESET_TOKEN');
     }
 
-    await this.utilisateurs.changerMotDePasse(
-      utilisateur.id,
-      nouveauMotDePasse,
+    await this.users.changePassword(user.id, newPassword);
+    this.logger.log(
+      `[reset] mot de passe de l'utilisateur ${user.id} reinitialise`,
     );
-    this.journal.log(
-      `[reinitialiser] mot de passe de l'utilisateur ${utilisateur.id} reinitialise`,
-    );
-    void this.envoyerConfirmation(utilisateur);
+    void this.sendConfirmation(user);
   }
 
-  private async envoyerLien(
-    utilisateur: Utilisateur,
-    jetonBrut: string,
-  ): Promise<void> {
-    const minutes = this.configuration.dureeReinitialisationMs / 60_000;
+  private async sendLink(user: User, rawToken: string): Promise<void> {
+    const minutes = this.configuration.resetDurationMs / 60_000;
     // Le jeton est dans le fragment : il n'est jamais envoyé au serveur web ni dans les en-têtes Referer.
-    const lien = `${this.configuration.urlApplication}/reinitialiser-mot-de-passe#jeton=${jetonBrut}`;
-    await this.envoyer(utilisateur, {
-      sujet: 'Réinitialisation de votre mot de passe',
-      texte:
-        `Bonjour ${utilisateur.prenom},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien ` +
-        `(valable ${minutes} minutes, utilisable une seule fois) :\n${lien}\n\n` +
+    const link = `${this.configuration.urlApplication}/reinitialiser-mot-de-passe#jeton=${rawToken}`;
+    await this.send(user, {
+      subject: 'Réinitialisation de votre mot de passe',
+      text:
+        `Bonjour ${user.firstName},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien ` +
+        `(valable ${minutes} minutes, utilisable une seule fois) :\n${link}\n\n` +
         "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
     });
   }
 
-  private envoyerConfirmation(utilisateur: Utilisateur): Promise<void> {
-    return this.envoyer(utilisateur, {
-      sujet: 'Votre mot de passe a été modifié',
-      texte:
-        `Bonjour ${utilisateur.prenom},\n\nVotre mot de passe vient d'être réinitialisé et vos ` +
+  private sendConfirmation(user: User): Promise<void> {
+    return this.send(user, {
+      subject: 'Votre mot de passe a été modifié',
+      text:
+        `Bonjour ${user.firstName},\n\nVotre mot de passe vient d'être réinitialisé et vos ` +
         "sessions ont été fermées.\nSi ce n'est pas vous, contactez immédiatement un administrateur.",
     });
   }
 
-  private async envoyer(
-    utilisateur: Utilisateur,
-    contenu: { sujet: string; texte: string },
+  private async send(
+    user: User,
+    content: { subject: string; text: string },
   ): Promise<void> {
     try {
-      await this.courriel.envoyer({
-        destinataire: utilisateur.email,
-        ...contenu,
+      await this.email.send({
+        recipient: user.email,
+        ...content,
       });
     } catch (e) {
-      this.journal.error(
-        `[envoyer] courriel non envoye a l'utilisateur ${utilisateur.id} : ${(e as Error).message}`,
+      this.logger.error(
+        `[send] courriel non envoye a l'utilisateur ${user.id} : ${(e as Error).message}`,
       );
     }
   }

@@ -3,20 +3,20 @@ import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
 import { Role } from '../../commun/auth/role.enum';
 import {
   PaginationInput,
-  TAILLE_PAGE_MAXIMALE,
+  MAX_PAGE_SIZE,
 } from '../../commun/pagination/pagination.input';
 
-export { TAILLE_PAGE_MAXIMALE };
+export { MAX_PAGE_SIZE };
 
 @InputType()
-export class FiltreUtilisateursInput extends PaginationInput {
+export class UserFilterInput extends PaginationInput {
   @Field({
     nullable: true,
     description: "Recherche sur le nom, le prénom ou l'e-mail",
   })
   @IsOptional()
   @IsString()
-  recherche?: string;
+  search?: string;
 
   @Field(() => Role, { nullable: true })
   @IsOptional()
@@ -26,5 +26,5 @@ export class FiltreUtilisateursInput extends PaginationInput {
   @Field({ nullable: true })
   @IsOptional()
   @IsBoolean()
-  actif?: boolean;
+  active?: boolean;
 }

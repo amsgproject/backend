@@ -1,14 +1,14 @@
 import { HttpException } from '@nestjs/common';
 import {
-  CATALOGUE_ERREURS,
-  CodeErreur,
+  ERROR_CATALOG,
+  ErrorCode,
 } from '../../src/commun/erreurs/catalogue-erreurs';
 
 export class ExpectedErrorAssertion {
   constructor(private readonly action: () => Promise<unknown>) {}
 
   async throwsCatalogError(
-    expectedCode: CodeErreur,
+    expectedCode: ErrorCode,
     expectedStatus: number,
   ): Promise<void> {
     try {
@@ -20,7 +20,7 @@ export class ExpectedErrorAssertion {
       expect(exception.getStatus()).toBe(expectedStatus);
       expect(exception.getResponse()).toEqual({
         code: expectedCode,
-        message: CATALOGUE_ERREURS[expectedCode].message,
+        message: ERROR_CATALOG[expectedCode].message,
       });
     }
   }

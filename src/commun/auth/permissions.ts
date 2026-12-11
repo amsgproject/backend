@@ -10,10 +10,10 @@ import { Role } from './role.enum';
 export type ActionPermission =
   'manage' | 'read' | 'create' | 'update' | 'delete' | 'activer' | 'valider';
 
-export type SujetPermission =
+export type PermissionSubject =
   | 'all'
-  | 'Utilisateur'
-  | 'Professeur'
+  | 'User'
+  | 'Teacher'
   | 'Cours'
   | 'Programme'
   | 'Classe'
@@ -21,35 +21,35 @@ export type SujetPermission =
   | 'Seance'
   | 'Pointage'
   | 'Facture'
-  | 'Borne'
+  | 'Terminal'
   | 'Parametre';
 
 /** Un sujet est un nom de ressource, ou une ressource précise (`subject('Pointage', pointage)`) pour tester les conditions. */
 export type Permissions = MongoAbility<
   [
     ActionPermission,
-    SujetPermission | ForcedSubject<Exclude<SujetPermission, 'all'>>,
+    PermissionSubject | ForcedSubject<Exclude<PermissionSubject, 'all'>>,
   ]
 >;
-export type RegleBrute = RawRuleOf<Permissions>;
+export type RawRule = RawRuleOf<Permissions>;
 
-export interface ProfilPermissions {
+export interface PermissionsProfile {
   role: Role;
   /** Identifiant de la fiche professeur : sert aux conditions « ses propres données ». */
-  professeurId?: string;
+  teacherId?: string;
 }
 
 /** Source unique des droits. Le front reçoit les mêmes règles via `moi.permissions`. */
-export function definirPermissions(profil: ProfilPermissions): Permissions {
+export function definePermissions(profile: PermissionsProfile): Permissions {
   const { can, build } = new AbilityBuilder<Permissions>(createMongoAbility);
 
-  switch (profil.role) {
+  switch (profile.role) {
     case Role.ADMIN:
       can('manage', 'all');
       break;
-    case Role.GESTIONNAIRE:
+    case Role.MANAGER:
       can('read', [
-        'Professeur',
+        'Teacher',
         'Cours',
         'Programme',
         'Classe',
@@ -60,12 +60,12 @@ export function definirPermissions(profil: ProfilPermissions): Permissions {
       ]);
       can(
         ['create', 'update'],
-        ['Professeur', 'Cours', 'Programme', 'Classe', 'Affectation', 'Seance'],
+        ['Teacher', 'Cours', 'Programme', 'Classe', 'Affectation', 'Seance'],
       );
       break;
-    case Role.PROFESSEUR: {
-      const siens = { professeurId: profil.professeurId ?? null };
-      can('read', ['Seance', 'Pointage', 'Facture'], siens);
+    case Role.TEACHER: {
+      const own = { teacherId: profile.teacherId ?? null };
+      can('read', ['Seance', 'Pointage', 'Facture'], own);
       break;
     }
   }

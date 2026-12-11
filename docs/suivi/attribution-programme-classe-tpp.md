@@ -36,7 +36,7 @@
 | **Tests unitaires attribution** | **4 suites / 16 tests passés** (**A1–A15** + contrat de pagination) + `catalogue-erreurs.spec.ts` |
 | **Couverture Jest (slices & cœur attribution)** | **100 % Stmts \| 100 % Branch \| 100 % Funcs \| 100 % Lines** sur `assigned-program.ts`, `assign-program.ts`, `unassign-program.ts`, `get-class-program.ts`, `list-classes-by-program.ts` |
 | **StrykerJS (mutation testing)** | **100.00 %** (`9 killed`, `1 timeout`, `0 survived`, `0 no cov`) |
-| **E2E GraphQL (`test/classes.e2e-spec.ts`)** | **2 / 2 passés** (RBAC `NON_AUTHENTIFIE` / `INTERDIT` + cycle complet + vérification DataLoader `1` chargement pour `2` classes partageant le même programme) |
+| **E2E GraphQL (`test/classes.e2e-spec.ts`)** | **2 / 2 passés** (RBAC `NOT_AUTHENTICATED` / `FORBIDDEN` + cycle complet + vérification DataLoader `1` chargement pour `2` classes partageant le même programme) |
 | **Intégration PostgreSQL 17 (`test/classes-persistence.integration-spec.ts`)** | **4 / 4 passés** sur conteneur éphémère Testcontainers (index unique partiel + soft delete + persistance sans `null` + rejet programme supprimé + pagination inverse) |
 | **Audit statique OO + Vertical Slice + Soft Delete** | **CONFORME (11 / 11)** |
 | **ESLint (sans `--fix`) & `tsc --noEmit` & `nest build`** | **0 erreur, 0 warning** |

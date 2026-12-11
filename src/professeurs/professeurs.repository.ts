@@ -1,64 +1,60 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
-import { Professeur } from './entities/professeur.entity';
+import { Teacher } from './entities/professeur.entity';
 
-export interface DonneesFicheProfesseur {
-  utilisateurId: string;
-  telephone?: string | null;
+export interface TeacherProfileData {
+  userId: string;
+  phone?: string | null;
 }
 
 @Injectable()
-export class ProfesseursRepository {
+export class TeachersRepository {
   constructor(
-    @InjectRepository(Professeur)
-    private readonly depot: Repository<Professeur>,
+    @InjectRepository(Teacher)
+    private readonly repository: Repository<Teacher>,
   ) {}
 
-  creer(
-    donnees: DonneesFicheProfesseur,
-    manager: EntityManager,
-  ): Promise<Professeur> {
-    const depot = manager.getRepository(Professeur);
-    return depot.save(
-      depot.create({
-        utilisateurId: donnees.utilisateurId,
-        telephone: donnees.telephone ?? null,
+  create(data: TeacherProfileData, manager: EntityManager): Promise<Teacher> {
+    const repository = manager.getRepository(Teacher);
+    return repository.save(
+      repository.create({
+        userId: data.userId,
+        phone: data.phone ?? null,
       }),
     );
   }
 
-  trouverParUtilisateurId(
-    utilisateurId: string,
+  findByUserId(
+    userId: string,
     manager?: EntityManager,
-  ): Promise<Professeur | null> {
-    const depot = manager ? manager.getRepository(Professeur) : this.depot;
-    return depot.findOneBy({ utilisateurId });
+  ): Promise<Teacher | null> {
+    const repository = manager
+      ? manager.getRepository(Teacher)
+      : this.repository;
+    return repository.findOneBy({ userId });
   }
 
   /** Une seule requête pour plusieurs comptes (évite une requête par ligne d'une liste). */
-  trouverParUtilisateurIds(
-    utilisateurIds: readonly string[],
-  ): Promise<Professeur[]> {
-    return this.depot.findBy({ utilisateurId: In([...utilisateurIds]) });
+  findByUserIds(userIds: readonly string[]): Promise<Teacher[]> {
+    return this.repository.findBy({ userId: In([...userIds]) });
   }
 
-  sauvegarder(fiche: Professeur, manager: EntityManager): Promise<Professeur> {
-    return manager.getRepository(Professeur).save(fiche);
+  sauvegarder(profile: Teacher, manager: EntityManager): Promise<Teacher> {
+    return manager.getRepository(Teacher).save(profile);
   }
 
-  trouverParTelephone(
-    telephone: string,
-    manager?: EntityManager,
-  ): Promise<Professeur | null> {
-    const depot = manager ? manager.getRepository(Professeur) : this.depot;
-    return depot.findOneBy({ telephone });
+  findByPhone(phone: string, manager?: EntityManager): Promise<Teacher | null> {
+    const repository = manager
+      ? manager.getRepository(Teacher)
+      : this.repository;
+    return repository.findOneBy({ phone });
   }
 
-  async supprimerLogiquementParUtilisateurId(
-    utilisateurId: string,
+  async softDeleteByUserId(
+    userId: string,
     manager: EntityManager,
   ): Promise<void> {
-    await manager.getRepository(Professeur).softDelete({ utilisateurId });
+    await manager.getRepository(Teacher).softDelete({ userId });
   }
 }

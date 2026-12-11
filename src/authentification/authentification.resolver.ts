@@ -9,153 +9,149 @@ import {
 } from '@nestjs/graphql';
 import { Throttle } from '@nestjs/throttler';
 import {
-  AutoriserSansChangementMotDePasse,
+  AllowWithoutPasswordChange,
   Public,
 } from '../commun/auth/decorateurs-acces';
-import { definirPermissions } from '../commun/auth/permissions';
-import { UtilisateurAuthentifie } from '../commun/auth/utilisateur-authentifie';
-import { UtilisateurCourant } from '../commun/auth/utilisateur-courant.decorateur';
-import { LIMITES } from '../commun/debit/limites';
-import { ProfesseursRepository } from '../professeurs/professeurs.repository';
-import { Utilisateur } from '../utilisateurs/entities/utilisateur.entity';
-import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
+import { definePermissions } from '../commun/auth/permissions';
+import { AuthenticatedUser } from '../commun/auth/utilisateur-authentifie';
+import { CurrentUser } from '../commun/auth/utilisateur-courant.decorateur';
+import { LIMITS } from '../commun/debit/limites';
+import { TeachersRepository } from '../professeurs/professeurs.repository';
+import { User } from '../utilisateurs/entities/utilisateur.entity';
+import { UsersService } from '../utilisateurs/utilisateurs.service';
 import {
-  AuthentificationService,
-  ContexteAppel,
-  SessionEmise,
+  AuthenticationService,
+  CallContext,
+  IssuedSession,
 } from './authentification.service';
-import { ConfigurationAuthentification } from './configuration-authentification';
+import { AuthenticationConfiguration } from './configuration-authentification';
 import {
-  ContexteGraphql,
-  effacerCookieRafraichissement,
-  lireCookieRafraichissement,
-  poserCookieRafraichissement,
-  verifierOrigine,
+  GraphqlContext,
+  clearRefreshCookie,
+  readRefreshCookie,
+  setRefreshCookie,
+  verifyOrigin,
 } from './cookies';
 import {
-  ConnexionInput,
-  ModifierMonProfilInput,
-  ResultatConnexion,
+  LoginInput,
+  UpdateMyProfileInput,
+  LoginResult,
 } from './dto/authentification.dto';
-import { ReinitialisationService } from './reinitialisation.service';
+import { PasswordResetService } from './reinitialisation.service';
 
-@Resolver(() => Utilisateur)
-export class AuthentificationResolver {
+@Resolver(() => User)
+export class AuthenticationResolver {
   constructor(
-    private readonly authentification: AuthentificationService,
-    private readonly reinitialisation: ReinitialisationService,
-    private readonly utilisateurs: UtilisateursService,
-    private readonly professeurs: ProfesseursRepository,
-    private readonly configuration: ConfigurationAuthentification,
+    private readonly authentication: AuthenticationService,
+    private readonly reset: PasswordResetService,
+    private readonly users: UsersService,
+    private readonly teachers: TeachersRepository,
+    private readonly configuration: AuthenticationConfiguration,
   ) {}
 
   @Public()
-  @Throttle(LIMITES.connexion)
-  @Mutation(() => ResultatConnexion)
-  async connexion(
-    @Args('entree') entree: ConnexionInput,
-    @Context() contexte: ContexteGraphql,
-  ): Promise<ResultatConnexion> {
-    const session = await this.authentification.connexion(
-      entree.email,
-      entree.motDePasse,
-      this.contexteAppel(contexte),
+  @Throttle(LIMITS.login)
+  @Mutation(() => LoginResult)
+  async login(
+    @Args('input') input: LoginInput,
+    @Context() context: GraphqlContext,
+  ): Promise<LoginResult> {
+    const session = await this.authentication.login(
+      input.email,
+      input.password,
+      this.callContext(context),
     );
-    return this.repondre(session, contexte);
+    return this.respond(session, context);
   }
 
   @Public()
-  @Throttle(LIMITES.rafraichir)
-  @Mutation(() => ResultatConnexion, {
+  @Throttle(LIMITS.refresh)
+  @Mutation(() => LoginResult, {
     description: 'Renouvelle la session à partir du cookie de rafraîchissement',
   })
-  async rafraichirSession(
-    @Context() contexte: ContexteGraphql,
-  ): Promise<ResultatConnexion> {
-    verifierOrigine(contexte.req, this.configuration);
+  async refreshSession(
+    @Context() context: GraphqlContext,
+  ): Promise<LoginResult> {
+    verifyOrigin(context.req, this.configuration);
     try {
-      const session = await this.authentification.rafraichir(
-        lireCookieRafraichissement(contexte.req),
-        this.contexteAppel(contexte),
+      const session = await this.authentication.refresh(
+        readRefreshCookie(context.req),
+        this.callContext(context),
       );
-      return this.repondre(session, contexte);
+      return this.respond(session, context);
     } catch (e) {
-      effacerCookieRafraichissement(contexte.res, this.configuration);
+      clearRefreshCookie(context.res, this.configuration);
       throw e;
     }
   }
 
   @Public()
   @Mutation(() => Boolean)
-  async deconnexion(@Context() contexte: ContexteGraphql): Promise<boolean> {
-    verifierOrigine(contexte.req, this.configuration);
-    await this.authentification.deconnecter(
-      lireCookieRafraichissement(contexte.req),
-    );
-    effacerCookieRafraichissement(contexte.res, this.configuration);
+  async logout(@Context() context: GraphqlContext): Promise<boolean> {
+    verifyOrigin(context.req, this.configuration);
+    await this.authentication.logout(readRefreshCookie(context.req));
+    clearRefreshCookie(context.res, this.configuration);
     return true;
   }
 
-  @AutoriserSansChangementMotDePasse()
-  @Query(() => Utilisateur, { description: "L'utilisateur connecté" })
-  moi(@UtilisateurCourant() courant: UtilisateurAuthentifie) {
-    return this.utilisateurs.trouver(courant.id);
+  @AllowWithoutPasswordChange()
+  @Query(() => User, { description: "L'utilisateur connecté" })
+  me(@CurrentUser() current: AuthenticatedUser) {
+    return this.users.find(current.id);
   }
 
-  @Throttle(LIMITES.changerMotDePasse)
-  @Mutation(() => Utilisateur, {
+  @Throttle(LIMITS.changePassword)
+  @Mutation(() => User, {
     description:
       "Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)",
   })
-  modifierMonProfil(
-    @UtilisateurCourant() courant: UtilisateurAuthentifie,
-    @Args('entree') entree: ModifierMonProfilInput,
-  ): Promise<Utilisateur> {
-    return this.authentification.modifierMonProfil(courant.id, entree);
+  updateMyProfile(
+    @CurrentUser() current: AuthenticatedUser,
+    @Args('input') input: UpdateMyProfileInput,
+  ): Promise<User> {
+    return this.authentication.updateMyProfile(current.id, input);
   }
 
-  @AutoriserSansChangementMotDePasse()
-  @Throttle(LIMITES.changerMotDePasse)
-  @Mutation(() => ResultatConnexion, {
+  @AllowWithoutPasswordChange()
+  @Throttle(LIMITS.changePassword)
+  @Mutation(() => LoginResult, {
     description:
       "Change son mot de passe ; l'ancien n'est requis que hors premier changement. Les autres sessions sont fermées, celle-ci reste ouverte",
   })
-  async changerMonMotDePasse(
-    @UtilisateurCourant() courant: UtilisateurAuthentifie,
-    @Args('ancienMotDePasse', { type: () => String, nullable: true })
-    ancienMotDePasse: string | null,
-    @Args('nouveauMotDePasse') nouveauMotDePasse: string,
-    @Context() contexte: ContexteGraphql,
-  ): Promise<ResultatConnexion> {
-    const session = await this.authentification.changerMotDePasse(
-      courant.id,
-      ancienMotDePasse,
-      nouveauMotDePasse,
-      this.contexteAppel(contexte),
+  async changeMyPassword(
+    @CurrentUser() current: AuthenticatedUser,
+    @Args('oldPassword', { type: () => String, nullable: true })
+    oldPassword: string | null,
+    @Args('newPassword') newPassword: string,
+    @Context() context: GraphqlContext,
+  ): Promise<LoginResult> {
+    const session = await this.authentication.changePassword(
+      current.id,
+      oldPassword,
+      newPassword,
+      this.callContext(context),
     );
-    return this.repondre(session, contexte);
+    return this.respond(session, context);
   }
 
   @Public()
-  @Throttle(LIMITES.motDePasseOublie)
+  @Throttle(LIMITS.forgottenPassword)
   @Mutation(() => Boolean, {
     description: 'Répond toujours true : ne révèle pas si le compte existe',
   })
-  async demanderReinitialisationMotDePasse(
-    @Args('email') email: string,
-  ): Promise<boolean> {
-    await this.reinitialisation.demander(email);
+  async requestPasswordReset(@Args('email') email: string): Promise<boolean> {
+    await this.reset.request(email);
     return true;
   }
 
   @Public()
-  @Throttle(LIMITES.reinitialiser)
+  @Throttle(LIMITS.reset)
   @Mutation(() => Boolean)
-  async reinitialiserMotDePasse(
-    @Args('jeton') jeton: string,
-    @Args('nouveauMotDePasse') nouveauMotDePasse: string,
+  async resetPassword(
+    @Args('token') token: string,
+    @Args('newPassword') newPassword: string,
   ): Promise<boolean> {
-    await this.reinitialisation.reinitialiser(jeton, nouveauMotDePasse);
+    await this.reset.reset(token, newPassword);
     return true;
   }
 
@@ -163,37 +159,31 @@ export class AuthentificationResolver {
     description:
       'Droits (règles CASL, JSON) : sert à masquer les actions interdites, l’API refuse de toute façon',
   })
-  async permissions(@Parent() utilisateur: Utilisateur): Promise<string> {
-    const fiche = await this.professeurs.trouverParUtilisateurId(
-      utilisateur.id,
-    );
-    const droits = definirPermissions({
-      role: utilisateur.role,
-      professeurId: fiche?.id,
+  async permissions(@Parent() user: User): Promise<string> {
+    const profile = await this.teachers.findByUserId(user.id);
+    const rights = definePermissions({
+      role: user.role,
+      teacherId: profile?.id,
     });
-    return JSON.stringify(droits.rules);
+    return JSON.stringify(rights.rules);
   }
 
-  private repondre(
-    session: SessionEmise,
-    contexte: ContexteGraphql,
-  ): ResultatConnexion {
-    poserCookieRafraichissement(
-      contexte.res,
-      session.jetonRafraichissement,
-      this.configuration,
-    );
+  private respond(
+    session: IssuedSession,
+    context: GraphqlContext,
+  ): LoginResult {
+    setRefreshCookie(context.res, session.refreshToken, this.configuration);
     return {
       accessToken: session.accessToken,
-      expireDans: session.expireDans,
-      utilisateur: session.utilisateur,
+      expiresIn: session.expiresIn,
+      user: session.user,
     };
   }
 
-  private contexteAppel(contexte: ContexteGraphql): ContexteAppel {
+  private callContext(context: GraphqlContext): CallContext {
     return {
-      ip: contexte.req.ip ?? null,
-      agentUtilisateur: contexte.req.headers['user-agent'] ?? null,
+      ip: context.req.ip ?? null,
+      userAgent: context.req.headers['user-agent'] ?? null,
     };
   }
 }

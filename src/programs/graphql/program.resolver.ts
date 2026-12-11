@@ -10,9 +10,9 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import * as DataLoader from 'dataloader';
-import { ContexteGraphql } from '../../authentification/cookies';
-import { GardePermissions } from '../../commun/auth/garde-permissions';
-import { Peut } from '../../commun/auth/peut.decorateur';
+import { GraphqlContext } from '../../authentification/cookies';
+import { PermissionsGuard } from '../../commun/auth/garde-permissions';
+import { Can } from '../../commun/auth/peut.decorateur';
 import { AddTeaching } from '../add-teaching';
 import { CreateProgram } from '../create-program';
 import { TeachingView } from '../curriculum';
@@ -38,7 +38,7 @@ import {
 export const TEACHINGS_BATCH_LOADER = Symbol('TEACHINGS_BATCH_LOADER');
 
 @Resolver(() => ProgramType)
-@UseGuards(GardePermissions)
+@UseGuards(PermissionsGuard)
 export class ProgramResolver {
   constructor(
     private readonly listProgramsPage: ListProgramsPage,
@@ -53,7 +53,7 @@ export class ProgramResolver {
     private readonly teachingsBatchLoader: TeachingsBatchLoader,
   ) {}
 
-  @Peut('read', 'Programme')
+  @Can('read', 'Programme')
   @Query(() => ProgramPageType, {
     name: 'programs',
     description: 'Liste paginée des programmes pédagogiques',
@@ -64,12 +64,12 @@ export class ProgramResolver {
   ): Promise<ProgramPageType> {
     const page = await this.listProgramsPage.execute(
       filter.page,
-      filter.taillePage,
+      filter.pageSize,
     );
     return new ProgramPageType(page.elements, page.total);
   }
 
-  @Peut('read', 'Programme')
+  @Can('read', 'Programme')
   @Query(() => ProgramType, {
     name: 'program',
     description: 'Consulter un programme pédagogique par son identifiant',
@@ -81,7 +81,7 @@ export class ProgramResolver {
     return new ProgramType(program);
   }
 
-  @Peut('create', 'Programme')
+  @Can('create', 'Programme')
   @Mutation(() => ProgramType, {
     name: 'createProgram',
     description:
@@ -98,7 +98,7 @@ export class ProgramResolver {
     return new ProgramType(created);
   }
 
-  @Peut('update', 'Programme')
+  @Can('update', 'Programme')
   @Mutation(() => ProgramType, {
     name: 'updateProgram',
     description: "Modifier le libellé et la description d'un programme",
@@ -115,7 +115,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Peut('delete', 'Programme')
+  @Can('delete', 'Programme')
   @Mutation(() => ProgramType, {
     name: 'deleteProgram',
     description: 'Suppression logique du programme et de sa maquette',
@@ -127,7 +127,7 @@ export class ProgramResolver {
     return new ProgramType(deleted);
   }
 
-  @Peut('update', 'Programme')
+  @Can('update', 'Programme')
   @Mutation(() => ProgramType, {
     name: 'addProgramTeaching',
     description: 'Ajouter un enseignement à la maquette du programme',
@@ -144,7 +144,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Peut('update', 'Programme')
+  @Can('update', 'Programme')
   @Mutation(() => ProgramType, {
     name: 'updateProgramTeachingHours',
     description: "Modifier le volume horaire annuel d'un enseignement",
@@ -161,7 +161,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Peut('update', 'Programme')
+  @Can('update', 'Programme')
   @Mutation(() => ProgramType, {
     name: 'removeProgramTeaching',
     description: 'Retirer un enseignement de la maquette du programme',
@@ -174,7 +174,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Peut('read', 'Programme')
+  @Can('read', 'Programme')
   @ResolveField(() => [TeachingType], {
     name: 'teachings',
     description:
@@ -182,7 +182,7 @@ export class ProgramResolver {
   })
   async resolveTeachings(
     @Parent() program: ProgramType,
-    @Context() context: ContexteGraphql,
+    @Context() context: GraphqlContext,
   ): Promise<ReadonlyArray<TeachingType>> {
     const loaded = await this.teachingsLoader(context).load(program.id);
     const views = loaded.length > 0 ? loaded : program.fallbackTeachings();
@@ -190,10 +190,10 @@ export class ProgramResolver {
   }
 
   private teachingsLoader(
-    context: ContexteGraphql,
+    context: GraphqlContext,
   ): DataLoader<string, ReadonlyArray<TeachingView>> {
-    context.chargeurs ??= {};
-    context.chargeurs['programTeachings'] ??= new DataLoader<
+    context.loaders ??= {};
+    context.loaders['programTeachings'] ??= new DataLoader<
       string,
       ReadonlyArray<TeachingView>
     >(async (programIds) => {
@@ -203,7 +203,7 @@ export class ProgramResolver {
         (programId) => teachingsByProgram.get(programId) ?? [],
       );
     });
-    return context.chargeurs['programTeachings'] as DataLoader<
+    return context.loaders['programTeachings'] as DataLoader<
       string,
       ReadonlyArray<TeachingView>
     >;
