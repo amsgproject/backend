@@ -58,16 +58,16 @@ Le hachage des mots de passe et le chiffrement utilisent le module `crypto` de N
 
 ### Dépendances de développement
 
-| Paquet                                                                                                                            | Rôle                                |
-| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `typescript` ^5.7, `ts-node`, `ts-loader`, `tsconfig-paths`                                                                       | compilation et exécution TypeScript |
-| `@nestjs/cli`, `@nestjs/schematics`, `@swc/cli`, `@swc/core`                                                                      | commandes `nest`, build rapide      |
-| `jest` ^29, `ts-jest`, `@nestjs/testing`, `supertest`, `@types/jest`, `@types/supertest`                                          | tests unitaires et e2e              |
-| `@stryker-mutator/core`, `@stryker-mutator/jest-runner`, `@stryker-mutator/typescript-checker`                                    | tests de mutation (StrykerJS)       |
+| Paquet                                                                                                                            | Rôle                                 |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `typescript` ^5.7, `ts-node`, `ts-loader`, `tsconfig-paths`                                                                       | compilation et exécution TypeScript  |
+| `@nestjs/cli`, `@nestjs/schematics`, `@swc/cli`, `@swc/core`                                                                      | commandes `nest`, build rapide       |
+| `jest` ^29, `ts-jest`, `@nestjs/testing`, `supertest`, `@types/jest`, `@types/supertest`                                          | tests unitaires et e2e               |
+| `@stryker-mutator/core`, `@stryker-mutator/jest-runner`, `@stryker-mutator/typescript-checker`                                    | tests de mutation (StrykerJS)        |
 | `@testcontainers/postgresql`, `testcontainers`                                                                                    | tests d'intégration PostgreSQL réels |
-| `eslint` ^9, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier`, `globals`, `@eslint/js`, `@eslint/eslintrc` | analyse statique                    |
-| `prettier` ^3.4                                                                                                                   | formatage                           |
-| `@types/node` ^22, `@types/express` ^5, `source-map-support`                                                                      | typages et traces                   |
+| `eslint` ^9, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier`, `globals`, `@eslint/js`, `@eslint/eslintrc` | analyse statique                     |
+| `prettier` ^3.4                                                                                                                   | formatage                            |
+| `@types/node` ^22, `@types/express` ^5, `source-map-support`                                                                      | typages et traces                    |
 
 ### Ajouter une dépendance
 
@@ -134,6 +134,9 @@ Le modèle est `.env.example`. Le fichier `.env` n'est jamais commité.
 | `PROXY_FIABLE`                                                | `true` derrière Nginx ou Traefik pour lire la vraie IP du client              | `false`                                                                                                                               |
 | `ADMIN_EMAIL`                                                 | Adresse du premier administrateur créé au démarrage s'il n'y en a aucun       | voir section 4                                                                                                                        |
 | `CLE_CHIFFREMENT`                                             | Clé de 32 octets en base64 qui chiffre les codes d'appairage des bornes       | obligatoire                                                                                                                           |
+| `QR_BORNE_ROTATION_SECONDES`                                  | Cadence de changement du QR affiché sur une borne                             | `30`                                                                                                                                  |
+| `SESSION_BORNE_HEURES`                                        | Durée maximale de la session d'une borne ; ensuite, nouveau code d'appairage  | `12`                                                                                                                                  |
+| `INACTIVITE_BORNE_MINUTES`                                    | Une borne qui ne demande plus de QR depuis ce délai perd sa session           | `30`                                                                                                                                  |
 | `RESEND_API_KEY`                                              | Clé Resend                                                                    | vide : les courriels sont seulement écrits dans les logs (hors production)                                                            |
 | `COURRIEL_EXPEDITEUR`                                         | Adresse d'expédition                                                          | `onboarding@resend.dev`                                                                                                               |
 | `COURRIEL_REDIRECTION`                                        | En développement sans domaine, redirige tous les courriels vers cette adresse | vide                                                                                                                                  |
@@ -172,7 +175,7 @@ Opérations disponibles :
 | Authentification (publiques) |                                                    | `connexion`, `rafraichirSession`, `deconnexion`, `demanderReinitialisationMotDePasse`, `reinitialiserMotDePasse`                                                        |
 | Compte connecté              | `moi`                                              | `changerMonMotDePasse`                                                                                                                                                  |
 | Utilisateurs                 | `utilisateurs`, `utilisateur`, `maFicheProfesseur` | `creerUtilisateur`, `modifierUtilisateur` (y compris la fiche professeur), `changerActivationUtilisateur`, `reinitialiserMotDePasseUtilisateur`, `supprimerUtilisateur` |
-| Bornes                       | `bornes` (paginée), `borne`                        | `creerBorne`, `regenererCodeAppairage`, `revoquerBorne`, `supprimerBorne`, `appairerBorne` (publique)                                                                   |
+| Bornes                       | `bornes` (paginée), `borne`                        | `creerBorne`, `regenererCodeAppairage`, `revoquerBorne`, `supprimerBorne`, `appairerBorne` (publique) ; requête publique `qrBorne` (appareil identifié par son cookie)  |
 | Cours                        | `courses`, `course`                                | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                          |
 
 Exemple complet avec `curl` :
@@ -228,6 +231,7 @@ Tous les seuils sont dans un seul fichier, `src/commun/debit/limites.ts`. Au dé
 | `demanderReinitialisationMotDePasse`              | 3 par 15 minutes                               |
 | `reinitialiserMotDePasse`, `changerMonMotDePasse` | 5 par 15 minutes                               |
 | `appairerBorne`                                   | 10 par 15 minutes                              |
+| `qrBorne`                                         | 20 par minute                                  |
 | Toute l'API                                       | 120 par minute et 1000 par 15 minutes (par IP) |
 
 Derrière un proxy, activer `PROXY_FIABLE=true`, sinon toutes les requêtes semblent venir de la même IP.
@@ -314,7 +318,12 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 - **Le serveur est seul juge du pointage** : l'heure et la fenêtre de pointage sont décidées par l'API, jamais par le front ni par le téléphone. La fenêtre (avant et après le début du cours) est un **paramètre de l'école**, modifiable dans le paramétrage, jamais une valeur écrite dans le code. Pour la date et l'heure, utiliser `Horloge` : pas de `new Date()` dans une règle.
 - **Un refus de pointage est un résultat enregistré** (avec son motif), pas une exception.
 - **Paramètres globaux à l'école** (fenêtre de pointage, durées de validité) : lus depuis le paramétrage, jamais de valeur en dur.
-- **Bornes** : appairées par un code, sans connexion humaine. Mode libre-service par défaut : le professeur scanne le QR de la borne et le serveur retrouve sa séance.
+- **Bornes** : appairées par un code, sans connexion humaine. Mode libre-service par défaut : le professeur scanne le QR de la borne et le serveur retrouve sa séance. Fonctionnement :
+  1. L'administrateur crée la borne et lit son code d'appairage (8 caractères, à usage unique).
+  2. Sur l'appareil, la page `/borne` du front demande ce code et appelle `appairerBorne`. L'API pose un cookie `jeton_borne` (HttpOnly, SameSite=Strict) ; le jeton n'est jamais renvoyé dans la réponse, seul son haché est stocké.
+  3. L'appareil appelle `qrBorne` : le contenu est `TT1.<idBorne>.<créneau>.<signature HMAC>`, il change toutes les `QR_BORNE_ROTATION_SECONDES`. Le serveur calcule le temps restant, l'horloge de l'appareil ne compte pas.
+  4. `BornesService.verifierQr` valide un QR scanné : signature, créneau courant ou précédent, borne encore active. Le pointage l'utilisera.
+  5. La session s'arrête à `SESSION_BORNE_HEURES`, après `INACTIVITE_BORNE_MINUTES` sans demande de QR, ou immédiatement à la révocation, à la régénération du code ou à la suppression de la borne : l'API répond alors `SESSION_BORNE_INVALIDE` et l'appareil revient à la saisie du code.
 - **Facturation mensuelle** : une séance pointée est une séance effectuée en entier (durée planifiée multipliée par le taux). Les retards ne sont pas gérés et il n'y a pas de pointage de sortie.
 - **Le taux horaire est défini par cours**, pas par professeur. Les montants sont des chaînes décimales (`"4000.00"`, colonne `numeric`), jamais des nombres à virgule flottante.
 
@@ -482,13 +491,13 @@ Chaque image est aussi étiquetée `sha-<commit>`. Dans Coolify, changer l'étiq
 
 ## 13. État d'avancement
 
-| Fonctionnalité                                                    | État                                                                                        |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Authentification (connexion, session, mot de passe oublié, rôles) | faite                                                                                       |
-| Comptes utilisateurs, professeurs et gestionnaires                | faite                                                                                       |
-| Bornes (création, code d'appairage, révocation)                   | faite côté administration ; le jeton d'appareil et le pointage par la borne restent à faire |
-| Cours                                                             | commencée                                                                                   |
-| Classes, affectations, séances                                    | à faire                                                                                     |
-| Pointage                                                          | à faire                                                                                     |
-| Facturation mensuelle                                             | à faire                                                                                     |
-| Paramétrage                                                       | à faire                                                                                     |
+| Fonctionnalité                                                    | État                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| Authentification (connexion, session, mot de passe oublié, rôles) | faite                                            |
+| Comptes utilisateurs, professeurs et gestionnaires                | faite                                            |
+| Bornes (création, code d'appairage, révocation, QR tournant)      | faite ; le pointage par scan du QR reste à faire |
+| Cours                                                             | commencée                                        |
+| Classes, affectations, séances                                    | à faire                                          |
+| Pointage                                                          | à faire                                          |
+| Facturation mensuelle                                             | à faire                                          |
+| Paramétrage                                                       | à faire                                          |

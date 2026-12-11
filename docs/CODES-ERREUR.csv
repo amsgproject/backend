@@ -13,6 +13,8 @@ DERNIER_ADMIN;403;Il doit rester au moins un administrateur actif;existant
 BORNE_INTROUVABLE;404;Borne introuvable;existant
 BORNE_REVOQUEE;409;Cette borne est révoquée : créez-en une nouvelle;existant
 CODE_APPAIRAGE_INVALIDE;400;Code d'appairage invalide ou déjà utilisé;existant
+SESSION_BORNE_INVALIDE;401;La session de la borne a expiré ou la borne a été révoquée : saisissez un nouveau code;nouveau
+QR_BORNE_INVALIDE;400;QR de borne invalide ou expiré;nouveau
 IDENTIFIANTS_INVALIDES;401;Adresse e-mail ou mot de passe incorrect;nouveau
 SESSION_INVALIDE;401;Session expirée ou invalide, reconnectez-vous;nouveau
 CHANGEMENT_MOT_DE_PASSE_REQUIS;403;Vous devez changer votre mot de passe avant de continuer;nouveau

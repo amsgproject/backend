@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { GestionnaireTransaction } from '../commun/base-de-donnees/gestionnaire-transaction';
@@ -10,10 +11,20 @@ import { ServiceHachage } from '../commun/securite/service-hachage';
 import { Horloge } from '../commun/temps/horloge';
 import { BornesRepository } from './bornes.repository';
 import { BornesService, DELAI_HORS_LIGNE_MS } from './bornes.service';
+import { ConfigurationBorne } from './configuration-borne';
 import { FiltreBornesInput } from './dto/bornes.dto';
 import { Borne, StatutBorne } from './entities/borne.entity';
 
 const MAINTENANT = new Date('2026-12-10T08:00:00Z');
+const ROTATION_MS = 30_000;
+const DUREE_SESSION_MS = 12 * 3_600_000;
+const INACTIVITE_MS = 30 * 60_000;
+const configuration = {
+  rotationQrMs: ROTATION_MS,
+  dureeSessionMs: DUREE_SESSION_MS,
+  inactiviteMs: INACTIVITE_MS,
+  enProduction: false,
+} as ConfigurationBorne;
 const manager = {} as EntityManager;
 
 const uneBorne = (surcharge: Partial<Borne> = {}): Borne =>
@@ -24,12 +35,14 @@ const uneBorne = (surcharge: Partial<Borne> = {}): Borne =>
     statut: StatutBorne.EN_ATTENTE,
     codeAppairageHache: 'empreinte:CODE1234',
     jetonAppareilHache: null,
+    jetonExpireLe: null,
     derniereActiviteLe: null,
     ...surcharge,
   }) as Borne;
 
 describe('BornesService', () => {
   let bornes: jest.Mocked<BornesRepository>;
+  let horloge: { maintenant: () => Date };
   let service: BornesService;
 
   beforeEach(() => {
@@ -37,6 +50,8 @@ describe('BornesService', () => {
       creer: jest.fn(async (donnees) => uneBorne(donnees)),
       lister: jest.fn(),
       trouverParId: jest.fn(),
+      trouverParJetonHache: jest.fn(),
+      enregistrerActivite: jest.fn(),
       trouverEnAttenteParCodeVerrouille: jest.fn(),
       trouverCodeChiffre: jest.fn(),
       sauvegarder: jest.fn(async (borne) => borne),
@@ -47,12 +62,16 @@ describe('BornesService', () => {
       genererJeton: jest.fn().mockReturnValue('jeton-secret'),
       empreinte: jest.fn((secret: string) => `empreinte:${secret}`),
     } as unknown as ServiceHachage;
-    const horloge = { maintenant: () => MAINTENANT } as Horloge;
+    horloge = { maintenant: () => MAINTENANT };
     const transaction = {
       executer: jest.fn((travail) => travail(manager)),
     } as unknown as GestionnaireTransaction;
 
+    process.env.CLE_CHIFFREMENT = Buffer.alloc(32, 7).toString('base64');
+    const vraiChiffrement = new ServiceChiffrement();
     const chiffrement = {
+      signer: (usage: string, donnees: string) =>
+        vraiChiffrement.signer(usage, donnees),
       chiffrer: jest.fn((texte: string) => `chiffre:${texte}`),
       dechiffrer: jest.fn((valeur: string) => valeur.replace('chiffre:', '')),
     } as unknown as ServiceChiffrement;
@@ -61,8 +80,9 @@ describe('BornesService', () => {
       bornes,
       hachage,
       chiffrement,
-      horloge,
+      horloge as Horloge,
       transaction,
+      configuration,
     );
   });
 
@@ -126,6 +146,16 @@ describe('BornesService', () => {
         jetonAppareilHache: 'empreinte:jeton-secret',
         derniereActiviteLe: MAINTENANT,
       });
+    });
+
+    it("limite la session de l'appareil à la durée configurée", async () => {
+      bornes.trouverEnAttenteParCodeVerrouille.mockResolvedValue(uneBorne());
+
+      const { borne } = await service.appairer({ code: 'CODE1234' });
+
+      expect(borne.jetonExpireLe).toEqual(
+        new Date(MAINTENANT.getTime() + DUREE_SESSION_MS),
+      );
     });
 
     it("cherche avec l'empreinte du code, jamais le code en clair", async () => {
@@ -193,6 +223,7 @@ describe('BornesService', () => {
         statut: StatutBorne.REVOQUEE,
         codeAppairageHache: null,
         jetonAppareilHache: null,
+        jetonExpireLe: null,
       });
     });
 
@@ -225,6 +256,185 @@ describe('BornesService', () => {
       });
 
       await expect(service.consulterCodeAppairage(borne)).resolves.toBeNull();
+    });
+  });
+
+  describe('authentifierAppareil', () => {
+    const active = (surcharge: Partial<Borne> = {}) =>
+      uneBorne({
+        statut: StatutBorne.ACTIVE,
+        jetonAppareilHache: 'empreinte:jeton-secret',
+        jetonExpireLe: new Date(MAINTENANT.getTime() + 3_600_000),
+        derniereActiviteLe: new Date(MAINTENANT.getTime() - 60_000),
+        ...surcharge,
+      });
+
+    const refus = (jeton: string | undefined) =>
+      expect(service.authentifierAppareil(jeton)).rejects;
+
+    it("reconnaît la borne par l'empreinte du jeton et note son activité", async () => {
+      bornes.trouverParJetonHache.mockResolvedValue(active());
+
+      const borne = await service.authentifierAppareil('jeton-secret');
+
+      expect(bornes.trouverParJetonHache).toHaveBeenCalledWith(
+        'empreinte:jeton-secret',
+      );
+      expect(borne.id).toBe('b1');
+      expect(bornes.enregistrerActivite).toHaveBeenCalledWith('b1', MAINTENANT);
+    });
+
+    it('refuse sans jeton, sans interroger la base', async () => {
+      await refus(undefined).toBeInstanceOf(UnauthorizedException);
+      expect(bornes.trouverParJetonHache).not.toHaveBeenCalled();
+    });
+
+    it('refuse un jeton inconnu', async () => {
+      bornes.trouverParJetonHache.mockResolvedValue(null);
+
+      await refus('inconnu').toMatchObject({
+        response: { code: 'SESSION_BORNE_INVALIDE' },
+      });
+    });
+
+    it('refuse une borne révoquée ou redevenue en attente (révocation immédiate)', async () => {
+      bornes.trouverParJetonHache.mockResolvedValue(
+        active({ statut: StatutBorne.REVOQUEE }),
+      );
+      await refus('jeton-secret').toBeInstanceOf(UnauthorizedException);
+
+      bornes.trouverParJetonHache.mockResolvedValue(
+        active({ statut: StatutBorne.EN_ATTENTE }),
+      );
+      await refus('jeton-secret').toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('refuse une session arrivée à échéance', async () => {
+      bornes.trouverParJetonHache.mockResolvedValue(
+        active({ jetonExpireLe: MAINTENANT }),
+      );
+
+      await refus('jeton-secret').toBeInstanceOf(UnauthorizedException);
+      expect(bornes.enregistrerActivite).not.toHaveBeenCalled();
+    });
+
+    it("refuse une borne silencieuse depuis plus que le délai d'inactivité", async () => {
+      bornes.trouverParJetonHache.mockResolvedValue(
+        active({
+          derniereActiviteLe: new Date(
+            MAINTENANT.getTime() - INACTIVITE_MS - 1,
+          ),
+        }),
+      );
+
+      await refus('jeton-secret').toBeInstanceOf(UnauthorizedException);
+    });
+
+    it("accepte une borne silencieuse pile au délai d'inactivité", async () => {
+      bornes.trouverParJetonHache.mockResolvedValue(
+        active({
+          derniereActiviteLe: new Date(MAINTENANT.getTime() - INACTIVITE_MS),
+        }),
+      );
+
+      await expect(
+        service.authentifierAppareil('jeton-secret'),
+      ).resolves.toBeDefined();
+    });
+  });
+
+  describe('QR de la borne', () => {
+    const active = uneBorne({
+      statut: StatutBorne.ACTIVE,
+      nom: 'Entrée principale',
+      emplacement: 'Hall',
+    });
+    const heure = (decalageMs: number) => {
+      horloge.maintenant = () => new Date(MAINTENANT.getTime() + decalageMs);
+    };
+
+    it("n'expose que le nom et l'emplacement, avec le temps restant calculé par le serveur", () => {
+      const qr = service.emettreQr(active);
+
+      expect(qr.nomBorne).toBe('Entrée principale');
+      expect(qr.emplacementBorne).toBe('Hall');
+      expect(qr.rotationSecondes).toBe(30);
+      expect(qr.expireDansMs).toBeGreaterThan(0);
+      expect(qr.expireDansMs).toBeLessThanOrEqual(ROTATION_MS);
+      expect(qr.contenu.startsWith('TT1.b1.')).toBe(true);
+    });
+
+    it('garde le même contenu dans un créneau et en change au suivant', () => {
+      const debut = Math.ceil(MAINTENANT.getTime() / ROTATION_MS) * ROTATION_MS;
+      horloge.maintenant = () => new Date(debut);
+      const premier = service.emettreQr(active);
+      horloge.maintenant = () => new Date(debut + ROTATION_MS - 1);
+      const dernier = service.emettreQr(active);
+      horloge.maintenant = () => new Date(debut + ROTATION_MS);
+      const suivant = service.emettreQr(active);
+
+      expect(dernier.contenu).toBe(premier.contenu);
+      expect(dernier.expireDansMs).toBe(1);
+      expect(suivant.contenu).not.toBe(premier.contenu);
+    });
+
+    it("accepte un QR du créneau courant et du précédent, pas d'un plus ancien", async () => {
+      bornes.trouverParId.mockResolvedValue(active);
+      const emis = service.emettreQr(active).contenu;
+
+      heure(ROTATION_MS);
+      await expect(service.verifierQr(emis)).resolves.toBe(active);
+
+      heure(3 * ROTATION_MS);
+      await expect(service.verifierQr(emis)).rejects.toMatchObject({
+        response: { code: 'QR_BORNE_INVALIDE' },
+      });
+    });
+
+    it('refuse un QR du futur', async () => {
+      bornes.trouverParId.mockResolvedValue(active);
+      heure(5 * ROTATION_MS);
+      const futur = service.emettreQr(active).contenu;
+      heure(0);
+
+      await expect(service.verifierQr(futur)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('refuse un QR falsifié ou mal formé', async () => {
+      bornes.trouverParId.mockResolvedValue(active);
+      const emis = service.emettreQr(active).contenu;
+      const [prefixe, , creneau, signature] = emis.split('.');
+
+      for (const faux of [
+        '',
+        'nimporte quoi',
+        `${prefixe}.autre-borne.${creneau}.${signature}`,
+        `${prefixe}.b1.${creneau}.${signature.slice(0, -2)}xx`,
+        `XX1.b1.${creneau}.${signature}`,
+        `${prefixe}.b1.abc.${signature}`,
+      ]) {
+        await expect(service.verifierQr(faux)).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      }
+    });
+
+    it("refuse le QR d'une borne révoquée ou supprimée", async () => {
+      const emis = service.emettreQr(active).contenu;
+
+      bornes.trouverParId.mockResolvedValue(
+        uneBorne({ statut: StatutBorne.REVOQUEE }),
+      );
+      await expect(service.verifierQr(emis)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      bornes.trouverParId.mockResolvedValue(null);
+      await expect(service.verifierQr(emis)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
   });
 

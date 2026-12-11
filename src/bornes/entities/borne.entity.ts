@@ -68,6 +68,10 @@ export class Borne {
   })
   jetonAppareilHache: string | null;
 
+  /** Fin de la session de l'appareil : passé ce délai, un nouveau code d'appairage est nécessaire. */
+  @Column({ name: 'jeton_expire_le', type: 'timestamptz', nullable: true })
+  jetonExpireLe: Date | null;
+
   @Column({ name: 'derniere_activite_le', type: 'timestamptz', nullable: true })
   @Field(() => Date, { nullable: true })
   derniereActiviteLe: Date | null;

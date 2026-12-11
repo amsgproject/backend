@@ -40,6 +40,18 @@ export class BornesRepository {
     });
   }
 
+  /** Seul le haché du jeton est stocké : la recherche se fait sur l'empreinte. */
+  trouverParJetonHache(jetonAppareilHache: string): Promise<Borne | null> {
+    return this.depot.findOneBy({ jetonAppareilHache });
+  }
+
+  async enregistrerActivite(id: string, le: Date): Promise<void> {
+    await this.depot.update(
+      { id, statut: StatutBorne.ACTIVE },
+      { derniereActiviteLe: le },
+    );
+  }
+
   async trouverCodeChiffre(id: string): Promise<string | null> {
     const borne = await this.depot.findOne({
       where: { id },

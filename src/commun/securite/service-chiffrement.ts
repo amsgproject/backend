@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+} from 'node:crypto';
 
 const ALGORITHME = 'aes-256-gcm';
 const LONGUEUR_CLE = 32;
@@ -31,6 +36,12 @@ export class ServiceChiffrement {
     return [iv, chiffreur.getAuthTag(), donnees]
       .map((partie) => partie.toString('base64url'))
       .join(SEPARATEUR);
+  }
+
+  /** Signature HMAC-SHA256 : la clé est dérivée par usage, elle ne sert jamais telle quelle à signer. */
+  signer(usage: string, donnees: string): string {
+    const cleDerivee = createHmac('sha256', this.cle).update(usage).digest();
+    return createHmac('sha256', cleDerivee).update(donnees).digest('base64url');
   }
 
   /** Renvoie null si la valeur est illisible (clé changée, donnée altérée). */

@@ -55,14 +55,37 @@ export class BorneAvecCodeAppairage {
 }
 
 @ObjectType({
-  description: "Le jeton d'appareil n'est renvoyé qu'ici, une seule fois",
+  description:
+    "Le jeton d'appareil n'est jamais renvoyé : il est posé dans un cookie HttpOnly",
 })
 export class ResultatAppairage {
   @Field(() => Borne)
   borne: Borne;
 
+  @Field({ description: "Fin de la session de l'appareil" })
+  sessionExpireLe: Date;
+}
+
+@ObjectType({
+  description: 'QR à afficher sur la borne ; il change à chaque rotation',
+})
+export class QrBorne {
+  @Field({ description: 'Contenu signé à encoder dans le QR' })
+  contenu: string;
+
+  @Field(() => Int, {
+    description: 'Temps restant avant la rotation, calculé par le serveur',
+  })
+  expireDansMs: number;
+
+  @Field(() => Int)
+  rotationSecondes: number;
+
   @Field()
-  jetonAppareil: string;
+  nomBorne: string;
+
+  @Field(() => String, { nullable: true })
+  emplacementBorne: string | null;
 }
 
 @InputType()

@@ -57,6 +57,15 @@ export const CATALOGUE_ERREURS = {
     statut: 400,
     message: "Code d'appairage invalide ou déjà utilisé",
   },
+  SESSION_BORNE_INVALIDE: {
+    statut: 401,
+    message:
+      'La session de la borne a expiré ou la borne a été révoquée : saisissez un nouveau code',
+  },
+  QR_BORNE_INVALIDE: {
+    statut: 400,
+    message: 'QR de borne invalide ou expiré',
+  },
   IDENTIFIANTS_INVALIDES: {
     statut: 401,
     message: 'Adresse e-mail ou mot de passe incorrect',

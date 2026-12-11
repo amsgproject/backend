@@ -57,4 +57,32 @@ describe('ServiceChiffrement', () => {
 
     expect(service.dechiffrer(service.chiffrer('x'))).toBe('x');
   });
+
+  describe('signer', () => {
+    const creer = (cle = randomBytes(32).toString('base64')) => {
+      process.env.CLE_CHIFFREMENT = cle;
+      return new ServiceChiffrement();
+    };
+
+    it('est stable pour une même clé, un même usage et les mêmes données', () => {
+      const cle = randomBytes(32).toString('base64');
+
+      expect(creer(cle).signer('qr', 'a.1')).toBe(
+        creer(cle).signer('qr', 'a.1'),
+      );
+    });
+
+    it("change avec les données, avec l'usage et avec la clé", () => {
+      const service = creer();
+      const reference = service.signer('qr', 'a.1');
+
+      expect(service.signer('qr', 'a.2')).not.toBe(reference);
+      expect(service.signer('autre', 'a.1')).not.toBe(reference);
+      expect(creer().signer('qr', 'a.1')).not.toBe(reference);
+    });
+
+    it('produit du base64url sans point, utilisable dans un QR', () => {
+      expect(creer().signer('qr', 'a.1')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    });
+  });
 });

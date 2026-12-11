@@ -144,7 +144,9 @@ type Mutation {
   """Ajouter un enseignement à la maquette du programme"""
   addProgramTeaching(id: ID!, input: AddTeachingInput!): Program!
 
-  """Échange un code d'appairage contre un jeton d'appareil"""
+  """
+  Échange un code d'appairage contre une session d'appareil (cookie HttpOnly)
+  """
   appairerBorne(entree: AppairerBorneInput!): ResultatAppairage!
 
   """Attribuer un programme à une classe (rejeté si elle en suit déjà un)"""
@@ -266,6 +268,18 @@ type ProgramPage {
   total: Int!
 }
 
+"""QR à afficher sur la borne ; il change à chaque rotation"""
+type QrBorne {
+  """Contenu signé à encoder dans le QR"""
+  contenu: String!
+  emplacementBorne: String
+
+  """Temps restant avant la rotation, calculé par le serveur"""
+  expireDansMs: Int!
+  nomBorne: String!
+  rotationSecondes: Int!
+}
+
 type Query {
   borne(id: ID!): Borne!
   bornes(filtre: FiltreBornesInput): PageBornes!
@@ -287,6 +301,11 @@ type Query {
   """Liste paginée des programmes pédagogiques"""
   programs(filter: ProgramFilterInput): ProgramPage!
 
+  """
+  QR courant de la borne, identifiée par son cookie ; SESSION_BORNE_INVALIDE si la session a expiré ou si la borne est révoquée
+  """
+  qrBorne: QrBorne!
+
   """Consulter une classe par son identifiant"""
   schoolClass(id: ID!): SchoolClass!
 
@@ -302,10 +321,14 @@ input RemoveTeachingInput {
   courseId: ID!
 }
 
-"""Le jeton d'appareil n'est renvoyé qu'ici, une seule fois"""
+"""
+Le jeton d'appareil n'est jamais renvoyé : il est posé dans un cookie HttpOnly
+"""
 type ResultatAppairage {
   borne: Borne!
-  jetonAppareil: String!
+
+  """Fin de la session de l'appareil"""
+  sessionExpireLe: DateTime!
 }
 
 type ResultatConnexion {

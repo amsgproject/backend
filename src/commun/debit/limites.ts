@@ -32,6 +32,10 @@ export const LIMITES = {
     minute: { limit: 10, ttl: MINUTE },
     quart: { limit: 10, ttl: QUART_D_HEURE },
   },
+  qrBorne: {
+    minute: { limit: 20, ttl: MINUTE },
+    quart: { limit: 200, ttl: QUART_D_HEURE },
+  },
 } as const;
 
 /** Fenêtres déclarées une fois ; chaque opération les surcharge avec @Throttle(LIMITES.x). */
