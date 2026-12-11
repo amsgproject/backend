@@ -456,7 +456,7 @@ npm run migration:generate -- src/migrations/NomDeLaMigration
 npm run migration:run
 ```
 
-`migration:generate` compare les entités avec la base locale (il faut donc une base à jour avant la modification) et écrit le fichier. Relire le fichier généré, le commiter, puis vérifier qu'une seconde génération répond « No changes ». Une migration déjà fusionnée dans `master` ne se modifie jamais : on en ajoute une nouvelle. `npm run migration:revert` annule la dernière en local.
+`migration:generate` compare les entités avec la base locale (il faut donc une base à jour avant la modification) et écrit le fichier. Relire le fichier généré, le commiter, puis vérifier qu'une seconde génération répond « No changes ». Une migration déjà fusionnée dans `develop` ne se modifie jamais : on en ajoute une nouvelle. `npm run migration:revert` annule la dernière en local.
 
 ### Revenir en arrière
 
