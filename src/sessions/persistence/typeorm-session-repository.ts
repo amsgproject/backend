@@ -2,18 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { error } from '../../commun/erreurs/catalogue-erreurs';
-import { Session, SessionPage, SessionRepository } from '../session';
+import {
+  TeachingSession,
+  TeachingSessionPage,
+  TeachingSessionRepository,
+} from '../session';
 import { SessionSlot } from '../session-slot';
 import { SessionOrmEntity } from './session.orm-entity';
 
 @Injectable()
-export class TypeOrmSessionRepository implements SessionRepository {
+export class TypeOrmSessionRepository implements TeachingSessionRepository {
   constructor(
     @InjectRepository(SessionOrmEntity)
     private readonly repository: Repository<SessionOrmEntity>,
   ) {}
 
-  async findActiveByClassId(classId: string): Promise<ReadonlyArray<Session>> {
+  async findActiveByClassId(
+    classId: string,
+  ): Promise<ReadonlyArray<TeachingSession>> {
     const entities = await this.repository.find({
       where: { classId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
@@ -25,7 +31,7 @@ export class TypeOrmSessionRepository implements SessionRepository {
     classId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage> {
+  ): Promise<TeachingSessionPage> {
     const [entities, total] = await this.repository.findAndCount({
       where: { classId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
@@ -43,7 +49,7 @@ export class TypeOrmSessionRepository implements SessionRepository {
     courseId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage> {
+  ): Promise<TeachingSessionPage> {
     const [entities, total] = await this.repository.findAndCount({
       where: { classId, courseId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
@@ -56,7 +62,7 @@ export class TypeOrmSessionRepository implements SessionRepository {
     };
   }
 
-  async getById(id: string): Promise<Session> {
+  async getById(id: string): Promise<TeachingSession> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
       throw error('TEACHING_SESSION_NOT_FOUND');
@@ -64,7 +70,7 @@ export class TypeOrmSessionRepository implements SessionRepository {
     return this.toDomain(matching[0]);
   }
 
-  async save(session: Session): Promise<void> {
+  async save(session: TeachingSession): Promise<void> {
     const view = session.toView();
     const persisted = {
       classId: view.classId,
@@ -92,8 +98,8 @@ export class TypeOrmSessionRepository implements SessionRepository {
     await this.repository.softRemove(matching[0]);
   }
 
-  private toDomain(entity: SessionOrmEntity): Session {
-    return new Session(
+  private toDomain(entity: SessionOrmEntity): TeachingSession {
+    return new TeachingSession(
       entity.id,
       entity.classId,
       entity.courseId,

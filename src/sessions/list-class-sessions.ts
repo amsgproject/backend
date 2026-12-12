@@ -1,12 +1,12 @@
 import {
   ClassTeachingCatalog,
-  SessionPage,
-  SessionRepository,
+  TeachingSessionPage,
+  TeachingSessionRepository,
 } from './session';
 
 export class ListClassSessions {
   constructor(
-    private readonly sessions: SessionRepository,
+    private readonly sessions: TeachingSessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
   ) {}
 
@@ -14,7 +14,7 @@ export class ListClassSessions {
     classId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage> {
+  ): Promise<TeachingSessionPage> {
     await this.teachingCatalog.ensureActiveClassExists(classId);
     return this.sessions.findPageByClassId(classId, page, pageSize);
   }

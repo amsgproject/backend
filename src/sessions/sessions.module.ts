@@ -15,14 +15,18 @@ import { UuidSessionIdGenerator } from './persistence/uuid-session-id-generator'
 import { ScheduleSession } from './schedule-session';
 import {
   ClassTeachingCatalog,
-  SessionIdGenerator,
-  SessionRepository,
+  TeachingSessionIdGenerator,
+  TeachingSessionRepository,
 } from './session';
 import { UpdateSession } from './update-session';
 
-export const SESSION_REPOSITORY = Symbol('SESSION_REPOSITORY');
+export const TEACHING_SESSION_REPOSITORY = Symbol(
+  'TEACHING_SESSION_REPOSITORY',
+);
 export const CLASS_TEACHING_CATALOG = Symbol('CLASS_TEACHING_CATALOG');
-export const SESSION_ID_GENERATOR = Symbol('SESSION_ID_GENERATOR');
+export const TEACHING_SESSION_ID_GENERATOR = Symbol(
+  'TEACHING_SESSION_ID_GENERATOR',
+);
 
 @Module({
   imports: [
@@ -35,61 +39,67 @@ export const SESSION_ID_GENERATOR = Symbol('SESSION_ID_GENERATOR');
     TypeOrmSessionRepository,
     ModuleClassTeachingCatalog,
     UuidSessionIdGenerator,
-    { provide: SESSION_REPOSITORY, useExisting: TypeOrmSessionRepository },
+    {
+      provide: TEACHING_SESSION_REPOSITORY,
+      useExisting: TypeOrmSessionRepository,
+    },
     {
       provide: CLASS_TEACHING_CATALOG,
       useExisting: ModuleClassTeachingCatalog,
     },
-    { provide: SESSION_ID_GENERATOR, useExisting: UuidSessionIdGenerator },
+    {
+      provide: TEACHING_SESSION_ID_GENERATOR,
+      useExisting: UuidSessionIdGenerator,
+    },
     {
       provide: ListClassSessions,
-      inject: [SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
+      inject: [TEACHING_SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
       useFactory: (
-        repository: SessionRepository,
+        repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
       ) => new ListClassSessions(repository, teachingCatalog),
     },
     {
       provide: ListTeachingSessions,
-      inject: [SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
+      inject: [TEACHING_SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
       useFactory: (
-        repository: SessionRepository,
+        repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
       ) => new ListTeachingSessions(repository, teachingCatalog),
     },
     {
       provide: GetTeachingHoursSummary,
-      inject: [SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
+      inject: [TEACHING_SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
       useFactory: (
-        repository: SessionRepository,
+        repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
       ) => new GetTeachingHoursSummary(repository, teachingCatalog),
     },
     {
       provide: ScheduleSession,
       inject: [
-        SESSION_REPOSITORY,
+        TEACHING_SESSION_REPOSITORY,
         CLASS_TEACHING_CATALOG,
-        SESSION_ID_GENERATOR,
+        TEACHING_SESSION_ID_GENERATOR,
       ],
       useFactory: (
-        repository: SessionRepository,
+        repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
-        idGenerator: SessionIdGenerator,
+        idGenerator: TeachingSessionIdGenerator,
       ) => new ScheduleSession(repository, teachingCatalog, idGenerator),
     },
     {
       provide: UpdateSession,
-      inject: [SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
+      inject: [TEACHING_SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
       useFactory: (
-        repository: SessionRepository,
+        repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
       ) => new UpdateSession(repository, teachingCatalog),
     },
     {
       provide: CancelSession,
-      inject: [SESSION_REPOSITORY],
-      useFactory: (repository: SessionRepository) =>
+      inject: [TEACHING_SESSION_REPOSITORY],
+      useFactory: (repository: TeachingSessionRepository) =>
         new CancelSession(repository),
     },
     SessionResolver,

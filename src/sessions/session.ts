@@ -2,8 +2,8 @@ import { error } from '../commun/erreurs/catalogue-erreurs';
 import { SessionDurationUpdate } from './session-duration';
 import { SessionSlot } from './session-slot';
 
-export interface SessionPage {
-  readonly elements: ReadonlyArray<Session>;
+export interface TeachingSessionPage {
+  readonly elements: ReadonlyArray<TeachingSession>;
   readonly total: number;
 }
 
@@ -15,7 +15,7 @@ export interface TeachingHoursSummary {
   readonly remainingMinutes: number;
 }
 
-export interface SessionIdGenerator {
+export interface TeachingSessionIdGenerator {
   next(): string;
 }
 
@@ -24,25 +24,25 @@ export interface ClassTeachingCatalog {
   getPlannedMinutes(classId: string, courseId: string): Promise<number>;
 }
 
-export interface SessionRepository {
-  findActiveByClassId(classId: string): Promise<ReadonlyArray<Session>>;
+export interface TeachingSessionRepository {
+  findActiveByClassId(classId: string): Promise<ReadonlyArray<TeachingSession>>;
   findPageByClassId(
     classId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage>;
+  ): Promise<TeachingSessionPage>;
   findPageByTeaching(
     classId: string,
     courseId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage>;
-  getById(id: string): Promise<Session>;
-  save(session: Session): Promise<void>;
+  ): Promise<TeachingSessionPage>;
+  getById(id: string): Promise<TeachingSession>;
+  save(session: TeachingSession): Promise<void>;
   delete(id: string): Promise<void>;
 }
 
-export interface SessionView {
+export interface TeachingSessionView {
   readonly id: string;
   readonly classId: string;
   readonly courseId: string;
@@ -51,7 +51,7 @@ export interface SessionView {
   readonly durationMinutes: number;
 }
 
-export class Session {
+export class TeachingSession {
   constructor(
     private readonly id: string,
     private readonly classId: string,
@@ -63,7 +63,7 @@ export class Session {
     return this.id === id;
   }
 
-  hasSameIdAs(other: Session): boolean {
+  hasSameIdAs(other: TeachingSession): boolean {
     return other.hasId(this.id);
   }
 
@@ -75,7 +75,7 @@ export class Session {
     return this.belongsToClass(classId) && this.courseId === courseId;
   }
 
-  conflictsWith(other: Session): boolean {
+  conflictsWith(other: TeachingSession): boolean {
     return other.overlapsExcludingSelf(this.id, this.slot);
   }
 
@@ -97,8 +97,8 @@ export class Session {
     date: string,
     startTime: string,
     durationUpdate: SessionDurationUpdate,
-  ): Session {
-    return new Session(
+  ): TeachingSession {
+    return new TeachingSession(
       this.id,
       this.classId,
       this.courseId,
@@ -106,7 +106,9 @@ export class Session {
     );
   }
 
-  ensureNoConflictWith(existingClassSessions: ReadonlyArray<Session>): void {
+  ensureNoConflictWith(
+    existingClassSessions: ReadonlyArray<TeachingSession>,
+  ): void {
     if (
       existingClassSessions.some((existing) => existing.conflictsWith(this))
     ) {
@@ -114,7 +116,7 @@ export class Session {
     }
   }
 
-  toView(): SessionView {
+  toView(): TeachingSessionView {
     const slotView = this.slot.toView();
     return {
       id: this.id,

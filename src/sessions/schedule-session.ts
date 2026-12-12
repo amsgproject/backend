@@ -1,8 +1,8 @@
 import {
   ClassTeachingCatalog,
-  Session,
-  SessionIdGenerator,
-  SessionRepository,
+  TeachingSession,
+  TeachingSessionIdGenerator,
+  TeachingSessionRepository,
 } from './session';
 import { SessionDurationChoice } from './session-duration';
 import { SessionSlot } from './session-slot';
@@ -12,9 +12,9 @@ export class ScheduleSession {
   private readonly teachingHours = new TeachingHoursService();
 
   constructor(
-    private readonly sessions: SessionRepository,
+    private readonly sessions: TeachingSessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
-    private readonly idGenerator: SessionIdGenerator,
+    private readonly idGenerator: TeachingSessionIdGenerator,
   ) {}
 
   async execute(
@@ -23,7 +23,7 @@ export class ScheduleSession {
     date: string,
     startTime: string,
     durationChoice: SessionDurationChoice,
-  ): Promise<Session> {
+  ): Promise<TeachingSession> {
     const plannedMinutes = await this.teachingCatalog.getPlannedMinutes(
       classId,
       courseId,
@@ -36,7 +36,7 @@ export class ScheduleSession {
       plannedMinutes,
       classSessions,
     );
-    const session = new Session(
+    const session = new TeachingSession(
       this.idGenerator.next(),
       classId,
       courseId,

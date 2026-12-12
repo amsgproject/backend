@@ -1,4 +1,8 @@
-import { ClassTeachingCatalog, Session, SessionRepository } from './session';
+import {
+  ClassTeachingCatalog,
+  TeachingSession,
+  TeachingSessionRepository,
+} from './session';
 import { SessionDurationUpdate } from './session-duration';
 import { TeachingHoursService } from './teaching-hours-service';
 
@@ -6,7 +10,7 @@ export class UpdateSession {
   private readonly teachingHours = new TeachingHoursService();
 
   constructor(
-    private readonly sessions: SessionRepository,
+    private readonly sessions: TeachingSessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
   ) {}
 
@@ -15,7 +19,7 @@ export class UpdateSession {
     date: string,
     startTime: string,
     durationUpdate: SessionDurationUpdate,
-  ): Promise<Session> {
+  ): Promise<TeachingSession> {
     const currentSession = await this.sessions.getById(sessionId);
     const { classId, courseId } = currentSession.toView();
     const plannedMinutes = await this.teachingCatalog.getPlannedMinutes(

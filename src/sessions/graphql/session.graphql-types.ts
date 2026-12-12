@@ -1,7 +1,7 @@
 import { Field, ID, InputType, Int, ObjectType } from '@nestjs/graphql';
 import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 import { PaginationInput } from '../../commun/pagination/pagination.input';
-import { Session, TeachingHoursSummary } from '../session';
+import { TeachingSession, TeachingHoursSummary } from '../session';
 import {
   CustomSessionDuration,
   DefaultSessionDuration,
@@ -35,7 +35,7 @@ export class SessionType {
   })
   readonly durationMinutes: number;
 
-  constructor(session: Session) {
+  constructor(session: TeachingSession) {
     const view = session.toView();
     this.id = view.id;
     this.classId = view.classId;
@@ -56,7 +56,7 @@ export class SessionPageType {
   @Field(() => Int)
   readonly total: number;
 
-  constructor(elements: ReadonlyArray<Session>, total: number) {
+  constructor(elements: ReadonlyArray<TeachingSession>, total: number) {
     this.elements = elements.map((session) => new SessionType(session));
     this.total = total;
   }

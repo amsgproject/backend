@@ -1,5 +1,5 @@
 import { error } from '../commun/erreurs/catalogue-erreurs';
-import { Session, TeachingHoursSummary } from './session';
+import { TeachingSession, TeachingHoursSummary } from './session';
 
 export class TeachingHoursBalance {
   private readonly remainingMinutes: number;
@@ -16,7 +16,7 @@ export class TeachingHoursBalance {
     this.remainingMinutes = plannedMinutes - scheduledMinutes;
   }
 
-  allocate(session: Session): TeachingHoursBalance {
+  allocate(session: TeachingSession): TeachingHoursBalance {
     return new TeachingHoursBalance(
       this.classId,
       this.courseId,
@@ -41,7 +41,7 @@ export class TeachingHoursService {
     classId: string,
     courseId: string,
     plannedMinutes: number,
-    activeClassSessions: ReadonlyArray<Session>,
+    activeClassSessions: ReadonlyArray<TeachingSession>,
   ): TeachingHoursBalance {
     const scheduledMinutes = activeClassSessions.reduce(
       (total, session) =>
@@ -57,11 +57,11 @@ export class TeachingHoursService {
   }
 
   calculateBalanceExcluding(
-    excludedSession: Session,
+    excludedSession: TeachingSession,
     classId: string,
     courseId: string,
     plannedMinutes: number,
-    activeClassSessions: ReadonlyArray<Session>,
+    activeClassSessions: ReadonlyArray<TeachingSession>,
   ): TeachingHoursBalance {
     const otherSessions = activeClassSessions.filter(
       (existing) => !existing.hasSameIdAs(excludedSession),

@@ -1,10 +1,10 @@
 import { error } from '../commun/erreurs/catalogue-erreurs';
 import {
   ClassTeachingCatalog,
-  Session,
-  SessionIdGenerator,
-  SessionPage,
-  SessionRepository,
+  TeachingSession,
+  TeachingSessionIdGenerator,
+  TeachingSessionPage,
+  TeachingSessionRepository,
 } from './session';
 
 const MINUTES_PER_HOUR = 60;
@@ -43,11 +43,13 @@ interface RegisteredClassEntry {
   readonly programState: ClassProgramState;
 }
 
-export class InMemorySessionRepository implements SessionRepository {
-  private sessions: ReadonlyArray<Session> = [];
+export class InMemorySessionRepository implements TeachingSessionRepository {
+  private sessions: ReadonlyArray<TeachingSession> = [];
   private readonly deletedIds = new Set<string>();
 
-  findActiveByClassId(classId: string): Promise<ReadonlyArray<Session>> {
+  findActiveByClassId(
+    classId: string,
+  ): Promise<ReadonlyArray<TeachingSession>> {
     return Promise.resolve(
       this.activeSessions().filter((session) =>
         session.belongsToClass(classId),
@@ -59,7 +61,7 @@ export class InMemorySessionRepository implements SessionRepository {
     classId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage> {
+  ): Promise<TeachingSessionPage> {
     const matching = this.activeSessions().filter((session) =>
       session.belongsToClass(classId),
     );
@@ -71,14 +73,14 @@ export class InMemorySessionRepository implements SessionRepository {
     courseId: string,
     page: number,
     pageSize: number,
-  ): Promise<SessionPage> {
+  ): Promise<TeachingSessionPage> {
     const matching = this.activeSessions().filter((session) =>
       session.belongsToTeaching(classId, courseId),
     );
     return Promise.resolve(this.paginate(matching, page, pageSize));
   }
 
-  getById(id: string): Promise<Session> {
+  getById(id: string): Promise<TeachingSession> {
     const matching = this.activeSessions().filter((session) =>
       session.hasId(id),
     );
@@ -88,7 +90,7 @@ export class InMemorySessionRepository implements SessionRepository {
     return Promise.resolve(matching[0]);
   }
 
-  save(session: Session): Promise<void> {
+  save(session: TeachingSession): Promise<void> {
     const exists = this.sessions.some((existing) =>
       existing.hasSameIdAs(session),
     );
@@ -105,7 +107,7 @@ export class InMemorySessionRepository implements SessionRepository {
     return Promise.resolve();
   }
 
-  private activeSessions(): ReadonlyArray<Session> {
+  private activeSessions(): ReadonlyArray<TeachingSession> {
     return this.sessions.filter(
       (session) =>
         ![...this.deletedIds].some((deletedId) => session.hasId(deletedId)),
@@ -113,10 +115,10 @@ export class InMemorySessionRepository implements SessionRepository {
   }
 
   private paginate(
-    items: ReadonlyArray<Session>,
+    items: ReadonlyArray<TeachingSession>,
     page: number,
     pageSize: number,
-  ): SessionPage {
+  ): TeachingSessionPage {
     const start = (page - 1) * pageSize;
     return {
       elements: items.slice(start, start + pageSize),
@@ -179,7 +181,7 @@ export class InMemoryClassTeachingCatalog implements ClassTeachingCatalog {
   }
 }
 
-export class SequentialSessionIdGenerator implements SessionIdGenerator {
+export class SequentialSessionIdGenerator implements TeachingSessionIdGenerator {
   private readonly generatedIds = new Set<string>();
 
   next(): string {

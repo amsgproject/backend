@@ -1,6 +1,6 @@
 import {
   ClassTeachingCatalog,
-  SessionRepository,
+  TeachingSessionRepository,
   TeachingHoursSummary,
 } from './session';
 import { TeachingHoursService } from './teaching-hours-service';
@@ -9,7 +9,7 @@ export class GetTeachingHoursSummary {
   private readonly teachingHours = new TeachingHoursService();
 
   constructor(
-    private readonly sessions: SessionRepository,
+    private readonly sessions: TeachingSessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
   ) {}
 
