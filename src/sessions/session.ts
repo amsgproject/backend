@@ -1,4 +1,4 @@
-import { error } from '../commun/erreurs/catalogue-erreurs';
+import { AssignedTeacher } from './assigned-teacher';
 import { SessionDurationUpdate } from './session-duration';
 import { SessionSlot } from './session-slot';
 
@@ -26,6 +26,7 @@ export interface ClassTeachingCatalog {
 
 export interface SessionRepository {
   findActiveByClassId(classId: string): Promise<ReadonlyArray<Session>>;
+  findActiveByTeacherId(teacherId: string): Promise<ReadonlyArray<Session>>;
   findPageByClassId(
     classId: string,
     page: number,
@@ -34,6 +35,11 @@ export interface SessionRepository {
   findPageByTeaching(
     classId: string,
     courseId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<SessionPage>;
+  findPageByTeacherId(
+    teacherId: string,
     page: number,
     pageSize: number,
   ): Promise<SessionPage>;
@@ -49,6 +55,7 @@ export interface SessionView {
   readonly date: string;
   readonly startTime: string;
   readonly durationMinutes: number;
+  readonly assignedTeacher: AssignedTeacher;
 }
 
 export class Session {
@@ -57,6 +64,7 @@ export class Session {
     private readonly classId: string,
     private readonly courseId: string,
     private readonly slot: SessionSlot,
+    private readonly assignedTeacher: AssignedTeacher,
   ) {}
 
   hasId(id: string): boolean {
@@ -75,8 +83,16 @@ export class Session {
     return this.belongsToClass(classId) && this.courseId === courseId;
   }
 
+  isAssignedToTeacher(teacherId: string): boolean {
+    return this.assignedTeacher.matches(teacherId);
+  }
+
   conflictsWith(other: Session): boolean {
     return other.overlapsExcludingSelf(this.id, this.slot);
+  }
+
+  compareChronologically(other: Session): number {
+    return this.slot.compareChronologically(other.slot);
   }
 
   addDurationTo(accumulatedMinutes: number): number {
@@ -93,6 +109,26 @@ export class Session {
       : accumulatedMinutes;
   }
 
+  assignTeacher(teacherId: string): Session {
+    return new Session(
+      this.id,
+      this.classId,
+      this.courseId,
+      this.slot,
+      this.assignedTeacher.assign(teacherId),
+    );
+  }
+
+  unassignTeacher(): Session {
+    return new Session(
+      this.id,
+      this.classId,
+      this.courseId,
+      this.slot,
+      this.assignedTeacher.unassign(),
+    );
+  }
+
   reschedule(
     date: string,
     startTime: string,
@@ -103,15 +139,8 @@ export class Session {
       this.classId,
       this.courseId,
       this.slot.reschedule(date, startTime, durationUpdate),
+      this.assignedTeacher,
     );
-  }
-
-  ensureNoConflictWith(existingClassSessions: ReadonlyArray<Session>): void {
-    if (
-      existingClassSessions.some((existing) => existing.conflictsWith(this))
-    ) {
-      throw error('SEANCE_CHEVAUCHEMENT_HORAIRE');
-    }
   }
 
   toView(): SessionView {
@@ -123,6 +152,7 @@ export class Session {
       date: slotView.date,
       startTime: slotView.startTime,
       durationMinutes: slotView.durationMinutes,
+      assignedTeacher: this.assignedTeacher,
     };
   }
 

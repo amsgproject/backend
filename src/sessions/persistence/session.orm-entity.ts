@@ -11,6 +11,7 @@ import {
 @Entity('teaching_sessions')
 @Index('IDX_teaching_sessions_class_date', ['classId', 'date'])
 @Index('IDX_teaching_sessions_class_course', ['classId', 'courseId'])
+@Index('IDX_teaching_sessions_teacher_date', ['teacherId', 'date'])
 export class SessionOrmEntity {
   @PrimaryColumn('uuid')
   id!: string;
@@ -20,6 +21,9 @@ export class SessionOrmEntity {
 
   @Column({ name: 'course_id', type: 'varchar' })
   courseId!: string;
+
+  @Column({ name: 'teacher_id', type: 'varchar', default: '' })
+  teacherId!: string;
 
   @Column({ name: 'session_date', type: 'varchar', length: 10 })
   date!: string;

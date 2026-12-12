@@ -1,4 +1,5 @@
 import { ExpectedErrorAssertion } from '../../test/support/expected-error-assertion';
+import { NoAssignedTeacher } from './assigned-teacher';
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import {
@@ -53,6 +54,7 @@ describe('UpdateSession', () => {
       new KeepSessionDuration(),
     );
     expect(shiftedSameDay.toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: threeHourSession.toView().id,
       classId: '4eme-A',
       courseId: 'course-math',
@@ -68,6 +70,7 @@ describe('UpdateSession', () => {
       new KeepSessionDuration(),
     );
     expect(movedToNextDay.toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: threeHourSession.toView().id,
       classId: '4eme-A',
       courseId: 'course-math',
@@ -80,6 +83,7 @@ describe('UpdateSession', () => {
     expect(page.elements.map((session) => session.toView())).toEqual([
       untouchedSession.toView(),
       {
+        assignedTeacher: new NoAssignedTeacher(),
         id: threeHourSession.toView().id,
         classId: '4eme-A',
         courseId: 'course-math',
@@ -247,6 +251,7 @@ describe('UpdateSession', () => {
 
     const page = await listClassSessions.execute('4eme-A', 1, 20);
     expect(page.elements[1].toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: secondSession.toView().id,
       classId: '4eme-A',
       courseId: 'course-math',
@@ -306,6 +311,7 @@ describe('UpdateSession', () => {
 
     const page = await listClassSessions.execute('4eme-A', 1, 20);
     expect(page.elements[1].toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: mathSession.toView().id,
       classId: '4eme-A',
       courseId: 'course-math',

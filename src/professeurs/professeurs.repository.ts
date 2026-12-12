@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
+import { isUUID } from 'class-validator';
+import { Role } from '../commun/auth/role.enum';
 import { Teacher } from './entities/professeur.entity';
 
 export interface TeacherProfileData {
@@ -38,6 +40,21 @@ export class TeachersRepository {
   /** Une seule requête pour plusieurs comptes (évite une requête par ligne d'une liste). */
   findByUserIds(userIds: readonly string[]): Promise<Teacher[]> {
     return this.repository.findBy({ userId: In([...userIds]) });
+  }
+
+  findActiveById(id: string): Promise<Teacher | null> {
+    if (!isUUID(id)) return Promise.resolve(null);
+    return this.repository.findOne({
+      where: {
+        id,
+        user: { active: true, role: Role.TEACHER },
+      },
+      relations: { user: true },
+    });
+  }
+
+  findByIds(ids: readonly string[]): Promise<Teacher[]> {
+    return this.repository.findBy({ id: In([...ids]) });
   }
 
   sauvegarder(profile: Teacher, manager: EntityManager): Promise<Teacher> {

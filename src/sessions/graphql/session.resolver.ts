@@ -22,6 +22,9 @@ import { ListClassSessions } from '../list-class-sessions';
 import { ListTeachingSessions } from '../list-teaching-sessions';
 import { ScheduleSession } from '../schedule-session';
 import { UpdateSession } from '../update-session';
+import { ListTeacherSessions } from '../list-teacher-sessions';
+import { AssignSessionTeacher } from '../assign-session-teacher';
+import { UnassignSessionTeacher } from '../unassign-session-teacher';
 import {
   ScheduleSessionInput,
   SessionFilterInput,
@@ -29,6 +32,8 @@ import {
   SessionType,
   TeachingHoursSummaryType,
   UpdateSessionInput,
+  AssignSessionTeacherInput,
+  UnassignSessionTeacherInput,
 } from './session.graphql-types';
 
 @Resolver(() => SessionType)
@@ -42,7 +47,54 @@ export class SessionResolver {
     private readonly updateSession: UpdateSession,
     private readonly cancelSession: CancelSession,
     private readonly getSchoolClass: GetSchoolClass,
+    private readonly listTeacherSessions: ListTeacherSessions,
+    private readonly assignSessionTeacher: AssignSessionTeacher,
+    private readonly unassignSessionTeacher: UnassignSessionTeacher,
   ) {}
+
+  @Can('update', 'Seance')
+  @Mutation(() => SessionType, {
+    name: 'assignSessionTeacher',
+    description: 'Affecter un professeur actif à une séance',
+  })
+  async handleAssignSessionTeacher(
+    @Args('input') input: AssignSessionTeacherInput,
+  ): Promise<SessionType> {
+    return new SessionType(
+      await this.assignSessionTeacher.execute(input.sessionId, input.teacherId),
+    );
+  }
+
+  @Can('update', 'Seance')
+  @Mutation(() => SessionType, {
+    name: 'unassignSessionTeacher',
+    description: "Retirer explicitement le professeur d'une séance",
+  })
+  async handleUnassignSessionTeacher(
+    @Args('input') input: UnassignSessionTeacherInput,
+  ): Promise<SessionType> {
+    return new SessionType(
+      await this.unassignSessionTeacher.execute(input.sessionId),
+    );
+  }
+
+  @Can('read', 'Teacher')
+  @Query(() => SessionPageType, {
+    name: 'teacherSessions',
+    description: "Planning paginé d'un professeur actif",
+  })
+  async findTeacherSessions(
+    @Args('teacherId', { type: () => ID }) teacherId: string,
+    @Args('filter', { nullable: true })
+    filter: SessionFilterInput = new SessionFilterInput(),
+  ): Promise<SessionPageType> {
+    const page = await this.listTeacherSessions.execute(
+      teacherId,
+      filter.page,
+      filter.pageSize,
+    );
+    return new SessionPageType(page.elements, page.total);
+  }
 
   @Can('read', 'Seance')
   @Query(() => SessionPageType, {
@@ -115,6 +167,7 @@ export class SessionResolver {
       input.date,
       input.startTime,
       input.toDurationChoice(),
+      input.toAssignedTeacher(),
     );
     return new SessionType(scheduled);
   }

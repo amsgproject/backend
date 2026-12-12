@@ -7,6 +7,17 @@ import {
 import { SessionDurationChoice } from './session-duration';
 import { SessionSlot } from './session-slot';
 import { TeachingHoursService } from './teaching-hours-service';
+import {
+  AssignedTeacher,
+  NoAssignedTeacher,
+  TeacherCatalog,
+  UnavailableTeacherCatalog,
+} from './assigned-teacher';
+import {
+  ClassSlotAvailabilityRule,
+  SlotAvailabilityService,
+  TeacherSlotAvailabilityRule,
+} from './slot-availability-service';
 
 export class ScheduleSession {
   private readonly teachingHours = new TeachingHoursService();
@@ -15,6 +26,7 @@ export class ScheduleSession {
     private readonly sessions: SessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
     private readonly idGenerator: SessionIdGenerator,
+    private readonly teachers: TeacherCatalog = new UnavailableTeacherCatalog(),
   ) {}
 
   async execute(
@@ -23,7 +35,12 @@ export class ScheduleSession {
     date: string,
     startTime: string,
     durationChoice: SessionDurationChoice,
+    assignedTeacher: AssignedTeacher = new NoAssignedTeacher(),
   ): Promise<Session> {
+    await assignedTeacher.fold(
+      () => Promise.resolve(),
+      (teacherId) => this.teachers.ensureActiveTeacherExists(teacherId),
+    );
     const plannedMinutes = await this.teachingCatalog.getPlannedMinutes(
       classId,
       courseId,
@@ -41,9 +58,19 @@ export class ScheduleSession {
       classId,
       courseId,
       slot,
+      assignedTeacher,
     );
     balance.allocate(session);
-    session.ensureNoConflictWith(classSessions);
+    const teacherSessions = await assignedTeacher.fold<
+      Promise<ReadonlyArray<Session>>
+    >(
+      () => Promise.resolve([]),
+      (teacherId) => this.sessions.findActiveByTeacherId(teacherId),
+    );
+    new SlotAvailabilityService().ensureAvailable(session, [
+      new ClassSlotAvailabilityRule(classSessions),
+      new TeacherSlotAvailabilityRule(teacherSessions),
+    ]);
     await this.sessions.save(session);
     return session;
   }

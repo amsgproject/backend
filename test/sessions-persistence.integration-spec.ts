@@ -22,6 +22,13 @@ import {
   ReplaceSessionDuration,
 } from '../src/sessions/session-duration';
 import { SessionsModule } from '../src/sessions/sessions.module';
+import { TeacherAssignment } from '../src/sessions/assigned-teacher';
+import { AssignSessionTeacher } from '../src/sessions/assign-session-teacher';
+import { UnassignSessionTeacher } from '../src/sessions/unassign-session-teacher';
+import { ListTeacherSessions } from '../src/sessions/list-teacher-sessions';
+import { Teacher } from '../src/professeurs/entities/professeur.entity';
+import { User } from '../src/utilisateurs/entities/utilisateur.entity';
+import { Role } from '../src/commun/auth/role.enum';
 import { UpdateSession } from '../src/sessions/update-session';
 import { ExpectedErrorAssertion } from './support/expected-error-assertion';
 import {
@@ -49,6 +56,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
     moduleRef = await Test.createTestingModule({
       imports: [
         TypeOrmModule.forRoot(postgres.typeOrmOptions()),
+        TypeOrmModule.forFeature([User]),
         CommonModule,
         SessionsModule,
       ],
@@ -82,6 +90,97 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
     await dataSource.query(
       'TRUNCATE TABLE teaching_sessions, classes, program_teachings, programs CASCADE',
     );
+  });
+
+  it('persiste le professeur et son planning, rejette les conflits et les comptes inactifs ou supprimés', async () => {
+    const users = dataSource.getRepository(User);
+    const teachers = dataSource.getRepository(Teacher);
+    const user = await users.save(
+      users.create({
+        email: 'planning@ecole.test',
+        firstName: 'Ada',
+        lastName: 'Diallo',
+        role: Role.TEACHER,
+      }),
+    );
+    const teacher = await teachers.save(teachers.create({ userId: user.id }));
+    const program = await createProgram.execute(
+      'Programme planning',
+      new NoDescription(),
+      [{ courseId: '1', annualHours: 20 }],
+    );
+    const firstClass = await createSchoolClass.execute(
+      'Planning A',
+      new NoClassDescription(),
+    );
+    const secondClass = await createSchoolClass.execute(
+      'Planning B',
+      new NoClassDescription(),
+    );
+    await assignProgram.execute(firstClass.toView().id, program.toView().id);
+    await assignProgram.execute(secondClass.toView().id, program.toView().id);
+    const first = await scheduleSession.execute(
+      firstClass.toView().id,
+      '1',
+      '2026-09-14',
+      '08:00',
+      new DefaultSessionDuration(),
+      new TeacherAssignment(teacher.id),
+    );
+    const list = moduleRef.get(ListTeacherSessions);
+    const assign = moduleRef.get(AssignSessionTeacher);
+    const unassign = moduleRef.get(UnassignSessionTeacher);
+    await new ExpectedErrorAssertion(() =>
+      list.execute('professeur-inconnu', 1, 10),
+    ).throwsCatalogError('PROFESSEUR_INTROUVABLE', 404);
+    const page = await list.execute(teacher.id, 1, 1);
+    expect(page.total).toBe(1);
+    expect(page.elements[0].isAssignedToTeacher(teacher.id)).toBe(true);
+    await new ExpectedErrorAssertion(() =>
+      scheduleSession.execute(
+        secondClass.toView().id,
+        '1',
+        '2026-09-14',
+        '09:00',
+        new DefaultSessionDuration(),
+        new TeacherAssignment(teacher.id),
+      ),
+    ).throwsCatalogError('PROFESSEUR_CHEVAUCHEMENT_HORAIRE', 409);
+    expect(
+      (await listClassSessions.execute(secondClass.toView().id, 1, 10)).total,
+    ).toBe(0);
+    await unassign.execute(first.toView().id);
+    expect((await list.execute(teacher.id, 1, 10)).total).toBe(0);
+    const second = await scheduleSession.execute(
+      secondClass.toView().id,
+      '1',
+      '2026-09-14',
+      '09:00',
+      new DefaultSessionDuration(),
+      new TeacherAssignment(teacher.id),
+    );
+    await cancelSession.execute(second.toView().id);
+    await assign.execute(first.toView().id, teacher.id);
+    expect(
+      (await list.execute(teacher.id, 1, 10)).elements.map(
+        (session) => session.toView().id,
+      ),
+    ).toEqual([first.toView().id]);
+    await unassign.execute(first.toView().id);
+    await users.update(user.id, { active: false });
+    await new ExpectedErrorAssertion(() =>
+      assign.execute(first.toView().id, teacher.id),
+    ).throwsCatalogError('PROFESSEUR_INTROUVABLE', 404);
+    await users.update(user.id, { active: true });
+    await users.softDelete(user.id);
+    await new ExpectedErrorAssertion(() =>
+      list.execute(teacher.id, 1, 10),
+    ).throwsCatalogError('PROFESSEUR_INTROUVABLE', 404);
+    await users.restore(user.id);
+    await teachers.softDelete(teacher.id);
+    await new ExpectedErrorAssertion(() =>
+      assign.execute(first.toView().id, teacher.id),
+    ).throwsCatalogError('PROFESSEUR_INTROUVABLE', 404);
   });
 
   it('programme, consulte, modifie et annule des séances en isolant le volume horaire par classe', async () => {

@@ -42,3 +42,7 @@ SEANCE_DEBORDEMENT_JOUR;400;La séance doit se terminer dans la même journée;n
 SEANCE_VOLUME_HORAIRE_DEPASSE;409;La durée des séances dépasse le volume horaire prévu pour cet enseignement;nouveau
 SEANCE_CHEVAUCHEMENT_HORAIRE;409;Cette séance chevauche une autre séance déjà programmée pour cette classe;nouveau
 SEANCE_INTROUVABLE;404;Séance introuvable;nouveau
+PROFESSEUR_INTROUVABLE;404;Professeur introuvable;nouveau
+SEANCE_A_DEJA_UN_PROFESSEUR;409;Un professeur est déjà affecté à cette séance;nouveau
+SEANCE_SANS_PROFESSEUR;409;Aucun professeur n'est affecté à cette séance;nouveau
+PROFESSEUR_CHEVAUCHEMENT_HORAIRE;409;Ce professeur est déjà affecté à une autre séance sur ce créneau;nouveau

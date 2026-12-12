@@ -1,4 +1,5 @@
 import { ExpectedErrorAssertion } from '../../test/support/expected-error-assertion';
+import { NoAssignedTeacher } from './assigned-teacher';
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import {
@@ -84,6 +85,7 @@ describe('CancelSession', () => {
       new DefaultSessionDuration(),
     );
     expect(replacementSession.toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: 'session-3',
       classId: '4eme-A',
       courseId: 'course-math',

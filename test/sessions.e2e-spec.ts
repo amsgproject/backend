@@ -26,6 +26,7 @@ import { GetTeachingHoursSummary } from '../src/sessions/get-teaching-hours-summ
 import { SessionResolver } from '../src/sessions/graphql/session.resolver';
 import {
   InMemoryClassTeachingCatalog,
+  InMemoryTeacherCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
 } from '../src/sessions/in-memory-session-adapters';
@@ -33,6 +34,9 @@ import { ListClassSessions } from '../src/sessions/list-class-sessions';
 import { ListTeachingSessions } from '../src/sessions/list-teaching-sessions';
 import { ScheduleSession } from '../src/sessions/schedule-session';
 import { UpdateSession } from '../src/sessions/update-session';
+import { ListTeacherSessions } from '../src/sessions/list-teacher-sessions';
+import { AssignSessionTeacher } from '../src/sessions/assign-session-teacher';
+import { UnassignSessionTeacher } from '../src/sessions/unassign-session-teacher';
 import { User } from '../src/utilisateurs/entities/utilisateur.entity';
 import { UsersService } from '../src/utilisateurs/utilisateurs.service';
 
@@ -141,6 +145,9 @@ class SessionsE2eBootstrapper {
       { courseId: '1', annualHours: 4 },
     ]);
     const sessions = new InMemorySessionRepository();
+    const teachers = new InMemoryTeacherCatalog();
+    teachers.registerActiveTeacher('teacher-1');
+    teachers.registerActiveTeacher('teacher-2');
     const idGenerator = new SequentialSessionIdGenerator();
 
     const usersLookup = new InMemoryActiveUsersLookup();
@@ -185,7 +192,24 @@ class SessionsE2eBootstrapper {
         },
         {
           provide: ScheduleSession,
-          useValue: new ScheduleSession(sessions, catalog, idGenerator),
+          useValue: new ScheduleSession(
+            sessions,
+            catalog,
+            idGenerator,
+            teachers,
+          ),
+        },
+        {
+          provide: ListTeacherSessions,
+          useValue: new ListTeacherSessions(sessions, teachers),
+        },
+        {
+          provide: AssignSessionTeacher,
+          useValue: new AssignSessionTeacher(sessions, teachers),
+        },
+        {
+          provide: UnassignSessionTeacher,
+          useValue: new UnassignSessionTeacher(sessions),
         },
         {
           provide: UpdateSession,
@@ -269,6 +293,147 @@ const SUMMARY_QUERY = `
 `;
 
 describe('Teaching Sessions GraphQL (e2e)', () => {
+  it('affecte puis retire un professeur avec contrôle des droits et de l’exclusivité', async () => {
+    const harness = await new SessionsE2eBootstrapper().boot();
+    const assign = `mutation($input: AssignSessionTeacherInput!) { assignSessionTeacher(input: $input) { id teacherId } }`;
+    const unassign = `mutation($input: UnassignSessionTeacherInput!) { unassignSessionTeacher(input: $input) { id teacherId } }`;
+    try {
+      await harness.graphql(
+        SCHEDULE_SESSION_MUTATION,
+        {
+          input: {
+            classId: 'class-1',
+            courseId: '1',
+            date: '2026-09-14',
+            startTime: '08:00',
+          },
+        },
+        Role.MANAGER,
+      );
+      const variables = {
+        input: { sessionId: 'session-1', teacherId: 'teacher-1' },
+      };
+      const forbidden = await harness.graphql(assign, variables, Role.TEACHER);
+      expect(forbidden.errors?.[0].extensions.code).toBe('FORBIDDEN');
+      const assigned = await harness.graphql<{
+        assignSessionTeacher: { teacherId: string };
+      }>(assign, variables, Role.MANAGER);
+      expect(assigned.errors).toBeUndefined();
+      expect(assigned.data?.assignSessionTeacher.teacherId).toBe('teacher-1');
+      const duplicate = await harness.graphql(assign, variables, Role.MANAGER);
+      expect(duplicate.errors?.[0].extensions.code).toBe(
+        'SEANCE_A_DEJA_UN_PROFESSEUR',
+      );
+      const removed = await harness.graphql<{
+        unassignSessionTeacher: { teacherId: string | null };
+      }>(unassign, { input: { sessionId: 'session-1' } }, Role.MANAGER);
+      expect(removed.errors).toBeUndefined();
+      expect(removed.data?.unassignSessionTeacher.teacherId).toBeNull();
+      const empty = await harness.graphql(
+        unassign,
+        { input: { sessionId: 'session-1' } },
+        Role.MANAGER,
+      );
+      expect(empty.errors?.[0].extensions.code).toBe('SEANCE_SANS_PROFESSEUR');
+    } finally {
+      await harness.close();
+    }
+  });
+  it('programme avec un professeur, contrôle les conflits et restitue son planning paginé', async () => {
+    const harness = await new SessionsE2eBootstrapper().boot();
+    const schedule = `mutation($input: ScheduleSessionInput!) {
+      scheduleSession(input: $input) { id teacherId }
+    }`;
+    const planning = `query($teacherId: ID!, $filter: SessionFilterInput) {
+      teacherSessions(teacherId: $teacherId, filter: $filter) {
+        total elements { id teacherId startTime }
+      }
+    }`;
+    try {
+      const created = await harness.graphql<{
+        scheduleSession: { id: string; teacherId: string };
+      }>(
+        schedule,
+        {
+          input: {
+            classId: 'class-1',
+            courseId: '1',
+            date: '2026-09-14',
+            startTime: '08:00',
+            teacherId: 'teacher-1',
+          },
+        },
+        Role.MANAGER,
+      );
+      expect(created.errors).toBeUndefined();
+      expect(created.data?.scheduleSession.teacherId).toBe('teacher-1');
+      const conflict = await harness.graphql(
+        schedule,
+        {
+          input: {
+            classId: 'class-2',
+            courseId: '1',
+            date: '2026-09-14',
+            startTime: '09:00',
+            teacherId: 'teacher-1',
+          },
+        },
+        Role.MANAGER,
+      );
+      expect(conflict.errors?.[0].extensions.code).toBe(
+        'PROFESSEUR_CHEVAUCHEMENT_HORAIRE',
+      );
+      const unknown = await harness.graphql(
+        schedule,
+        {
+          input: {
+            classId: 'class-2',
+            courseId: '1',
+            date: '2026-09-14',
+            startTime: '10:00',
+            teacherId: 'unknown',
+          },
+        },
+        Role.MANAGER,
+      );
+      expect(unknown.errors?.[0].extensions.code).toBe(
+        'PROFESSEUR_INTROUVABLE',
+      );
+      const page = await harness.graphql<{
+        teacherSessions: {
+          total: number;
+          elements: { id: string; teacherId: string; startTime: string }[];
+        };
+      }>(
+        planning,
+        {
+          teacherId: 'teacher-1',
+          filter: { page: 1, pageSize: 1 },
+        },
+        Role.MANAGER,
+      );
+      expect(page.errors).toBeUndefined();
+      expect(page.data?.teacherSessions).toEqual({
+        total: 1,
+        elements: [
+          {
+            id: created.data?.scheduleSession.id,
+            teacherId: 'teacher-1',
+            startTime: '08:00',
+          },
+        ],
+      });
+      const forbidden = await harness.graphql(
+        planning,
+        { teacherId: 'teacher-1' },
+        Role.TEACHER,
+      );
+      expect(forbidden.errors?.[0].extensions.code).toBe('FORBIDDEN');
+    } finally {
+      await harness.close();
+    }
+  });
+
   it('applique RBAC : refuse un appel anonyme et interdit la programmation au rôle PROFESSEUR', async () => {
     const harness = await new SessionsE2eBootstrapper().boot();
     try {

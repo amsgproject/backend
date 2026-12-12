@@ -3,6 +3,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClassesModule } from '../classes/classes.module';
 import { PermissionsGuard } from '../commun/auth/garde-permissions';
 import { ProgramsModule } from '../programs/programs.module';
+import { TeachersModule } from '../professeurs/professeurs.module';
+import { TeacherCatalog } from './assigned-teacher';
+import { AssignSessionTeacher } from './assign-session-teacher';
+import { UnassignSessionTeacher } from './unassign-session-teacher';
+import { ListTeacherSessions } from './list-teacher-sessions';
+import { ModuleTeacherCatalog } from './persistence/module-teacher-catalog';
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import { SessionResolver } from './graphql/session.resolver';
@@ -23,17 +29,39 @@ import { UpdateSession } from './update-session';
 export const SESSION_REPOSITORY = Symbol('SESSION_REPOSITORY');
 export const CLASS_TEACHING_CATALOG = Symbol('CLASS_TEACHING_CATALOG');
 export const SESSION_ID_GENERATOR = Symbol('SESSION_ID_GENERATOR');
+export const TEACHER_CATALOG = Symbol('TEACHER_CATALOG');
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([SessionOrmEntity]),
     ClassesModule,
     ProgramsModule,
+    TeachersModule,
   ],
   providers: [
     PermissionsGuard,
     TypeOrmSessionRepository,
     ModuleClassTeachingCatalog,
+    ModuleTeacherCatalog,
+    { provide: TEACHER_CATALOG, useExisting: ModuleTeacherCatalog },
+    {
+      provide: AssignSessionTeacher,
+      inject: [SESSION_REPOSITORY, TEACHER_CATALOG],
+      useFactory: (repository: SessionRepository, teachers: TeacherCatalog) =>
+        new AssignSessionTeacher(repository, teachers),
+    },
+    {
+      provide: UnassignSessionTeacher,
+      inject: [SESSION_REPOSITORY],
+      useFactory: (repository: SessionRepository) =>
+        new UnassignSessionTeacher(repository),
+    },
+    {
+      provide: ListTeacherSessions,
+      inject: [SESSION_REPOSITORY, TEACHER_CATALOG],
+      useFactory: (repository: SessionRepository, teachers: TeacherCatalog) =>
+        new ListTeacherSessions(repository, teachers),
+    },
     UuidSessionIdGenerator,
     { provide: SESSION_REPOSITORY, useExisting: TypeOrmSessionRepository },
     {
@@ -71,12 +99,15 @@ export const SESSION_ID_GENERATOR = Symbol('SESSION_ID_GENERATOR');
         SESSION_REPOSITORY,
         CLASS_TEACHING_CATALOG,
         SESSION_ID_GENERATOR,
+        TEACHER_CATALOG,
       ],
       useFactory: (
         repository: SessionRepository,
         teachingCatalog: ClassTeachingCatalog,
         idGenerator: SessionIdGenerator,
-      ) => new ScheduleSession(repository, teachingCatalog, idGenerator),
+        teachers: TeacherCatalog,
+      ) =>
+        new ScheduleSession(repository, teachingCatalog, idGenerator, teachers),
     },
     {
       provide: UpdateSession,
@@ -95,6 +126,9 @@ export const SESSION_ID_GENERATOR = Symbol('SESSION_ID_GENERATOR');
     SessionResolver,
   ],
   exports: [
+    AssignSessionTeacher,
+    UnassignSessionTeacher,
+    ListTeacherSessions,
     ListClassSessions,
     ListTeachingSessions,
     GetTeachingHoursSummary,

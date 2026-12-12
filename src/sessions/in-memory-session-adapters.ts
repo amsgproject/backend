@@ -1,4 +1,5 @@
 import { error } from '../commun/erreurs/catalogue-erreurs';
+import { TeacherCatalog } from './assigned-teacher';
 import {
   ClassTeachingCatalog,
   Session,
@@ -55,6 +56,14 @@ export class InMemorySessionRepository implements SessionRepository {
     );
   }
 
+  findActiveByTeacherId(teacherId: string): Promise<ReadonlyArray<Session>> {
+    return Promise.resolve(
+      this.activeSessions().filter((session) =>
+        session.isAssignedToTeacher(teacherId),
+      ),
+    );
+  }
+
   findPageByClassId(
     classId: string,
     page: number,
@@ -76,6 +85,25 @@ export class InMemorySessionRepository implements SessionRepository {
       session.belongsToTeaching(classId, courseId),
     );
     return Promise.resolve(this.paginate(matching, page, pageSize));
+  }
+
+  findPageByTeacherId(
+    teacherId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<SessionPage> {
+    const matching = this.activeSessions().filter((session) =>
+      session.isAssignedToTeacher(teacherId),
+    );
+    return Promise.resolve(
+      this.paginate(
+        [...matching].sort((first, second) =>
+          first.compareChronologically(second),
+        ),
+        page,
+        pageSize,
+      ),
+    );
   }
 
   getById(id: string): Promise<Session> {
@@ -175,6 +203,38 @@ export class InMemoryClassTeachingCatalog implements ClassTeachingCatalog {
   private activeEntries(): ReadonlyArray<RegisteredClassEntry> {
     return this.entries.filter(
       (entry) => !this.deletedClassIds.has(entry.classId),
+    );
+  }
+}
+
+export class InMemoryTeacherCatalog implements TeacherCatalog {
+  private readonly registeredTeacherIds = new Set<string>();
+  private readonly inactiveTeacherIds = new Set<string>();
+  private readonly deletedTeacherIds = new Set<string>();
+
+  registerActiveTeacher(teacherId: string): void {
+    this.registeredTeacherIds.add(teacherId);
+  }
+
+  deactivateTeacher(teacherId: string): void {
+    this.inactiveTeacherIds.add(teacherId);
+  }
+
+  deleteTeacher(teacherId: string): void {
+    this.deletedTeacherIds.add(teacherId);
+  }
+
+  ensureActiveTeacherExists(teacherId: string): Promise<void> {
+    return this.isActiveTeacher(teacherId)
+      ? Promise.resolve()
+      : Promise.reject(error('PROFESSEUR_INTROUVABLE'));
+  }
+
+  private isActiveTeacher(teacherId: string): boolean {
+    return (
+      this.registeredTeacherIds.has(teacherId) &&
+      !this.inactiveTeacherIds.has(teacherId) &&
+      !this.deletedTeacherIds.has(teacherId)
     );
   }
 }

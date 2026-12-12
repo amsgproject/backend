@@ -1,6 +1,11 @@
 import { ClassTeachingCatalog, Session, SessionRepository } from './session';
 import { SessionDurationUpdate } from './session-duration';
 import { TeachingHoursService } from './teaching-hours-service';
+import {
+  ClassSlotAvailabilityRule,
+  SlotAvailabilityService,
+  TeacherSlotAvailabilityRule,
+} from './slot-availability-service';
 
 export class UpdateSession {
   private readonly teachingHours = new TeachingHoursService();
@@ -36,7 +41,16 @@ export class UpdateSession {
       classSessions,
     );
     balance.allocate(rescheduledSession);
-    rescheduledSession.ensureNoConflictWith(classSessions);
+    const teacherSessions = await currentSession
+      .toView()
+      .assignedTeacher.fold<Promise<ReadonlyArray<Session>>>(
+        () => Promise.resolve([]),
+        (teacherId) => this.sessions.findActiveByTeacherId(teacherId),
+      );
+    new SlotAvailabilityService().ensureAvailable(rescheduledSession, [
+      new ClassSlotAvailabilityRule(classSessions),
+      new TeacherSlotAvailabilityRule(teacherSessions),
+    ]);
     await this.sessions.save(rescheduledSession);
     return rescheduledSession;
   }

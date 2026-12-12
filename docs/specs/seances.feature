@@ -259,3 +259,175 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Alors l'opération est rejetée avec l'erreur explicite "SEANCE_INTROUVABLE"
     Et quand je tente de modifier une séance sur une classe inconnue ou supprimée
     Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+
+  # ---------------------------------------------------------------------------
+  # 5. Affectation d'un professeur et disponibilité sur créneau
+  # ---------------------------------------------------------------------------
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-001-v1] Constater qu'une séance programmée sans désigner de professeur démarre sans professeur affecté
+    Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures)
+    Quand je programme une séance d'"Anglais" pour "4ème A" le "2026-10-12" à "08:00" sans désigner de professeur
+    Alors la séance enregistrée apparaît sans aucun professeur affecté
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-002-v1] Affecter un professeur actif à une séance active sans professeur
+    Étant donné une classe active "4ème A" ayant une séance d'"Anglais" programmée le "2026-10-12" de "08:00" à "10:00" sans professeur affecté
+    Et un professeur actif "Claire Martin"
+    Quand j'affecte le professeur "Claire Martin" à cette séance d'"Anglais"
+    Alors le professeur "Claire Martin" apparaît comme affecté à cette séance
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-003-v1] Affecter n'importe quel professeur actif à une séance quelle que soit la matière enseignée
+    Étant donné une classe active "4ème A" ayant une séance de "Mathématiques" programmée le "2026-10-13" de "10:00" à "12:00" sans professeur affecté
+    Et un professeur actif "Karim Benali"
+    Quand j'affecte le professeur "Karim Benali" à cette séance de "Mathématiques"
+    Alors le professeur "Karim Benali" apparaît comme affecté à cette séance sans restriction d'habilitation par matière
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-004-v1] Affecter un même professeur actif sur plusieurs séances aux créneaux distincts tout en isolant chaque séance
+    Étant donné les classes actives "4ème A" et "4ème B" suivant un programme comportant "Anglais" (20 heures) et "Histoire" (20 heures)
+    Et une séance d'"Anglais" pour "4ème A" le "2026-10-12" de "08:00" à "10:00"
+    Et une séance d'"Histoire" pour "4ème B" le "2026-10-12" de "14:00" à "16:00"
+    Et une séance d'"Anglais" pour "4ème B" le "2026-10-13" de "08:00" à "10:00"
+    Et les professeurs actifs "Claire Martin" et "Paul Durand"
+    Quand j'affecte "Claire Martin" à la séance du "2026-10-12" de "08:00" à "10:00" de "4ème A" ainsi qu'à la séance du "2026-10-12" de "14:00" à "16:00" de "4ème B"
+    Alors ces deux séances portent l'affectation de "Claire Martin" tandis que la séance du "2026-10-13" de "4ème B" demeure sans professeur
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-005-v1] Rejeter toute double affectation d'un autre ou du même professeur sur une séance déjà pourvue
+    Étant donné une séance active d'"Anglais" de "4ème A" le "2026-10-12" de "08:00" à "10:00" déjà affectée au professeur actif "Claire Martin"
+    Et un autre professeur actif "Paul Durand"
+    Quand je tente d'affecter "Paul Durand" ou à nouveau "Claire Martin" à cette même séance
+    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_A_DEJA_UN_PROFESSEUR"
+    Et le professeur "Claire Martin" demeure affecté à la séance
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-006-v1] Rejeter l'affectation d'un professeur inexistant, supprimé ou désactivé à une séance active
+    Étant donné une séance active d'"Anglais" de "4ème A" le "2026-10-12" de "08:00" à "10:00" sans professeur affecté
+    Et un professeur "Luc Moreau" désactivé et un professeur "Jean Dupuis" supprimé
+    Quand je tente d'affecter à cette séance un professeur inconnu, "Luc Moreau" ou "Jean Dupuis"
+    Alors l'opération est rejetée avec l'erreur explicite "PROFESSEUR_INTROUVABLE"
+    Et la séance demeure sans professeur affecté
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-007-v1] Rejeter l'affectation d'un professeur sur une séance inexistante ou déjà annulée
+    Étant donné un professeur actif "Claire Martin"
+    Et une séance d'"Anglais" de "4ème A" déjà annulée
+    Quand je tente d'affecter "Claire Martin" à une séance inconnue ou à cette séance déjà annulée
+    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_INTROUVABLE"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-008-v1] Retirer explicitement le professeur d'une séance active permet ensuite d'y affecter un autre professeur sans impacter ses autres séances
+    Étant donné le professeur actif "Claire Martin" affecté à une séance de "4ème A" le "2026-10-12" de "08:00" à "10:00" et à une séance de "4ème B" le "2026-10-13" de "08:00" à "10:00"
+    Et un autre professeur actif "Paul Durand"
+    Quand je retire le professeur de la séance de "4ème A" du "2026-10-12"
+    Alors la séance de "4ème A" du "2026-10-12" redevient sans professeur affecté tandis que "Claire Martin" reste affectée à la séance de "4ème B" du "2026-10-13"
+    Et je peux désormais affecter "Paul Durand" à la séance de "4ème A" du "2026-10-12"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-009-v1] Rejeter le retrait de professeur sur une séance active qui n'a aucun professeur affecté
+    Étant donné une séance active d'"Anglais" de "4ème A" le "2026-10-12" de "08:00" à "10:00" sans professeur affecté
+    Quand je tente de retirer le professeur de cette séance
+    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_SANS_PROFESSEUR"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-010-v1] Rejeter le retrait de professeur sur une séance inexistante ou déjà annulée
+    Étant donné une séance d'"Anglais" de "4ème A" déjà annulée
+    Quand je tente de retirer le professeur d'une séance inconnue ou de cette séance déjà annulée
+    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_INTROUVABLE"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-011-v1] Rejeter l'affectation d'un professeur déjà occupé sur une autre séance active au créneau chevauchant le même jour
+    Étant donné le professeur actif "Claire Martin" déjà affecté à une séance d'"Anglais" de "4ème A" le "2026-10-12" de "09:00" à "11:00"
+    Et une séance de "Mathématiques" programmée pour une autre classe "4ème B" le même jour "2026-10-12" de "10:00" à "12:00" sans professeur affecté
+    Quand je tente d'affecter "Claire Martin" à cette séance de "4ème B" du "2026-10-12" de "10:00" à "12:00"
+    Alors l'opération est rejetée avec l'erreur explicite "PROFESSEUR_CHEVAUCHEMENT_HORAIRE"
+    Et la séance de "4ème B" demeure sans professeur affecté
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-012-v1] Autoriser un même professeur sur deux séances consécutives le même jour ainsi que deux professeurs distincts sur un même créneau dans deux classes
+    Étant donné le professeur actif "Claire Martin" affecté à une séance d'"Anglais" de "4ème A" le "2026-10-12" de "08:00" à "10:00"
+    Et un autre professeur actif "Paul Durand"
+    Et une séance d'"Anglais" pour "4ème B" le "2026-10-12" de "08:00" à "10:00" sans professeur
+    Et une séance d'"Histoire" pour "4ème B" le "2026-10-12" de "10:00" à "12:00" sans professeur
+    Quand j'affecte "Claire Martin" à la séance consécutive de "4ème B" de "10:00" à "12:00"
+    Et que j'affecte "Paul Durand" à la séance simultanée de "4ème B" de "08:00" à "10:00"
+    Alors ces deux affectations sont acceptées sans conflit de disponibilité
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-013-v1] Programmer une nouvelle séance en lui affectant d'emblée un professeur actif disponible
+    Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures)
+    Et un professeur actif "Claire Martin" libre le "2026-10-15" de "08:00" à "10:00"
+    Quand je programme une séance d'"Anglais" pour "4ème A" le "2026-10-15" à "08:00" pour 120 minutes en désignant le professeur "Claire Martin"
+    Alors la séance est créée et immédiatement affectée au professeur "Claire Martin"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-014-v1] Rejeter sans séance orpheline la programmation d'une séance avec un professeur inexistant, supprimé ou désactivé
+    Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures) sans aucune séance programmée
+    Et un professeur "Luc Moreau" désactivé
+    Quand je tente de programmer une séance d'"Anglais" pour "4ème A" le "2026-10-15" à "08:00" en désignant un professeur inconnu ou "Luc Moreau"
+    Alors l'opération est rejetée avec l'erreur explicite "PROFESSEUR_INTROUVABLE"
+    Et aucune séance orpheline n'est enregistrée pour "4ème A" et 0 minute n'est consommée sur le bilan horaire d'"Anglais"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-015-v1] Rejeter sans séance orpheline la programmation d'une séance avec un professeur déjà occupé sur un créneau chevauchant
+    Étant donné le professeur actif "Claire Martin" déjà affecté à une séance de "4ème A" le "2026-10-15" de "08:00" à "10:00"
+    Et une autre classe active "4ème B" suivant un programme comportant "Anglais" (20 heures) sans aucune séance programmée
+    Quand je tente de programmer une séance d'"Anglais" pour "4ème B" le "2026-10-15" à "09:00" pour 120 minutes en désignant "Claire Martin"
+    Alors l'opération est rejetée avec l'erreur explicite "PROFESSEUR_CHEVAUCHEMENT_HORAIRE"
+    Et aucune séance orpheline n'est enregistrée pour "4ème B" et 0 minute n'est consommée sur son bilan horaire
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-016-v1] Libérer immédiatement le créneau horaire d'un professeur lors de son retrait ou de l'annulation de la séance
+    Étant donné le professeur actif "Claire Martin" affecté à une séance de "4ème A" le "2026-10-12" de "08:00" à "10:00" et à une séance de "4ème A" le "2026-10-13" de "08:00" à "10:00"
+    Et deux séances sans professeur pour "4ème B" le "2026-10-12" de "08:00" à "10:00" et le "2026-10-13" de "08:00" à "10:00"
+    Quand je retire "Claire Martin" de la séance de "4ème A" du "2026-10-12"
+    Et que j'annule la séance de "4ème A" du "2026-10-13"
+    Alors je peux affecter "Claire Martin" aux deux séances de "4ème B" du "2026-10-12" et du "2026-10-13" de "08:00" à "10:00"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-017-v1] Conserver l'affectation du professeur et exclure tout auto-conflit lors de la modification horaire ou de durée d'une séance affectée
+    Étant donné une séance active d'"Anglais" de "4ème A" programmée le "2026-10-12" de "08:00" à "10:00" (120 minutes) et affectée au professeur actif "Claire Martin"
+    Quand je modifie cette séance le même jour "2026-10-12" pour la placer à "09:00" avec une durée de 180 minutes
+    Alors la modification est acceptée sans auto-conflit sur "09:00"–"10:00"
+    Et la séance du "2026-10-12" de "09:00" à "12:00" conserve le professeur "Claire Martin"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-018-v1] Rejeter la modification d'une séance affectée lorsque son nouveau créneau chevauche une autre séance active du même professeur
+    Étant donné le professeur actif "Claire Martin" affecté à une séance de "4ème A" le "2026-10-12" de "08:00" à "10:00" ainsi qu'à une séance de "4ème B" le "2026-10-12" de "11:00" à "13:00"
+    Quand je tente de décaler la séance de "4ème A" le "2026-10-12" à "10:00" pour 120 minutes ou d'allonger sa durée initiale de "08:00" à 240 minutes
+    Alors l'opération est rejetée avec l'erreur explicite "PROFESSEUR_CHEVAUCHEMENT_HORAIRE"
+    Et la séance de "4ème A" demeure le "2026-10-12" de "08:00" à "10:00" avec le professeur "Claire Martin"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-019-v1] Consulter le planning d'un professeur actif sans aucune séance affectée retourne une liste vide
+    Étant donné un professeur actif "Claire Martin" qui n'est affecté à aucune séance
+    Quand je consulte le planning du professeur "Claire Martin"
+    Alors aucune séance n'est retournée et le total de séances du planning est de 0
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-020-v1] Consulter le planning d'un professeur actif restitue par ordre chronologique ses seules séances actives actuellement affectées
+    Étant donné les professeurs actifs "Claire Martin" et "Paul Durand"
+    Et une séance de "4ème B" le "2026-10-15" de "14:00" à "16:00" affectée à "Claire Martin"
+    Et une séance de "4ème A" le "2026-10-12" de "10:00" à "12:00" affectée à "Claire Martin"
+    Et une séance de "4ème A" le "2026-10-12" de "08:00" à "10:00" affectée à "Claire Martin"
+    Et une séance annulée du "2026-10-11" qui était affectée à "Claire Martin"
+    Et une séance active du "2026-10-14" dont "Claire Martin" a été retirée
+    Et une séance active du "2026-10-16" affectée à "Paul Durand"
+    Quand je consulte le planning du professeur "Claire Martin"
+    Alors seules ses 3 séances actives actuelles sont retournées dans l'ordre chronologique du "2026-10-12" à "08:00", puis du "2026-10-12" à "10:00", puis du "2026-10-15" à "14:00"
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-021-v1] Consulter le planning d'un professeur actif de façon paginée dans l'ordre chronologique
+    Étant donné un professeur actif "Claire Martin" affecté à trois séances actives les "2026-10-12" à "08:00", "2026-10-13" à "08:00" et "2026-10-14" à "08:00"
+    Quand je consulte la page 1 du planning de "Claire Martin" avec une taille de page de 2 séances
+    Alors 2 séances sont retournées ("2026-10-12" puis "2026-10-13") avec un total global de 3 séances
+    Et quand je consulte la page 2 du planning de "Claire Martin" avec une taille de page de 2 séances
+    Alors la dernière séance ("2026-10-14") est retournée avec un total global de 3 séances
+
+  @actif @adr:ADR-0007-v1
+  Scénario: [SEAN-AFFE-022-v1] Rejeter la consultation du planning d'un professeur inexistant, supprimé ou désactivé
+    Étant donné un professeur "Luc Moreau" désactivé et un professeur "Jean Dupuis" supprimé
+    Quand je tente de consulter le planning d'un professeur inconnu, de "Luc Moreau" ou de "Jean Dupuis"
+    Alors l'opération est rejetée avec l'erreur explicite "PROFESSEUR_INTROUVABLE"
