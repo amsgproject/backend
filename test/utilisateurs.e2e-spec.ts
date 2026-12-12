@@ -7,54 +7,54 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
-import { formaterErreurGraphql } from './../src/commun/erreurs/formater-erreur-graphql';
-import { ConfigurationAuthentification } from './../src/authentification/configuration-authentification';
-import { GardeAuthentification } from './../src/authentification/garde-authentification';
-import { JetonsService } from './../src/authentification/jetons.service';
-import { GardeRoles } from './../src/commun/auth/garde-roles';
+import { formatGraphqlError } from './../src/commun/erreurs/formater-erreur-graphql';
+import { AuthenticationConfiguration } from './../src/authentification/configuration-authentification';
+import { AuthenticationGuard } from './../src/authentification/garde-authentification';
+import { TokensService } from './../src/authentification/jetons.service';
+import { RolesGuard } from './../src/commun/auth/garde-roles';
 import { Role } from './../src/commun/auth/role.enum';
-import { ProfesseursRepository } from './../src/professeurs/professeurs.repository';
-import { UtilisateursResolver } from './../src/utilisateurs/utilisateurs.resolver';
-import { UtilisateursService } from './../src/utilisateurs/utilisateurs.service';
+import { TeachersRepository } from './../src/professeurs/professeurs.repository';
+import { UsersResolver } from './../src/utilisateurs/utilisateurs.resolver';
+import { UsersService } from './../src/utilisateurs/utilisateurs.service';
 
-interface ReponseGraphql {
+interface GraphqlResponse {
   errors?: { extensions: { code: string } }[];
-  data?: { creerUtilisateur: { courrielEnvoye: boolean } };
+  data?: { createUser: { emailSent: boolean } };
 }
 
 const MUTATION_CREATION = `
-  mutation ($entree: CreerUtilisateurInput!) {
-    creerUtilisateur(entree: $entree) {
-      courrielEnvoye
-      utilisateur { id email role actif }
+  mutation ($input: CreateUserInput!) {
+    createUser(input: $input) {
+      emailSent
+      user { id email role active }
     }
   }`;
 
-const entreeValide = {
+const validInput = {
   email: '  Awa@Ecole.SN ',
-  prenom: ' Awa ',
-  nom: 'Ndiaye',
-  role: 'PROFESSEUR',
+  firstName: ' Awa ',
+  lastName: 'Ndiaye',
+  role: 'TEACHER',
 };
 
 describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
   let app: INestApplication<App>;
-  const professeurs = {
-    trouverParUtilisateurId: jest.fn(),
-    trouverParUtilisateurIds: jest.fn(),
+  const teachers = {
+    findByUserId: jest.fn(),
+    findByUserIds: jest.fn(),
   };
   const service = {
-    creerPour: jest.fn(),
-    listerPour: jest.fn(),
-    trouverPour: jest.fn(),
-    modifier: jest.fn(),
-    changerActivation: jest.fn(),
-    supprimer: jest.fn(),
-    reinitialiserMotDePasse: jest.fn(),
-    trouverActif: jest.fn(),
+    createFor: jest.fn(),
+    listFor: jest.fn(),
+    findFor: jest.fn(),
+    update: jest.fn(),
+    changeActivation: jest.fn(),
+    delete: jest.fn(),
+    resetPassword: jest.fn(),
+    findActive: jest.fn(),
   };
 
-  let jeton: string | undefined;
+  let token: string | undefined;
 
   const demarrer = async (role?: Role) => {
     const module = await Test.createTestingModule({
@@ -68,17 +68,17 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
             req,
             res,
           }),
-          formatError: formaterErreurGraphql,
+          formatError: formatGraphqlError,
         }),
       ],
       providers: [
-        UtilisateursResolver,
-        GardeRoles,
-        ConfigurationAuthentification,
-        JetonsService,
-        { provide: APP_GUARD, useClass: GardeAuthentification },
-        { provide: UtilisateursService, useValue: service },
-        { provide: ProfesseursRepository, useValue: professeurs },
+        UsersResolver,
+        RolesGuard,
+        AuthenticationConfiguration,
+        TokensService,
+        { provide: APP_GUARD, useClass: AuthenticationGuard },
+        { provide: UsersService, useValue: service },
+        { provide: TeachersRepository, useValue: teachers },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -91,27 +91,27 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
     );
     await app.init();
 
-    jeton = undefined;
+    token = undefined;
     if (role) {
-      service.trouverActif.mockResolvedValue({
-        id: 'acteur',
+      service.findActive.mockResolvedValue({
+        id: 'actor',
         role,
-        actif: true,
-        doitChangerMotDePasse: false,
-        sessionsValidesDepuis: null,
+        active: true,
+        mustChangePassword: false,
+        sessionsValidSince: null,
       } as never);
-      jeton = await module.get(JetonsService).signerAcces('acteur');
+      token = await module.get(TokensService).signAccess('actor');
     }
   };
 
-  const envoyer = async (
+  const send = async (
     query: string,
     variables: object,
-  ): Promise<ReponseGraphql> => {
+  ): Promise<GraphqlResponse> => {
     const requete = request(app.getHttpServer()).post('/graphql');
-    if (jeton) requete.set('Authorization', `Bearer ${jeton}`);
-    const reponse = await requete.send({ query, variables });
-    return reponse.body as ReponseGraphql;
+    if (token) requete.set('Authorization', `Bearer ${token}`);
+    const response = await requete.send({ query, variables });
+    return response.body as GraphqlResponse;
   };
 
   afterEach(async () => {
@@ -123,82 +123,82 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
     beforeEach(() => demarrer());
 
     it('refuse toute action', async () => {
-      const reponse = await envoyer(MUTATION_CREATION, {
-        entree: entreeValide,
+      const response = await send(MUTATION_CREATION, {
+        input: validInput,
       });
-      expect(reponse.errors?.[0].extensions.code).toBe('NON_AUTHENTIFIE');
-      expect(service.creerPour).not.toHaveBeenCalled();
+      expect(response.errors?.[0].extensions.code).toBe('NOT_AUTHENTICATED');
+      expect(service.createFor).not.toHaveBeenCalled();
     });
   });
 
-  describe('connecté en tant que PROFESSEUR', () => {
-    beforeEach(() => demarrer(Role.PROFESSEUR));
+  describe('connecté en tant que TEACHER', () => {
+    beforeEach(() => demarrer(Role.TEACHER));
 
     it('lit sa propre fiche professeur', async () => {
-      professeurs.trouverParUtilisateurId.mockResolvedValue({
+      teachers.findByUserId.mockResolvedValue({
         id: 'f1',
-        telephone: '770001122',
+        phone: '770001122',
       } as never);
 
-      const reponse = await envoyer('{ maFicheProfesseur { telephone } }', {});
+      const response = await send('{ myTeacherProfile { phone } }', {});
 
-      expect(reponse.errors).toBeUndefined();
-      expect(JSON.stringify(reponse.data)).toContain('770001122');
+      expect(response.errors).toBeUndefined();
+      expect(JSON.stringify(response.data)).toContain('770001122');
     });
 
     it('ne liste pas les comptes', async () => {
-      const reponse = await envoyer('{ utilisateurs { total } }', {});
+      const response = await send('{ users { total } }', {});
 
-      expect(reponse.errors?.[0].extensions.code).toBe('INTERDIT');
+      expect(response.errors?.[0].extensions.code).toBe('FORBIDDEN');
     });
 
     it('ne gère aucun compte', async () => {
-      const reponse = await envoyer(MUTATION_CREATION, {
-        entree: entreeValide,
+      const response = await send(MUTATION_CREATION, {
+        input: validInput,
       });
-      expect(reponse.errors?.[0].extensions.code).toBe('INTERDIT');
-      expect(service.creerPour).not.toHaveBeenCalled();
+      expect(response.errors?.[0].extensions.code).toBe('FORBIDDEN');
+      expect(service.createFor).not.toHaveBeenCalled();
     });
   });
 
-  describe('connecté en tant que GESTIONNAIRE', () => {
-    beforeEach(() => demarrer(Role.GESTIONNAIRE));
+  describe('connecté en tant que MANAGER', () => {
+    beforeEach(() => demarrer(Role.MANAGER));
 
     it('peut créer un compte : le service limite aux professeurs', async () => {
-      service.creerPour.mockResolvedValue({
-        courrielEnvoye: true,
-        utilisateur: {
+      service.createFor.mockResolvedValue({
+        emailSent: true,
+        user: {
           id: 'u1',
           email: 'awa@ecole.sn',
-          role: Role.PROFESSEUR,
-          actif: true,
+          role: Role.TEACHER,
+          active: true,
         },
       });
 
-      const reponse = await envoyer(MUTATION_CREATION, {
-        entree: entreeValide,
+      const response = await send(MUTATION_CREATION, {
+        input: validInput,
       });
 
-      expect(reponse.errors).toBeUndefined();
-      expect(service.creerPour).toHaveBeenCalledWith(
-        Role.GESTIONNAIRE,
-        expect.objectContaining({ role: Role.PROFESSEUR }),
+      expect(response.errors).toBeUndefined();
+      expect(service.createFor).toHaveBeenCalledWith(
+        Role.MANAGER,
+        expect.objectContaining({ role: Role.TEACHER }),
       );
     });
 
     it('ne peut ni supprimer ni désactiver un compte', async () => {
-      const suppression = await envoyer(
-        'mutation { supprimerUtilisateur(id: "u1") { id } }',
+      const suppression = await send(
+        'mutation { deleteUser(id: "u1") { id } }',
         {},
       );
-      const activation = await envoyer(
-        'mutation { changerActivationUtilisateur(id: "u1", actif: false) { id } }',
+      const activation = await send(
+        'mutation { changeUserActivation(id: "u1", active: false) { id } }',
         {},
       );
 
-      expect(suppression.errors?.[0].extensions.code).toBe('INTERDIT');
-      expect(activation.errors?.[0].extensions.code).toBe('INTERDIT');
-      expect(service.supprimer).not.toHaveBeenCalled();
+      expect(suppression.errors?.[0].extensions.code).toBe('FORBIDDEN');
+      expect(activation.errors?.[0].extensions.code).toBe('FORBIDDEN');
+      expect(service.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -206,84 +206,78 @@ describe('Utilisateurs (e2e GraphQL, service simulé)', () => {
     beforeEach(() => demarrer(Role.ADMIN));
 
     it('crée un utilisateur et normalise e-mail et prénom', async () => {
-      service.creerPour.mockResolvedValue({
-        courrielEnvoye: true,
-        utilisateur: {
+      service.createFor.mockResolvedValue({
+        emailSent: true,
+        user: {
           id: 'u1',
           email: 'awa@ecole.sn',
-          role: Role.PROFESSEUR,
-          actif: true,
+          role: Role.TEACHER,
+          active: true,
         },
       });
 
-      const reponse = await envoyer(MUTATION_CREATION, {
-        entree: entreeValide,
+      const response = await send(MUTATION_CREATION, {
+        input: validInput,
       });
 
-      expect(reponse.errors).toBeUndefined();
-      expect(reponse.data?.creerUtilisateur.courrielEnvoye).toBe(true);
-      expect(service.creerPour).toHaveBeenCalledWith(
+      expect(response.errors).toBeUndefined();
+      expect(response.data?.createUser.emailSent).toBe(true);
+      expect(service.createFor).toHaveBeenCalledWith(
         Role.ADMIN,
-        expect.objectContaining({ email: 'awa@ecole.sn', prenom: 'Awa' }),
+        expect.objectContaining({ email: 'awa@ecole.sn', firstName: 'Awa' }),
       );
     });
 
     it.each([
-      ['e-mail invalide', { ...entreeValide, email: 'pas-un-email' }],
-      ['prénom trop court', { ...entreeValide, prenom: 'A' }],
-      ['rôle BORNE inexistant', { ...entreeValide, role: 'BORNE' }],
-      [
-        'téléphone invalide',
-        { ...entreeValide, professeur: { telephone: 'abc' } },
-      ],
-    ])('rejette : %s', async (_cas, entree) => {
-      const reponse = await envoyer(MUTATION_CREATION, { entree });
+      ['e-mail invalide', { ...validInput, email: 'pas-un-email' }],
+      ['prénom trop court', { ...validInput, firstName: 'A' }],
+      ['rôle BORNE inexistant', { ...validInput, role: 'BORNE' }],
+      ['téléphone invalide', { ...validInput, teacher: { phone: 'abc' } }],
+    ])('rejette : %s', async (_cas, input) => {
+      const response = await send(MUTATION_CREATION, { input });
 
-      expect(reponse.errors).toBeDefined();
-      expect(service.creerPour).not.toHaveBeenCalled();
+      expect(response.errors).toBeDefined();
+      expect(service.createFor).not.toHaveBeenCalled();
     });
 
     it('rejette une taille de page supérieure à 100', async () => {
-      const reponse = await envoyer(
-        'query ($filtre: FiltreUtilisateursInput) { utilisateurs(filtre: $filtre) { total } }',
-        { filtre: { taillePage: 101 } },
+      const response = await send(
+        'query ($filter: UserFilterInput) { users(filter: $filter) { total } }',
+        { filter: { pageSize: 101 } },
       );
 
-      expect(reponse.errors).toBeDefined();
-      expect(service.listerPour).not.toHaveBeenCalled();
+      expect(response.errors).toBeDefined();
+      expect(service.listFor).not.toHaveBeenCalled();
     });
 
     it("renvoie la fiche professeur d'un professeur et rien pour un gestionnaire", async () => {
-      professeurs.trouverParUtilisateurIds.mockResolvedValue([
-        { id: 'f1', utilisateurId: 'u1', telephone: '770001122' },
+      teachers.findByUserIds.mockResolvedValue([
+        { id: 'f1', userId: 'u1', phone: '770001122' },
       ] as never);
-      service.trouverPour.mockResolvedValueOnce({
+      service.findFor.mockResolvedValueOnce({
         id: 'u1',
-        role: Role.PROFESSEUR,
+        role: Role.TEACHER,
       } as never);
-      service.trouverPour.mockResolvedValueOnce({
+      service.findFor.mockResolvedValueOnce({
         id: 'u2',
-        role: Role.GESTIONNAIRE,
+        role: Role.MANAGER,
       } as never);
       const requete = (id: string) =>
-        `{ utilisateur(id: "${id}") { professeur { telephone } } }`;
+        `{ user(id: "${id}") { teacher { phone } } }`;
 
-      const prof = await envoyer(requete('u1'), {});
-      const gestionnaire = await envoyer(requete('u2'), {});
+      const prof = await send(requete('u1'), {});
+      const gestionnaire = await send(requete('u2'), {});
 
       expect(prof.errors).toBeUndefined();
       expect(JSON.stringify(prof.data)).toContain('770001122');
       expect(JSON.stringify(gestionnaire.data)).toContain('null');
-      expect(professeurs.trouverParUtilisateurIds).toHaveBeenCalledTimes(1);
+      expect(teachers.findByUserIds).toHaveBeenCalledTimes(1);
     });
 
     it('ne permet pas de lire le mot de passe haché', async () => {
-      const reponse = await envoyer(
-        '{ utilisateur(id: "u1") { motDePasseHache } }',
-        {},
-      );
+      const response = await send('{ user(id: "u1") { passwordHash } }', {});
 
-      expect(reponse.errors).toBeDefined();
+      expect(response.errors).toBeDefined();
     });
   });
 });

@@ -7,51 +7,51 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
-import { AuthentificationResolver } from './../src/authentification/authentification.resolver';
-import { AuthentificationService } from './../src/authentification/authentification.service';
-import { ConfigurationAuthentification } from './../src/authentification/configuration-authentification';
-import { GardeAuthentification } from './../src/authentification/garde-authentification';
-import { JetonsService } from './../src/authentification/jetons.service';
-import { ReinitialisationService } from './../src/authentification/reinitialisation.service';
-import { GardeRoles } from './../src/commun/auth/garde-roles';
+import { AuthenticationResolver } from './../src/authentification/authentification.resolver';
+import { AuthenticationService } from './../src/authentification/authentification.service';
+import { AuthenticationConfiguration } from './../src/authentification/configuration-authentification';
+import { AuthenticationGuard } from './../src/authentification/garde-authentification';
+import { TokensService } from './../src/authentification/jetons.service';
+import { PasswordResetService } from './../src/authentification/reinitialisation.service';
+import { RolesGuard } from './../src/commun/auth/garde-roles';
 import { Role } from './../src/commun/auth/role.enum';
-import { GardeDebit } from './../src/commun/debit/garde-debit';
-import { FENETRES_DEBIT } from './../src/commun/debit/limites';
-import { formaterErreurGraphql } from './../src/commun/erreurs/formater-erreur-graphql';
-import { ProfesseursRepository } from './../src/professeurs/professeurs.repository';
-import { UtilisateursService } from './../src/utilisateurs/utilisateurs.service';
+import { ThrottleGuard } from './../src/commun/debit/garde-debit';
+import { THROTTLE_WINDOWS } from './../src/commun/debit/limites';
+import { formatGraphqlError } from './../src/commun/erreurs/formater-erreur-graphql';
+import { TeachersRepository } from './../src/professeurs/professeurs.repository';
+import { UsersService } from './../src/utilisateurs/utilisateurs.service';
 
-interface Reponse {
-  errors?: { extensions: { code: string; reessayerDansSecondes?: number } }[];
+interface GraphqlResponse {
+  errors?: { extensions: { code: string; retryInSeconds?: number } }[];
   data?: Record<string, unknown>;
 }
 
-const CONNEXION = `mutation { connexion(entree: { email: "awa@ecole.sn", motDePasse: "Secret-Solide-2026" }) { accessToken expireDans } }`;
+const LOGIN = `mutation { login(input: { email: "awa@ecole.sn", password: "Secret-Solide-2026" }) { accessToken expiresIn } }`;
 
 describe('Authentification (e2e GraphQL, services simulés)', () => {
   let app: INestApplication<App>;
-  const authentification = {
-    connexion: jest.fn(),
-    rafraichir: jest.fn(),
-    deconnecter: jest.fn(),
-    changerMotDePasse: jest.fn(),
+  const authentication = {
+    login: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(),
+    changePassword: jest.fn(),
   };
-  const reinitialisation = { demander: jest.fn(), reinitialiser: jest.fn() };
-  const utilisateurs = { trouverActif: jest.fn(), trouver: jest.fn() };
-  const professeurs = { trouverParUtilisateurId: jest.fn() };
+  const reset = { request: jest.fn(), reset: jest.fn() };
+  const users = { findActive: jest.fn(), find: jest.fn() };
+  const teachers = { findByUserId: jest.fn() };
 
   const session = {
     accessToken: 'jwt',
-    expireDans: 900,
-    jetonRafraichissement: 'refresh-secret',
-    utilisateur: { id: 'u1', role: Role.ADMIN },
+    expiresIn: 900,
+    refreshToken: 'refresh-secret',
+    user: { id: 'u1', role: Role.ADMIN },
   };
 
-  const envoyer = (query: string, entetes: Record<string, string> = {}) => {
+  const send = (query: string, entetes: Record<string, string> = {}) => {
     const requete = request(app.getHttpServer()).post('/graphql');
-    Object.entries(entetes).forEach(([cle, valeur]) =>
-      requete.set(cle, valeur),
-    );
+    Object.entries(entetes).forEach(([key, value]) => {
+      requete.set(key, value);
+    });
     return requete.send({ query });
   };
 
@@ -60,7 +60,7 @@ describe('Authentification (e2e GraphQL, services simulés)', () => {
     const module = await Test.createTestingModule({
       imports: [
         JwtModule.register({}),
-        ThrottlerModule.forRoot({ throttlers: FENETRES_DEBIT }),
+        ThrottlerModule.forRoot({ throttlers: THROTTLE_WINDOWS }),
         GraphQLModule.forRoot<ApolloDriverConfig>({
           driver: ApolloDriver,
           autoSchemaFile: true,
@@ -68,20 +68,20 @@ describe('Authentification (e2e GraphQL, services simulés)', () => {
             req,
             res,
           }),
-          formatError: formaterErreurGraphql,
+          formatError: formatGraphqlError,
         }),
       ],
       providers: [
-        AuthentificationResolver,
-        ConfigurationAuthentification,
-        JetonsService,
-        { provide: APP_GUARD, useClass: GardeDebit },
-        { provide: APP_GUARD, useClass: GardeAuthentification },
-        { provide: APP_GUARD, useClass: GardeRoles },
-        { provide: AuthentificationService, useValue: authentification },
-        { provide: ReinitialisationService, useValue: reinitialisation },
-        { provide: UtilisateursService, useValue: utilisateurs },
-        { provide: ProfesseursRepository, useValue: professeurs },
+        AuthenticationResolver,
+        AuthenticationConfiguration,
+        TokensService,
+        { provide: APP_GUARD, useClass: ThrottleGuard },
+        { provide: APP_GUARD, useClass: AuthenticationGuard },
+        { provide: APP_GUARD, useClass: RolesGuard },
+        { provide: AuthenticationService, useValue: authentication },
+        { provide: PasswordResetService, useValue: reset },
+        { provide: UsersService, useValue: users },
+        { provide: TeachersRepository, useValue: teachers },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -93,7 +93,7 @@ describe('Authentification (e2e GraphQL, services simulés)', () => {
       }),
     );
     await app.init();
-    authentification.connexion.mockResolvedValue(session);
+    authentication.login.mockResolvedValue(session);
   });
 
   afterEach(async () => {
@@ -103,117 +103,112 @@ describe('Authentification (e2e GraphQL, services simulés)', () => {
   });
 
   it('la connexion est publique et pose un cookie de rafraîchissement sécurisé', async () => {
-    const reponse = await envoyer(CONNEXION);
-    const cookie = (reponse.headers['set-cookie'] as unknown as string[])[0];
+    const response = await send(LOGIN);
+    const cookie = (response.headers['set-cookie'] as unknown as string[])[0];
 
-    expect((reponse.body as Reponse).data).toEqual({
-      connexion: { accessToken: 'jwt', expireDans: 900 },
+    expect((response.body as GraphqlResponse).data).toEqual({
+      login: { accessToken: 'jwt', expiresIn: 900 },
     });
     expect(cookie).toContain('jeton_rafraichissement=refresh-secret');
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(cookie).toContain('Path=/graphql');
-    expect(JSON.stringify(reponse.body)).not.toContain('refresh-secret');
+    expect(JSON.stringify(response.body)).not.toContain('refresh-secret');
   });
 
   it('refuse `moi` sans jeton : tout est fermé par défaut', async () => {
-    const reponse = await envoyer('{ moi { email } }');
+    const response = await send('{ me { email } }');
 
-    expect((reponse.body as Reponse).errors?.[0].extensions.code).toBe(
-      'NON_AUTHENTIFIE',
+    expect((response.body as GraphqlResponse).errors?.[0].extensions.code).toBe(
+      'NOT_AUTHENTICATED',
     );
   });
 
   it('transmet le cookie de rafraîchissement au service et le fait tourner', async () => {
-    authentification.rafraichir.mockResolvedValue({
+    authentication.refresh.mockResolvedValue({
       ...session,
-      jetonRafraichissement: 'nouveau-secret',
+      refreshToken: 'nouveau-secret',
     });
 
-    const reponse = await envoyer(
-      'mutation { rafraichirSession { expireDans } }',
-      {
-        Cookie: 'jeton_rafraichissement=ancien-secret',
-        Origin: 'http://localhost:4200',
-      },
-    );
+    const response = await send('mutation { refreshSession { expiresIn } }', {
+      Cookie: 'jeton_rafraichissement=ancien-secret',
+      Origin: 'http://localhost:4200',
+    });
 
-    expect(authentification.rafraichir).toHaveBeenCalledWith(
+    expect(authentication.refresh).toHaveBeenCalledWith(
       'ancien-secret',
       expect.anything(),
     );
-    expect((reponse.headers['set-cookie'] as unknown as string[])[0]).toContain(
-      'nouveau-secret',
-    );
+    expect(
+      (response.headers['set-cookie'] as unknown as string[])[0],
+    ).toContain('nouveau-secret');
   });
 
   it('refuse le rafraîchissement depuis une origine étrangère', async () => {
-    const reponse = await envoyer(
-      'mutation { rafraichirSession { expireDans } }',
-      {
-        Cookie: 'jeton_rafraichissement=ancien-secret',
-        Origin: 'http://evil.example',
-      },
-    );
+    const response = await send('mutation { refreshSession { expiresIn } }', {
+      Cookie: 'jeton_rafraichissement=ancien-secret',
+      Origin: 'http://evil.example',
+    });
 
-    expect((reponse.body as Reponse).errors?.[0].extensions.code).toBe(
-      'INTERDIT',
+    expect((response.body as GraphqlResponse).errors?.[0].extensions.code).toBe(
+      'FORBIDDEN',
     );
-    expect(authentification.rafraichir).not.toHaveBeenCalled();
+    expect(authentication.refresh).not.toHaveBeenCalled();
   });
 
   it('la déconnexion efface le cookie', async () => {
-    const reponse = await envoyer('mutation { deconnexion }', {
+    const response = await send('mutation { logout }', {
       Cookie: 'jeton_rafraichissement=secret',
     });
 
-    expect(authentification.deconnecter).toHaveBeenCalledWith('secret');
-    expect((reponse.headers['set-cookie'] as unknown as string[])[0]).toContain(
-      'jeton_rafraichissement=;',
-    );
+    expect(authentication.logout).toHaveBeenCalledWith('secret');
+    expect(
+      (response.headers['set-cookie'] as unknown as string[])[0],
+    ).toContain('jeton_rafraichissement=;');
   });
 
   it('le mot de passe oublié répond toujours true', async () => {
-    const reponse = await envoyer(
-      'mutation { demanderReinitialisationMotDePasse(email: "x@ecole.sn") }',
+    const response = await send(
+      'mutation { requestPasswordReset(email: "x@ecole.sn") }',
     );
 
-    expect((reponse.body as Reponse).data).toEqual({
-      demanderReinitialisationMotDePasse: true,
+    expect((response.body as GraphqlResponse).data).toEqual({
+      requestPasswordReset: true,
     });
   });
 
   describe('limitation de débit', () => {
     it('bloque la sixième connexion de la minute avec un délai pour réessayer', async () => {
-      const reponses: Reponse[] = [];
+      const responses: GraphqlResponse[] = [];
       for (let i = 0; i < 6; i++) {
-        reponses.push((await envoyer(CONNEXION)).body as Reponse);
+        responses.push((await send(LOGIN)).body as GraphqlResponse);
       }
 
-      expect(reponses.slice(0, 5).every((r) => !r.errors)).toBe(true);
-      expect(reponses[5].errors?.[0].extensions.code).toBe('TROP_DE_REQUETES');
+      expect(responses.slice(0, 5).every((r) => !r.errors)).toBe(true);
+      expect(responses[5].errors?.[0].extensions.code).toBe(
+        'TOO_MANY_REQUESTS',
+      );
       expect(
-        reponses[5].errors?.[0].extensions.reessayerDansSecondes,
+        responses[5].errors?.[0].extensions.retryInSeconds,
       ).toBeGreaterThan(0);
-      expect(authentification.connexion).toHaveBeenCalledTimes(5);
+      expect(authentication.login).toHaveBeenCalledTimes(5);
     });
 
     it('limite le mot de passe oublié à trois demandes', async () => {
-      const mutation =
-        'mutation { demanderReinitialisationMotDePasse(email: "x@ecole.sn") }';
+      const mutation = 'mutation { requestPasswordReset(email: "x@ecole.sn") }';
       const codes: (string | undefined)[] = [];
       for (let i = 0; i < 4; i++) {
-        const corps = (await envoyer(mutation)).body as Reponse;
-        codes.push(corps.errors?.[0].extensions.code);
+        const body = (await send(mutation)).body as GraphqlResponse;
+        codes.push(body.errors?.[0].extensions.code);
       }
 
       expect(codes).toEqual([
         undefined,
         undefined,
         undefined,
-        'TROP_DE_REQUETES',
+        'TOO_MANY_REQUESTS',
       ]);
-      expect(reinitialisation.demander).toHaveBeenCalledTimes(3);
+      expect(reset.request).toHaveBeenCalledTimes(3);
     });
   });
 });

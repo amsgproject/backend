@@ -1,6 +1,7 @@
 import { UseGuards } from '@nestjs/common';
 import {
   Args,
+  Context,
   ID,
   Mutation,
   Parent,
@@ -9,102 +10,175 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import { Public } from '../commun/auth/decorateurs-acces';
-import { GardeRoles } from '../commun/auth/garde-roles';
+import { RolesGuard } from '../commun/auth/garde-roles';
 import { Role } from '../commun/auth/role.enum';
 import { Roles } from '../commun/auth/roles.decorateur';
-import { LIMITES } from '../commun/debit/limites';
-import { BornesService } from './bornes.service';
+import { LIMITS } from '../commun/debit/limites';
+import { TerminalsService } from './bornes.service';
 import {
-  AppairerBorneInput,
-  BorneAvecCodeAppairage,
-  CreerBorneInput,
-  FiltreBornesInput,
-  PageBornes,
-  ResultatAppairage,
+  CheckTerminalQrInput,
+  PairTerminalInput,
+  TerminalWithPairingCode,
+  CreateTerminalInput,
+  TerminalFilterInput,
+  TerminalsPage,
+  TerminalQr,
+  TerminalQrCheck,
+  PairingResult,
 } from './dto/bornes.dto';
-import { Borne } from './entities/borne.entity';
+import { Terminal } from './entities/borne.entity';
 import { Throttle } from '@nestjs/throttler';
+import type { GraphqlContext } from '../authentification/cookies';
+import { TerminalConfiguration } from './configuration-borne';
+import {
+  clearTerminalCookie,
+  readTerminalCookie,
+  setTerminalCookie,
+} from './cookie-borne';
 
-@Resolver(() => Borne)
-@UseGuards(GardeRoles)
+@Resolver(() => Terminal)
+@UseGuards(RolesGuard)
 @Roles(Role.ADMIN)
-export class BornesResolver {
-  constructor(private readonly bornes: BornesService) {}
+export class TerminalsResolver {
+  constructor(private readonly terminals: TerminalsService) {}
 
-  @Mutation(() => BorneAvecCodeAppairage, {
+  @Mutation(() => TerminalWithPairingCode, {
     description:
-      "Créer une borne ; le code d'appairage est affiché une seule fois",
+      "Créer une borne ; son code d'appairage reste consultable par l'admin",
   })
-  creerBorne(
-    @Args('entree') entree: CreerBorneInput,
-  ): Promise<BorneAvecCodeAppairage> {
-    return this.bornes.creer(entree);
+  createTerminal(
+    @Args('input') input: CreateTerminalInput,
+  ): Promise<TerminalWithPairingCode> {
+    return this.terminals.create(input);
   }
 
-  @Query(() => PageBornes, { name: 'bornes' })
-  lister(
-    @Args('filtre', { nullable: true })
-    filtre: FiltreBornesInput = new FiltreBornesInput(),
-  ): Promise<PageBornes> {
-    return this.bornes.lister(filtre);
+  @Query(() => TerminalsPage, { name: 'terminals' })
+  list(
+    @Args('filter', { nullable: true })
+    filter: TerminalFilterInput = new TerminalFilterInput(),
+  ): Promise<TerminalsPage> {
+    return this.terminals.list(filter);
   }
 
-  @Query(() => Borne, { name: 'borne' })
-  trouver(@Args('id', { type: () => ID }) id: string): Promise<Borne> {
-    return this.bornes.trouver(id);
+  @Query(() => Terminal, { name: 'terminal' })
+  find(@Args('id', { type: () => ID }) id: string): Promise<Terminal> {
+    return this.terminals.find(id);
   }
 
-  @Mutation(() => BorneAvecCodeAppairage, {
+  @Mutation(() => TerminalWithPairingCode, {
     description: "Nouveau code d'appairage : l'appareil actuel perd son accès",
   })
-  regenererCodeAppairage(
+  regeneratePairingCode(
     @Args('id', { type: () => ID }) id: string,
-  ): Promise<BorneAvecCodeAppairage> {
-    return this.bornes.regenererCodeAppairage(id);
+  ): Promise<TerminalWithPairingCode> {
+    return this.terminals.regeneratePairingCode(id);
   }
 
-  @Mutation(() => Borne)
-  revoquerBorne(@Args('id', { type: () => ID }) id: string): Promise<Borne> {
-    return this.bornes.revoquer(id);
+  @Mutation(() => Terminal, {
+    description:
+      'Déconnecte la borne tout de suite ; son code reste valable pour la reconnecter',
+  })
+  disconnectTerminal(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Terminal> {
+    return this.terminals.disconnect(id);
   }
 
-  @Mutation(() => Borne, {
+  @Mutation(() => Terminal, {
+    description: 'Désactive définitivement la borne et efface son code',
+  })
+  revokeTerminal(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Terminal> {
+    return this.terminals.revoke(id);
+  }
+
+  @Mutation(() => Terminal, {
     description: 'Suppression logique : la borne est aussi révoquée',
   })
-  supprimerBorne(@Args('id', { type: () => ID }) id: string): Promise<Borne> {
-    return this.bornes.supprimer(id);
+  deleteTerminal(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Terminal> {
+    return this.terminals.delete(id);
   }
 
   @ResolveField(() => String, {
     nullable: true,
     description:
-      "Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée",
+      "Code d'appairage, sans date d'expiration, réservé à l'admin ; null si la borne est révoquée",
   })
-  codeAppairage(@Parent() borne: Borne): Promise<string | null> {
-    return this.bornes.consulterCodeAppairage(borne);
+  pairingCode(@Parent() terminal: Terminal): Promise<string | null> {
+    return this.terminals.readPairingCode(terminal);
   }
 
   @ResolveField(() => Boolean, {
     description: 'Activité dans les 2 dernières minutes',
   })
-  enLigne(@Parent() borne: Borne): boolean {
-    return this.bornes.estEnLigne(borne);
+  online(@Parent() terminal: Terminal): boolean {
+    return this.terminals.isOnline(terminal);
   }
 }
 
-/** Publique : c'est l'appareil lui-même, sans utilisateur, qui s'appaire avec le code (tentatives limitées, RG-B02). */
+/** Le professeur scanne le QR de la borne avec son téléphone. Le pointage sera branché ici. */
 @Resolver()
-export class AppairageBorneResolver {
-  constructor(private readonly bornes: BornesService) {}
+@UseGuards(RolesGuard)
+@Roles(Role.TEACHER, Role.ADMIN)
+export class TerminalScanResolver {
+  constructor(private readonly terminals: TerminalsService) {}
+
+  @Throttle(LIMITS.scanQr)
+  @Query(() => TerminalQrCheck, {
+    description:
+      "Vérifie un QR scanné et renvoie la borne reconnue ; TERMINAL_QR_INVALID si le QR est falsifié, expiré ou d'une borne désactivée",
+  })
+  checkTerminalQr(
+    @Args('input') input: CheckTerminalQrInput,
+  ): Promise<TerminalQrCheck> {
+    return this.terminals.checkQr(input.content);
+  }
+}
+
+/** Publiques : c'est l'appareil lui-même, sans utilisateur, qui s'appaire puis s'identifie par son cookie. */
+@Resolver()
+export class TerminalDeviceResolver {
+  constructor(
+    private readonly terminals: TerminalsService,
+    private readonly configuration: TerminalConfiguration,
+  ) {}
 
   @Public()
-  @Throttle(LIMITES.appairerBorne)
-  @Mutation(() => ResultatAppairage, {
-    description: "Échange un code d'appairage contre un jeton d'appareil",
+  @Throttle(LIMITS.pairTerminal)
+  @Mutation(() => PairingResult, {
+    description:
+      "Échange un code d'appairage contre une session d'appareil (cookie HttpOnly)",
   })
-  appairerBorne(
-    @Args('entree') entree: AppairerBorneInput,
-  ): Promise<ResultatAppairage> {
-    return this.bornes.appairer(entree);
+  async pairTerminal(
+    @Args('input') input: PairTerminalInput,
+    @Context() context: GraphqlContext,
+  ): Promise<PairingResult> {
+    const { terminal, deviceToken } = await this.terminals.pair(input);
+    setTerminalCookie(context.res, deviceToken, this.configuration);
+    return {
+      terminal,
+      sessionExpiresAt: terminal.tokenExpiresAt as Date,
+    };
+  }
+
+  @Public()
+  @Throttle(LIMITS.qrTerminal)
+  @Query(() => TerminalQr, {
+    description:
+      'QR courant de la borne, identifiée par son cookie ; TERMINAL_SESSION_INVALID si la session a expiré ou si la borne est révoquée',
+  })
+  async qrTerminal(@Context() context: GraphqlContext): Promise<TerminalQr> {
+    try {
+      const terminal = await this.terminals.authenticateDevice(
+        readTerminalCookie(context.req),
+      );
+      return await this.terminals.emitQr(terminal);
+    } catch (error) {
+      clearTerminalCookie(context.res, this.configuration);
+      throw error;
+    }
   }
 }

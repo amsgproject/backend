@@ -1,49 +1,47 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { GraphQLError, GraphQLFormattedError } from 'graphql';
 
-const CODE_PAR_STATUT: Partial<Record<number, string>> = {
-  [HttpStatus.BAD_REQUEST]: 'REQUETE_INVALIDE',
-  [HttpStatus.UNAUTHORIZED]: 'NON_AUTHENTIFIE',
-  [HttpStatus.FORBIDDEN]: 'INTERDIT',
-  [HttpStatus.NOT_FOUND]: 'INTROUVABLE',
-  [HttpStatus.CONFLICT]: 'CONFLIT',
+const CODE_BY_STATUS: Partial<Record<number, string>> = {
+  [HttpStatus.BAD_REQUEST]: 'INVALID_REQUEST',
+  [HttpStatus.UNAUTHORIZED]: 'NOT_AUTHENTICATED',
+  [HttpStatus.FORBIDDEN]: 'FORBIDDEN',
+  [HttpStatus.NOT_FOUND]: 'NOT_FOUND',
+  [HttpStatus.CONFLICT]: 'CONFLICT',
 };
 
-interface CorpsErreur {
+interface ErrorBody {
   code?: string;
   message?: string | string[];
   detail?: string;
-  reessayerDansSecondes?: number;
+  retryInSeconds?: number;
 }
 
 /** Sans ce formateur, les erreurs métier ressortent en INTERNAL_SERVER_ERROR et perdent leur code. */
-export const formaterErreurGraphql = (
-  erreurFormatee: GraphQLFormattedError,
-  erreur: unknown,
+export const formatGraphqlError = (
+  formattedError: GraphQLFormattedError,
+  error: unknown,
 ): GraphQLFormattedError => {
-  const origine = (erreur as GraphQLError)?.originalError;
-  if (!(origine instanceof HttpException)) return erreurFormatee;
+  const origine = (error as GraphQLError)?.originalError;
+  if (!(origine instanceof HttpException)) return formattedError;
 
-  const statut = origine.getStatus();
-  const reponse = origine.getResponse();
-  const corps: CorpsErreur =
-    typeof reponse === 'string' ? { message: reponse } : reponse;
-  const message = Array.isArray(corps.message)
-    ? corps.message.join(', ')
-    : corps.message;
+  const status = origine.getStatus();
+  const response = origine.getResponse();
+  const body: ErrorBody =
+    typeof response === 'string' ? { message: response } : response;
+  const message = Array.isArray(body.message)
+    ? body.message.join(', ')
+    : body.message;
 
   return {
-    ...erreurFormatee,
-    message: message ?? erreurFormatee.message,
+    ...formattedError,
+    message: message ?? formattedError.message,
     extensions: {
       code:
-        corps.code ??
-        CODE_PAR_STATUT[statut] ??
-        erreurFormatee.extensions?.code,
-      statut,
-      ...(corps.detail && { detail: corps.detail }),
-      ...(corps.reessayerDansSecondes !== undefined && {
-        reessayerDansSecondes: corps.reessayerDansSecondes,
+        body.code ?? CODE_BY_STATUS[status] ?? formattedError.extensions?.code,
+      status,
+      ...(body.detail && { detail: body.detail }),
+      ...(body.retryInSeconds !== undefined && {
+        retryInSeconds: body.retryInSeconds,
       }),
     },
   };

@@ -3,17 +3,17 @@ import { GqlExecutionContext } from '@nestjs/graphql';
 import { Role } from './role.enum';
 
 /** Ce que la couche d'authentification place sur `requete.utilisateur`. */
-export interface UtilisateurAuthentifie {
+export interface AuthenticatedUser {
   id: string;
   role: Role;
 }
 
-export interface RequeteAuthentifiee {
-  utilisateur?: UtilisateurAuthentifie;
+export interface AuthenticatedRequest {
+  user?: AuthenticatedUser;
   headers?: { authorization?: string };
 }
 
-export const requeteDu = (contexte: ExecutionContext): RequeteAuthentifiee =>
-  GqlExecutionContext.create(contexte).getContext<{
-    req: RequeteAuthentifiee;
+export const requeteDu = (context: ExecutionContext): AuthenticatedRequest =>
+  GqlExecutionContext.create(context).getContext<{
+    req: AuthenticatedRequest;
   }>().req;

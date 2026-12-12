@@ -6,7 +6,6 @@ import { UpdateCourseInput } from './dto/update-course.input';
 
 @Resolver(() => Course)
 export class CoursesResolver {
-
   constructor(private readonly coursesService: CoursesService) {}
 
   @Query(() => [Course], { name: 'courses' })

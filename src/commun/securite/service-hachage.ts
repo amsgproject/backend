@@ -7,60 +7,60 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
-interface ParametresScrypt {
+interface ScryptParameters {
   N: number;
   r: number;
   p: number;
 }
 
 /** Paramètres actuels : coût mémoire 128 * N * r = 64 Mio. Les anciens hachés restent vérifiables. */
-const PARAMETRES_ACTUELS: ParametresScrypt = { N: 65536, r: 8, p: 1 };
+const CURRENT_PARAMETERS: ScryptParameters = { N: 65536, r: 8, p: 1 };
 /** Format historique `scrypt$sel$cle`, calculé avec les valeurs par défaut de Node. */
-const PARAMETRES_HISTORIQUES: ParametresScrypt = { N: 16384, r: 8, p: 1 };
+const LEGACY_PARAMETERS: ScryptParameters = { N: 16384, r: 8, p: 1 };
 
-const deriverCle = (
+const deriveKey = (
   secret: string,
-  sel: Buffer,
-  longueur: number,
-  parametres: ParametresScrypt,
+  salt: Buffer,
+  length: number,
+  parameters: ScryptParameters,
 ): Promise<Buffer> =>
   new Promise((resolve, reject) =>
     scrypt(
       secret,
-      sel,
-      longueur,
-      { ...parametres, maxmem: 256 * 1024 * 1024 },
-      (erreur, cle) => (erreur ? reject(erreur) : resolve(cle)),
+      salt,
+      length,
+      { ...parameters, maxmem: 256 * 1024 * 1024 },
+      (error, key) => (error ? reject(error) : resolve(key)),
     ),
   );
 
-interface HacheDecode {
-  parametres: ParametresScrypt;
-  sel: string;
-  cle: string;
+interface DecodedHash {
+  parameters: ScryptParameters;
+  salt: string;
+  key: string;
 }
 
 /** Lit `scrypt$N$r$p$sel$cle` (actuel) ou `scrypt$sel$cle` (historique). */
-const decoder = (hache: string): HacheDecode | null => {
-  const [algorithme, ...champs] = hache.split('$');
+const decoder = (hashed: string): DecodedHash | null => {
+  const [algorithme, ...fields] = hashed.split('$');
   if (algorithme !== ALGORITHME) return null;
-  if (champs.length === 2) {
+  if (fields.length === 2) {
     return {
-      parametres: PARAMETRES_HISTORIQUES,
-      sel: champs[0],
-      cle: champs[1],
+      parameters: LEGACY_PARAMETERS,
+      salt: fields[0],
+      key: fields[1],
     };
   }
-  if (champs.length !== 5) return null;
-  const [N, r, p, sel, cle] = champs;
-  const parametres = { N: Number(N), r: Number(r), p: Number(p) };
-  if (Object.values(parametres).some((v) => !Number.isInteger(v) || v < 1))
+  if (fields.length !== 5) return null;
+  const [N, r, p, salt, key] = fields;
+  const parameters = { N: Number(N), r: Number(r), p: Number(p) };
+  if (Object.values(parameters).some((v) => !Number.isInteger(v) || v < 1))
     return null;
-  return { parametres, sel, cle };
+  return { parameters, salt, key };
 };
 
-const LONGUEUR_SEL = 16;
-const LONGUEUR_CLE = 64;
+const SALT_LENGTH = 16;
+const KEY_LENGTH = 64;
 const ALGORITHME = 'scrypt';
 // Sans caractères ambigus (0/O, 1/l/I) pour pouvoir être recopié ou dicté.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -71,74 +71,66 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
  * - codes et jetons aléatoires : empreinte SHA-256 (le secret est déjà imprévisible).
  */
 @Injectable()
-export class ServiceHachage {
-  async hacher(motDePasse: string): Promise<string> {
-    const sel = randomBytes(LONGUEUR_SEL);
-    const cle = await deriverCle(
-      motDePasse,
-      sel,
-      LONGUEUR_CLE,
-      PARAMETRES_ACTUELS,
-    );
-    const { N, r, p } = PARAMETRES_ACTUELS;
+export class HashingService {
+  async hashPassword(password: string): Promise<string> {
+    const salt = randomBytes(SALT_LENGTH);
+    const key = await deriveKey(password, salt, KEY_LENGTH, CURRENT_PARAMETERS);
+    const { N, r, p } = CURRENT_PARAMETERS;
     return [
       ALGORITHME,
       N,
       r,
       p,
-      sel.toString('base64'),
-      cle.toString('base64'),
+      salt.toString('base64'),
+      key.toString('base64'),
     ].join('$');
   }
 
   /** Vrai si le haché a été calculé avec d'anciens paramètres : à recalculer après une connexion réussie. */
-  doitEtreRehache(motDePasseHache: string): boolean {
-    const decode = decoder(motDePasseHache);
+  mustBeRehashed(passwordHash: string): boolean {
+    const decode = decoder(passwordHash);
     return (
       !decode ||
-      Object.entries(PARAMETRES_ACTUELS).some(
-        ([cle, valeur]) =>
-          decode.parametres[cle as keyof ParametresScrypt] !== valeur,
+      Object.entries(CURRENT_PARAMETERS).some(
+        ([key, value]) =>
+          decode.parameters[key as keyof ScryptParameters] !== value,
       )
     );
   }
 
-  async verifier(
-    motDePasse: string,
-    motDePasseHache: string,
-  ): Promise<boolean> {
-    const decode = decoder(motDePasseHache);
-    if (!decode?.sel || !decode.cle) return false;
+  async verify(password: string, passwordHash: string): Promise<boolean> {
+    const decode = decoder(passwordHash);
+    if (!decode?.salt || !decode.key) return false;
 
-    const attendue = Buffer.from(decode.cle, 'base64');
-    const calculee = await deriverCle(
-      motDePasse,
-      Buffer.from(decode.sel, 'base64'),
-      attendue.length,
-      decode.parametres,
+    const expected = Buffer.from(decode.key, 'base64');
+    const computed = await deriveKey(
+      password,
+      Buffer.from(decode.salt, 'base64'),
+      expected.length,
+      decode.parameters,
     );
-    return timingSafeEqual(attendue, calculee);
+    return timingSafeEqual(expected, computed);
   }
 
-  empreinte(secret: string): string {
+  hash(secret: string): string {
     return createHash('sha256').update(secret).digest('hex');
   }
 
-  genererMotDePasseTemporaire(longueur = 14): string {
-    return this.genererTexteAleatoire(longueur);
+  generateTemporaryPassword(length = 14): string {
+    return this.generateRandomText(length);
   }
 
-  genererCodeAppairage(longueur = 8): string {
-    return this.genererTexteAleatoire(longueur);
+  generatePairingCode(length = 8): string {
+    return this.generateRandomText(length);
   }
 
-  genererJeton(): string {
+  generateToken(): string {
     return randomBytes(32).toString('base64url');
   }
 
-  private genererTexteAleatoire(longueur: number): string {
+  private generateRandomText(length: number): string {
     return Array.from(
-      { length: longueur },
+      { length: length },
       () => ALPHABET[randomInt(ALPHABET.length)],
     ).join('');
   }

@@ -1,40 +1,39 @@
-import { ContexteGraphql } from '../authentification/cookies';
+import { GraphqlContext } from '../authentification/cookies';
 import { Role } from '../commun/auth/role.enum';
-import { ProfesseursRepository } from '../professeurs/professeurs.repository';
-import { Utilisateur } from './entities/utilisateur.entity';
-import { UtilisateursResolver } from './utilisateurs.resolver';
-import { UtilisateursService } from './utilisateurs.service';
+import { TeachersRepository } from '../professeurs/professeurs.repository';
+import { User } from './entities/utilisateur.entity';
+import { UsersResolver } from './utilisateurs.resolver';
+import { UsersService } from './utilisateurs.service';
 
-const compte = (id: string, role = Role.PROFESSEUR) =>
-  ({ id, role }) as Utilisateur;
+const account = (id: string, role = Role.TEACHER) => ({ id, role }) as User;
 
 describe('UtilisateursResolver.professeur', () => {
-  let professeurs: jest.Mocked<ProfesseursRepository>;
-  let resolver: UtilisateursResolver;
-  let contexte: ContexteGraphql;
+  let teachers: jest.Mocked<TeachersRepository>;
+  let resolver: UsersResolver;
+  let context: GraphqlContext;
 
   beforeEach(() => {
-    professeurs = {
-      trouverParUtilisateurIds: jest.fn(async (ids: readonly string[]) =>
+    teachers = {
+      findByUserIds: jest.fn(async (ids: readonly string[]) =>
         ids
           .filter((id) => id !== 'sans-fiche')
           .map((id) => ({
             id: `fiche-${id}`,
-            utilisateurId: id,
+            userId: id,
           })),
       ),
-    } as unknown as jest.Mocked<ProfesseursRepository>;
-    resolver = new UtilisateursResolver({} as UtilisateursService, professeurs);
-    contexte = {} as ContexteGraphql;
+    } as unknown as jest.Mocked<TeachersRepository>;
+    resolver = new UsersResolver({} as UsersService, teachers);
+    context = {} as GraphqlContext;
   });
 
   it('charge les fiches de toute une liste en une seule requête', async () => {
-    const fiches = await Promise.all(
-      ['u1', 'u2', 'u3'].map((id) => resolver.professeur(compte(id), contexte)),
+    const profiles = await Promise.all(
+      ['u1', 'u2', 'u3'].map((id) => resolver.teacher(account(id), context)),
     );
 
-    expect(professeurs.trouverParUtilisateurIds).toHaveBeenCalledTimes(1);
-    expect(fiches.map((f) => f?.id)).toEqual([
+    expect(teachers.findByUserIds).toHaveBeenCalledTimes(1);
+    expect(profiles.map((f) => f?.id)).toEqual([
       'fiche-u1',
       'fiche-u2',
       'fiche-u3',
@@ -42,19 +41,17 @@ describe('UtilisateursResolver.professeur', () => {
   });
 
   it('renvoie null sans fiche et pour un autre rôle, sans requête inutile', async () => {
+    expect(await resolver.teacher(account('sans-fiche'), context)).toBeNull();
     expect(
-      await resolver.professeur(compte('sans-fiche'), contexte),
+      await resolver.teacher(account('g1', Role.MANAGER), context),
     ).toBeNull();
-    expect(
-      await resolver.professeur(compte('g1', Role.GESTIONNAIRE), contexte),
-    ).toBeNull();
-    expect(professeurs.trouverParUtilisateurIds).toHaveBeenCalledTimes(1);
+    expect(teachers.findByUserIds).toHaveBeenCalledTimes(1);
   });
 
   it('ne partage rien entre deux requêtes', async () => {
-    await resolver.professeur(compte('u1'), {} as ContexteGraphql);
-    await resolver.professeur(compte('u1'), {} as ContexteGraphql);
+    await resolver.teacher(account('u1'), {} as GraphqlContext);
+    await resolver.teacher(account('u1'), {} as GraphqlContext);
 
-    expect(professeurs.trouverParUtilisateurIds).toHaveBeenCalledTimes(2);
+    expect(teachers.findByUserIds).toHaveBeenCalledTimes(2);
   });
 });

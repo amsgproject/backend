@@ -1,18 +1,32 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BornesRepository } from './bornes.repository';
-import { AppairageBorneResolver, BornesResolver } from './bornes.resolver';
-import { BornesService } from './bornes.service';
-import { Borne } from './entities/borne.entity';
+import { TerminalsRepository } from './bornes.repository';
+import {
+  TerminalDeviceResolver,
+  TerminalScanResolver,
+  TerminalsResolver,
+} from './bornes.resolver';
+import { TerminalsService } from './bornes.service';
+import { TerminalConfiguration } from './configuration-borne';
+import { SettingsModule } from '../parametres/parametres.module';
+import { SettingsRegistry } from '../parametres/registre-parametres';
+import { Terminal } from './entities/borne.entity';
+import { TERMINAL_SETTINGS } from './parametres-borne';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Borne])],
+  imports: [TypeOrmModule.forFeature([Terminal]), SettingsModule],
   providers: [
-    BornesResolver,
-    AppairageBorneResolver,
-    BornesService,
-    BornesRepository,
+    TerminalsResolver,
+    TerminalDeviceResolver,
+    TerminalScanResolver,
+    TerminalsService,
+    TerminalsRepository,
+    TerminalConfiguration,
   ],
-  exports: [BornesService],
+  exports: [TerminalsService],
 })
-export class BornesModule {}
+export class TerminalsModule {
+  constructor(registry: SettingsRegistry) {
+    registry.register(TERMINAL_SETTINGS);
+  }
+}

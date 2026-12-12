@@ -1,25 +1,27 @@
 import { Global, Module } from '@nestjs/common';
-import { GestionnaireTransaction } from './base-de-donnees/gestionnaire-transaction';
-import { ServiceCourriel } from './courriel/service-courriel';
-import { ServiceChiffrement } from './securite/service-chiffrement';
-import { ServiceHachage } from './securite/service-hachage';
-import { Horloge } from './temps/horloge';
+import { TransactionManager } from './base-de-donnees/gestionnaire-transaction';
+import { HealthController } from './sante/sante.controller';
+import { EmailService } from './courriel/service-courriel';
+import { EncryptionService } from './securite/service-chiffrement';
+import { HashingService } from './securite/service-hachage';
+import { Clock } from './temps/horloge';
 
 @Global()
 @Module({
+  controllers: [HealthController],
   providers: [
-    ServiceHachage,
-    ServiceChiffrement,
-    ServiceCourriel,
-    Horloge,
-    GestionnaireTransaction,
+    HashingService,
+    EncryptionService,
+    EmailService,
+    Clock,
+    TransactionManager,
   ],
   exports: [
-    ServiceHachage,
-    ServiceChiffrement,
-    ServiceCourriel,
-    Horloge,
-    GestionnaireTransaction,
+    HashingService,
+    EncryptionService,
+    EmailService,
+    Clock,
+    TransactionManager,
   ],
 })
-export class CommunModule {}
+export class CommonModule {}

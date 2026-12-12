@@ -2,34 +2,34 @@ import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { Role } from '../commun/auth/role.enum';
-import { Utilisateur } from '../utilisateurs/entities/utilisateur.entity';
-import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
-import { GardeAuthentification } from './garde-authentification';
-import { JetonsService } from './jetons.service';
+import { User } from '../utilisateurs/entities/utilisateur.entity';
+import { UsersService } from '../utilisateurs/utilisateurs.service';
+import { AuthenticationGuard } from './garde-authentification';
+import { TokensService } from './jetons.service';
 
 type Requete = {
   headers: { authorization?: string };
-  utilisateur?: { id: string; role: Role };
+  user?: { id: string; role: Role };
 };
 
 const codeDe = (code: string) =>
   expect.objectContaining({ response: expect.objectContaining({ code }) });
 
-describe('GardeAuthentification', () => {
-  let jetons: jest.Mocked<JetonsService>;
-  let utilisateurs: jest.Mocked<UtilisateursService>;
+describe('AuthenticationGuard', () => {
+  let tokens: jest.Mocked<TokensService>;
+  let users: jest.Mocked<UsersService>;
 
-  const creer = (metadonnees: { public?: boolean; sansChangement?: boolean }) =>
-    new GardeAuthentification(
+  const create = (metadata: { public?: boolean; withoutChange?: boolean }) =>
+    new AuthenticationGuard(
       {
-        getAllAndOverride: (cle: string) =>
-          cle === 'public' ? metadonnees.public : metadonnees.sansChangement,
+        getAllAndOverride: (key: string) =>
+          key === 'public' ? metadata.public : metadata.withoutChange,
       } as unknown as Reflector,
-      jetons,
-      utilisateurs,
+      tokens,
+      users,
     );
 
-  const contexte = (requete: Requete, type = 'graphql') => {
+  const context = (requete: Requete, type = 'graphql') => {
     jest.spyOn(GqlExecutionContext, 'create').mockReturnValue({
       getContext: () => ({ req: requete }),
     } as GqlExecutionContext);
@@ -40,124 +40,120 @@ describe('GardeAuthentification', () => {
     } as unknown as ExecutionContext;
   };
 
-  const compte = (surcharge: Partial<Utilisateur> = {}) =>
+  const account = (override: Partial<User> = {}) =>
     ({
       id: 'u1',
-      role: Role.PROFESSEUR,
-      actif: true,
-      doitChangerMotDePasse: false,
-      sessionsValidesDepuis: null,
-      ...surcharge,
-    }) as Utilisateur;
+      role: Role.TEACHER,
+      active: true,
+      mustChangePassword: false,
+      sessionsValidSince: null,
+      ...override,
+    }) as User;
 
   beforeEach(() => {
-    jetons = {
-      verifierAcces: jest.fn(),
-    } as unknown as jest.Mocked<JetonsService>;
-    utilisateurs = {
-      trouverActif: jest.fn(),
-    } as unknown as jest.Mocked<UtilisateursService>;
+    tokens = {
+      verifyAccess: jest.fn(),
+    } as unknown as jest.Mocked<TokensService>;
+    users = {
+      findActive: jest.fn(),
+    } as unknown as jest.Mocked<UsersService>;
   });
 
   afterEach(() => jest.restoreAllMocks());
 
   it('laisse passer une opération publique sans jeton', async () => {
     await expect(
-      creer({ public: true }).canActivate(contexte({ headers: {} })),
+      create({ public: true }).canActivate(context({ headers: {} })),
     ).resolves.toBe(true);
-    expect(jetons.verifierAcces).not.toHaveBeenCalled();
+    expect(tokens.verifyAccess).not.toHaveBeenCalled();
   });
 
   it('laisse passer les routes HTTP non GraphQL (sondes)', async () => {
     await expect(
-      creer({}).canActivate(contexte({ headers: {} }, 'http')),
+      create({}).canActivate(context({ headers: {} }, 'http')),
     ).resolves.toBe(true);
   });
 
   it.each([
     ['sans en-tête', undefined],
-    ['sans préfixe Bearer', 'jeton'],
+    ['sans préfixe Bearer', 'token'],
     ['Bearer vide', 'Bearer '],
-  ])('refuse %s', async (_cas, entete) => {
+  ])('refuse %s', async (_cas, header) => {
     await expect(
-      creer({}).canActivate(contexte({ headers: { authorization: entete } })),
-    ).rejects.toEqual(codeDe('NON_AUTHENTIFIE'));
+      create({}).canActivate(context({ headers: { authorization: header } })),
+    ).rejects.toEqual(codeDe('NOT_AUTHENTICATED'));
   });
 
   it('refuse un jeton invalide', async () => {
-    jetons.verifierAcces.mockResolvedValue(null);
+    tokens.verifyAccess.mockResolvedValue(null);
 
     await expect(
-      creer({}).canActivate(
-        contexte({ headers: { authorization: 'Bearer faux' } }),
+      create({}).canActivate(
+        context({ headers: { authorization: 'Bearer faux' } }),
       ),
-    ).rejects.toEqual(codeDe('NON_AUTHENTIFIE'));
+    ).rejects.toEqual(codeDe('NOT_AUTHENTICATED'));
   });
 
   it('place l’utilisateur sur la requête avec son rôle actuel en base', async () => {
-    jetons.verifierAcces.mockResolvedValue({
-      utilisateurId: 'u1',
-      emisLe: 1_800_000_000,
+    tokens.verifyAccess.mockResolvedValue({
+      userId: 'u1',
+      issuedAt: 1_800_000_000,
     });
-    utilisateurs.trouverActif.mockResolvedValue(compte({ role: Role.ADMIN }));
+    users.findActive.mockResolvedValue(account({ role: Role.ADMIN }));
     const requete: Requete = { headers: { authorization: 'Bearer bon' } };
 
-    await expect(creer({}).canActivate(contexte(requete))).resolves.toBe(true);
+    await expect(create({}).canActivate(context(requete))).resolves.toBe(true);
 
-    expect(requete.utilisateur).toEqual({ id: 'u1', role: Role.ADMIN });
+    expect(requete.user).toEqual({ id: 'u1', role: Role.ADMIN });
   });
 
   it('refuse un compte désactivé ou supprimé, même avec un jeton valide', async () => {
-    jetons.verifierAcces.mockResolvedValue({ utilisateurId: 'u1', emisLe: 1 });
-    utilisateurs.trouverActif.mockResolvedValue(null);
+    tokens.verifyAccess.mockResolvedValue({ userId: 'u1', issuedAt: 1 });
+    users.findActive.mockResolvedValue(null);
 
     await expect(
-      creer({}).canActivate(
-        contexte({ headers: { authorization: 'Bearer bon' } }),
+      create({}).canActivate(
+        context({ headers: { authorization: 'Bearer bon' } }),
       ),
-    ).rejects.toEqual(codeDe('NON_AUTHENTIFIE'));
+    ).rejects.toEqual(codeDe('NOT_AUTHENTICATED'));
   });
 
   it('refuse un jeton émis avant la coupure des sessions du compte', async () => {
-    const coupure = new Date('2026-12-10T10:00:00Z');
-    jetons.verifierAcces.mockResolvedValue({
-      utilisateurId: 'u1',
-      emisLe: Math.floor(coupure.getTime() / 1000) - 5,
+    const cut = new Date('2026-12-10T10:00:00Z');
+    tokens.verifyAccess.mockResolvedValue({
+      userId: 'u1',
+      issuedAt: Math.floor(cut.getTime() / 1000) - 5,
     });
-    utilisateurs.trouverActif.mockResolvedValue(
-      compte({ sessionsValidesDepuis: coupure }),
-    );
+    users.findActive.mockResolvedValue(account({ sessionsValidSince: cut }));
 
     await expect(
-      creer({}).canActivate(
-        contexte({ headers: { authorization: 'Bearer ancien' } }),
+      create({}).canActivate(
+        context({ headers: { authorization: 'Bearer ancien' } }),
       ),
-    ).rejects.toEqual(codeDe('NON_AUTHENTIFIE'));
+    ).rejects.toEqual(codeDe('NOT_AUTHENTICATED'));
   });
 
   describe('mot de passe temporaire', () => {
     beforeEach(() => {
-      jetons.verifierAcces.mockResolvedValue({
-        utilisateurId: 'u1',
-        emisLe: 1,
+      tokens.verifyAccess.mockResolvedValue({
+        userId: 'u1',
+        issuedAt: 1,
       });
-      utilisateurs.trouverActif.mockResolvedValue(
-        compte({ doitChangerMotDePasse: true }),
-      );
+      users.findActive.mockResolvedValue(account({ mustChangePassword: true }));
     });
 
     it('bloque toute opération non autorisée', async () => {
       await expect(
-        creer({}).canActivate(
-          contexte({ headers: { authorization: 'Bearer bon' } }),
+        create({}).canActivate(
+          context({ headers: { authorization: 'Bearer bon' } }),
         ),
-      ).rejects.toEqual(codeDe('CHANGEMENT_MOT_DE_PASSE_REQUIS'));
+      ).rejects.toEqual(codeDe('PASSWORD_CHANGE_REQUIRED'));
     });
 
     it('autorise les opérations marquées (moi, changement)', async () => {
       await expect(
-        creer({ sansChangement: true }).canActivate(
-          contexte({ headers: { authorization: 'Bearer bon' } }),
+        create({ withoutChange: true }).canActivate(
+          context({ headers: { authorization: 'Bearer bon' } }),
         ),
       ).resolves.toBe(true);
     });

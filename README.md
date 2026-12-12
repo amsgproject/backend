@@ -17,7 +17,7 @@ Le front est dans le dépôt `time-tracker-web-app`.
 9. Structure du code
 10. Règles à respecter
 11. Tests et qualité
-12. Déploiement
+12. Déploiement (Docker Hub et Coolify)
 13. État d'avancement
 
 ## 1. Technologies
@@ -32,7 +32,7 @@ Le front est dans le dépôt `time-tracker-web-app`.
 | Rôles et permissions      | CASL (`@casl/ability`)                                                                |
 | Limitation du débit       | `@nestjs/throttler`                                                                   |
 | En-têtes de sécurité      | `helmet`                                                                              |
-| Courriels                 | Resend (service partagé `ServiceCourriel`)                                            |
+| Courriels                 | Resend (service partagé `EmailService`)                                               |
 | Tests                     | Jest (unitaires et e2e avec Supertest)                                                |
 | Qualité                   | ESLint, Prettier                                                                      |
 
@@ -58,14 +58,16 @@ Le hachage des mots de passe et le chiffrement utilisent le module `crypto` de N
 
 ### Dépendances de développement
 
-| Paquet                                                                                                                            | Rôle                                |
-| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `typescript` ^5.7, `ts-node`, `ts-loader`, `tsconfig-paths`                                                                       | compilation et exécution TypeScript |
-| `@nestjs/cli`, `@nestjs/schematics`, `@swc/cli`, `@swc/core`                                                                      | commandes `nest`, build rapide      |
-| `jest` ^29, `ts-jest`, `@nestjs/testing`, `supertest`, `@types/jest`, `@types/supertest`                                          | tests unitaires et e2e              |
-| `eslint` ^9, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier`, `globals`, `@eslint/js`, `@eslint/eslintrc` | analyse statique                    |
-| `prettier` ^3.4                                                                                                                   | formatage                           |
-| `@types/node` ^22, `@types/express` ^5, `source-map-support`                                                                      | typages et traces                   |
+| Paquet                                                                                                                            | Rôle                                 |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `typescript` ^5.7, `ts-node`, `ts-loader`, `tsconfig-paths`                                                                       | compilation et exécution TypeScript  |
+| `@nestjs/cli`, `@nestjs/schematics`, `@swc/cli`, `@swc/core`                                                                      | commandes `nest`, build rapide       |
+| `jest` ^29, `ts-jest`, `@nestjs/testing`, `supertest`, `@types/jest`, `@types/supertest`                                          | tests unitaires et e2e               |
+| `@stryker-mutator/core`, `@stryker-mutator/jest-runner`, `@stryker-mutator/typescript-checker`                                    | tests de mutation (StrykerJS)        |
+| `@testcontainers/postgresql`, `testcontainers`                                                                                    | tests d'intégration PostgreSQL réels |
+| `eslint` ^9, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier`, `globals`, `@eslint/js`, `@eslint/eslintrc` | analyse statique                     |
+| `prettier` ^3.4                                                                                                                   | formatage                            |
+| `@types/node` ^22, `@types/express` ^5, `source-map-support`                                                                      | typages et traces                    |
 
 ### Ajouter une dépendance
 
@@ -102,7 +104,7 @@ docker compose down             # arrête les services (les données restent dan
 
 Le port, l'utilisateur, le mot de passe et le nom de la base viennent de `.env` (`DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`). Si le port 5432 est déjà pris sur votre machine, mettez par exemple `DB_PORT=5433` avant de lancer Docker.
 
-En développement, `DB_SYNCHRONIZE=true` crée et met à jour les tables automatiquement au démarrage. En production, mettre `false` et gérer le schéma par migrations.
+En développement, `DB_SYNCHRONIZE=true` crée et met à jour les tables automatiquement au démarrage. En production la synchronisation est toujours coupée : le schéma vient des migrations de `src/migrations`, appliquées au démarrage.
 
 ### Démarrer l'API
 
@@ -118,24 +120,26 @@ L'API écoute sur `http://localhost:3000` (variable `PORT`). L'interface GraphiQ
 
 Le modèle est `.env.example`. Le fichier `.env` n'est jamais commité.
 
-| Variable                                                      | Rôle                                                                          | Défaut / remarque                                                                                                                     |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                    | `development` ou `production`                                                 | `production` active des contrôles stricts au démarrage                                                                                |
-| `PORT`                                                        | Port HTTP                                                                     | `3000`                                                                                                                                |
-| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Connexion PostgreSQL                                                          | `localhost`, `5432`, `postgres`, `postgres`, `time_tracker`                                                                           |
-| `DB_SYNCHRONIZE`                                              | Création automatique des tables                                               | `true` en développement seulement                                                                                                     |
-| `DB_LOGGING`                                                  | Journaliser les requêtes SQL                                                  | `false`                                                                                                                               |
-| `JWT_ACCESS_SECRET`                                           | Secret de signature du jeton d'accès                                          | obligatoire en production (32 octets minimum) ; absent en développement : secret temporaire, les sessions sont perdues au redémarrage |
-| `JWT_ACCESS_DUREE_SECONDES`                                   | Durée du jeton d'accès                                                        | `900` (15 minutes)                                                                                                                    |
-| `REFRESH_DUREE_JOURS`                                         | Durée de la session (cookie)                                                  | `7`                                                                                                                                   |
-| `ORIGINES_AUTORISEES`                                         | Origines CORS et origines acceptées pour le cookie, séparées par des virgules | `http://localhost:4200`                                                                                                               |
-| `PROXY_FIABLE`                                                | `true` derrière Nginx ou Traefik pour lire la vraie IP du client              | `false`                                                                                                                               |
-| `ADMIN_EMAIL`                                                 | Adresse du premier administrateur créé au démarrage s'il n'y en a aucun       | voir section 4                                                                                                                        |
-| `CLE_CHIFFREMENT`                                             | Clé de 32 octets en base64 qui chiffre les codes d'appairage des bornes       | obligatoire                                                                                                                           |
-| `RESEND_API_KEY`                                              | Clé Resend                                                                    | vide : les courriels sont seulement écrits dans les logs (hors production)                                                            |
-| `COURRIEL_EXPEDITEUR`                                         | Adresse d'expédition                                                          | `onboarding@resend.dev`                                                                                                               |
-| `COURRIEL_REDIRECTION`                                        | En développement sans domaine, redirige tous les courriels vers cette adresse | vide                                                                                                                                  |
-| `APP_URL`                                                     | Adresse du front, utilisée dans les liens des courriels                       | `http://localhost:4200`                                                                                                               |
+| Variable                                                      | Rôle                                                                                                              | Défaut / remarque                                                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                    | `development` ou `production`                                                                                     | `production` active des contrôles stricts au démarrage                                                                                |
+| `PORT`                                                        | Port HTTP                                                                                                         | `3000`                                                                                                                                |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Connexion PostgreSQL                                                                                              | `localhost`, `5432`, `postgres`, `postgres`, `time_tracker`                                                                           |
+| `DB_SYNCHRONIZE`                                              | Création automatique des tables                                                                                   | `true` en développement seulement                                                                                                     |
+| `DB_LOGGING`                                                  | Journaliser les requêtes SQL                                                                                      | `false`                                                                                                                               |
+| `JWT_ACCESS_SECRET`                                           | Secret de signature du jeton d'accès                                                                              | obligatoire en production (32 octets minimum) ; absent en développement : secret temporaire, les sessions sont perdues au redémarrage |
+| `JWT_ACCESS_DUREE_SECONDES`                                   | Durée du jeton d'accès                                                                                            | `900` (15 minutes)                                                                                                                    |
+| `REFRESH_DUREE_JOURS`                                         | Durée de la session (cookie)                                                                                      | `7`                                                                                                                                   |
+| `ORIGINES_AUTORISEES`                                         | Origines CORS et origines acceptées pour le cookie, séparées par des virgules                                     | `http://localhost:4200`                                                                                                               |
+| `PROXY_FIABLE`                                                | `true` derrière Nginx ou Traefik pour lire la vraie IP du client                                                  | `false`                                                                                                                               |
+| `ADMIN_EMAIL`                                                 | Adresse du premier administrateur créé au démarrage s'il n'y en a aucun                                           | voir section 4                                                                                                                        |
+| `CLE_CHIFFREMENT`                                             | Clé de 32 octets en base64 qui chiffre les codes d'appairage des bornes                                           | obligatoire                                                                                                                           |
+| `QR_BORNE_ROTATION_SECONDES`                                  | Valeur par défaut du changement du QR affiché sur une borne (modifiable dans le paramétrage)                      | `30`                                                                                                                                  |
+| `INACTIVITE_BORNE_JOURS`                                      | Valeur par défaut du délai d'inactivité, en jours, avant déconnexion d'une borne (modifiable dans le paramétrage) | `10080` (7 jours)                                                                                                                     |
+| `RESEND_API_KEY`                                              | Clé Resend                                                                                                        | vide : les courriels sont seulement écrits dans les logs (hors production)                                                            |
+| `COURRIEL_EXPEDITEUR`                                         | Adresse d'expédition                                                                                              | `onboarding@resend.dev`                                                                                                               |
+| `COURRIEL_REDIRECTION`                                        | En développement sans domaine, redirige tous les courriels vers cette adresse                                     | vide                                                                                                                                  |
+| `APP_URL`                                                     | Adresse du front, utilisée dans les liens des courriels                                                           | `http://localhost:4200`                                                                                                               |
 
 Générer un secret :
 
@@ -165,13 +169,14 @@ Point d'entrée unique : `POST /graphql`. Toutes les opérations exigent un jeto
 
 Opérations disponibles :
 
-| Domaine                      | Requêtes                                           | Mutations                                                                                                                                                               |
-| ---------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentification (publiques) |                                                    | `connexion`, `rafraichirSession`, `deconnexion`, `demanderReinitialisationMotDePasse`, `reinitialiserMotDePasse`                                                        |
-| Compte connecté              | `moi`                                              | `changerMonMotDePasse`                                                                                                                                                  |
-| Utilisateurs                 | `utilisateurs`, `utilisateur`, `maFicheProfesseur` | `creerUtilisateur`, `modifierUtilisateur` (y compris la fiche professeur), `changerActivationUtilisateur`, `reinitialiserMotDePasseUtilisateur`, `supprimerUtilisateur` |
-| Bornes                       | `bornes` (paginée), `borne`                        | `creerBorne`, `regenererCodeAppairage`, `revoquerBorne`, `supprimerBorne`, `appairerBorne` (publique)                                                                   |
-| Cours                        | `courses`, `course`                                | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                          |
+| Domaine                      | Requêtes                            | Mutations                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentification (publiques) |                                     | `login`, `refreshSession`, `logout`, `requestPasswordReset`, `resetPassword`                                                                                                                                                                                                                                                  |
+| Compte connecté              | `me`                                | `changeMyPassword`                                                                                                                                                                                                                                                                                                            |
+| Utilisateurs                 | `users`, `user`, `myTeacherProfile` | `createUser`, `updateUser` (y compris la fiche professeur), `changeUserActivation`, `resetUserPassword`, `deleteUser`                                                                                                                                                                                                         |
+| Bornes                       | `terminals` (paginée), `terminal`   | `createTerminal`, `regeneratePairingCode`, `disconnectTerminal`, `revokeTerminal`, `deleteTerminal`, `pairTerminal` (publique) ; requête publique `qrTerminal` (appareil identifié par son cookie) ; requête `checkTerminalQr` (professeur ou admin : vérifie le QR scanné et renvoie la borne, sans enregistrer de pointage) |
+| Paramétrage                  | `settings`                          | `updateSetting`, `resetSetting` (administrateur)                                                                                                                                                                                                                                                                              |
+| Cours                        | `courses`, `course`                 | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                                                                                                                                                                                |
 
 Exemple complet avec `curl` :
 
@@ -180,7 +185,7 @@ Exemple complet avec `curl` :
 curl -i -X POST http://localhost:3000/graphql \
   -H "Content-Type: application/json" -H "Origin: http://localhost:4200" \
   -c cookies.txt \
-  -d '{"query":"mutation { connexion(entree:{email:\"admin@exemple.com\", motDePasse:\"...\"}) { accessToken expireDans utilisateur { id role } } }"}'
+  -d '{"query":"mutation { login(input:{email:\"admin@exemple.com\", password:\"...\"}) { accessToken expiresIn user { id role } } }"}'
 
 # 2. Appel authentifié
 curl -X POST http://localhost:3000/graphql \
@@ -199,34 +204,35 @@ Les erreurs sont renvoyées dans `errors[].extensions` avec un `code` stable (se
 - **Session** : jeton de rafraîchissement opaque de 32 octets aléatoires, stocké côté serveur sous forme d'empreinte SHA-256 dans la table `sessions`. Il voyage uniquement dans un cookie.
 - **Cookie** `jeton_rafraichissement` : `HttpOnly`, `SameSite=Strict`, `Path=/graphql`, `Secure` en production. Le front et l'API doivent donc être sur le même site (même domaine enregistrable).
 - **Rotation et détection de réutilisation** : chaque renouvellement remplace le jeton. Rejouer un ancien jeton révoque toute la famille de sessions.
-- **Origine** : `rafraichirSession` et `deconnexion` refusent toute requête dont l'en-tête `Origin` n'est pas dans `ORIGINES_AUTORISEES` (protection contre le CSRF).
+- **Origine** : `refreshSession` et `logout` refusent toute requête dont l'en-tête `Origin` n'est pas dans `ORIGINES_AUTORISEES` (protection contre le CSRF).
 - **Fermé par défaut** : tous les gardes sont globaux. Une opération sans `@Public()` exige un jeton valide. Le garde recharge l'utilisateur à chaque requête : désactiver ou supprimer un compte coupe l'accès immédiatement.
-- **Coupure globale** : la colonne `sessions_valides_depuis` de `utilisateurs` invalide d'un coup toutes les sessions et tous les jetons d'un compte (changement de mot de passe, désactivation).
+- **Coupure globale** : la colonne `sessions_valid_since` de `users` invalide d'un coup toutes les sessions et tous les jetons d'un compte (changement de mot de passe, désactivation).
 
 ### Mots de passe
 
 - Hachage scrypt versionné (`scrypt$N$r$p$sel$cle`, N=65536). Un ancien hachage est vérifié puis ré-haché à la connexion suivante.
 - Politique : 12 à 128 caractères, sans l'adresse e-mail, le prénom ou le nom, et hors liste de mots de passe triviaux.
-- Message d'échec unique `IDENTIFIANTS_INVALIDES` pour un compte inconnu ou un mauvais mot de passe, avec temps de réponse égalisé.
+- Message d'échec unique `INVALID_CREDENTIALS` pour un compte inconnu ou un mauvais mot de passe, avec temps de réponse égalisé.
 - Verrouillage du compte 15 minutes après 5 échecs consécutifs.
-- Mot de passe temporaire : changement obligatoire (`CHANGEMENT_MOT_DE_PASSE_REQUIS`). Seules `moi` et `changerMonMotDePasse` restent accessibles.
+- Mot de passe temporaire : changement obligatoire (`PASSWORD_CHANGE_REQUIRED`). Seules `me` et `changeMyPassword` restent accessibles.
 
 ### Mot de passe oublié
 
-`demanderReinitialisationMotDePasse` répond toujours `true`, que le compte existe ou non. Si le compte existe, un lien valable 30 minutes et à usage unique est envoyé : `APP_URL/reinitialiser-mot-de-passe#jeton=...`. Le jeton est dans le fragment de l'URL pour ne pas apparaître dans les logs des serveurs. Trois demandes par heure et par compte au maximum. Le jeton n'est stocké que sous forme d'empreinte.
+`requestPasswordReset` répond toujours `true`, que le compte existe ou non. Si le compte existe, un lien valable 30 minutes et à usage unique est envoyé : `APP_URL/reinitialiser-mot-de-passe#jeton=...`. Le jeton est dans le fragment de l'URL pour ne pas apparaître dans les logs des serveurs. Trois demandes par heure et par compte au maximum. Le jeton n'est stocké que sous forme d'empreinte.
 
 ### Limitation du débit
 
-Tous les seuils sont dans un seul fichier, `src/commun/debit/limites.ts`. Au dépassement, l'API répond `TROP_DE_REQUETES` avec `reessayerDansSecondes`.
+Tous les seuils sont dans un seul fichier, `src/commun/debit/limites.ts`. Au dépassement, l'API répond `TOO_MANY_REQUESTS` avec `retryInSeconds`.
 
-| Opération                                         | Limite                                         |
-| ------------------------------------------------- | ---------------------------------------------- |
-| `connexion`                                       | 5 par minute et 20 par 15 minutes              |
-| `rafraichirSession`                               | 30 par minute                                  |
-| `demanderReinitialisationMotDePasse`              | 3 par 15 minutes                               |
-| `reinitialiserMotDePasse`, `changerMonMotDePasse` | 5 par 15 minutes                               |
-| `appairerBorne`                                   | 10 par 15 minutes                              |
-| Toute l'API                                       | 120 par minute et 1000 par 15 minutes (par IP) |
+| Opération                           | Limite                                         |
+| ----------------------------------- | ---------------------------------------------- |
+| `login`                             | 5 par minute et 20 par 15 minutes              |
+| `refreshSession`                    | 30 par minute                                  |
+| `requestPasswordReset`              | 3 par 15 minutes                               |
+| `resetPassword`, `changeMyPassword` | 5 par 15 minutes                               |
+| `pairTerminal`                      | 10 par 15 minutes                              |
+| `qrTerminal`                        | 20 par minute                                  |
+| Toute l'API                         | 120 par minute et 1000 par 15 minutes (par IP) |
 
 Derrière un proxy, activer `PROXY_FIABLE=true`, sinon toutes les requêtes semblent venir de la même IP.
 
@@ -236,11 +242,11 @@ Derrière un proxy, activer `PROXY_FIABLE=true`, sinon toutes les requêtes semb
 
 ## 7. Rôles et permissions
 
-Trois rôles : `ADMIN`, `GESTIONNAIRE`, `PROFESSEUR`. Les appareils de pointage (bornes) ne sont pas des utilisateurs : ils s'appairent par un code et n'ont pas de connexion humaine.
+Trois rôles : `ADMIN`, `MANAGER`, `TEACHER`. Les appareils de pointage (bornes) ne sont pas des utilisateurs : ils s'appairent par un code et n'ont pas de connexion humaine.
 
 Les droits sont décrits une seule fois, dans `src/commun/auth/permissions.ts`, avec CASL. Le front reçoit les mêmes règles par `moi.permissions` : une seule source de vérité.
 
-|                                                            | ADMIN | GESTIONNAIRE                                                                                                         | PROFESSEUR                        |
+|                                                            | ADMIN | MANAGER                                                                                                              | TEACHER                           |
 | ---------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Comptes utilisateurs (créer, modifier, activer, supprimer) | oui   | non                                                                                                                  | non                               |
 | Professeurs (comptes et fiches)                            | tout  | lire, créer, modifier ; ni changement de rôle, ni désactivation, ni suppression, ni réinitialisation de mot de passe | sa propre fiche, en lecture       |
@@ -249,7 +255,7 @@ Les droits sont décrits une seule fois, dans `src/commun/auth/permissions.ts`, 
 | Bornes                                                     | oui   | non                                                                                                                  | non                               |
 | Paramétrage                                                | oui   | non                                                                                                                  | non                               |
 
-Application sur une opération : `@Roles(Role.ADMIN)` pour un rôle fixe, ou `@Peut('read', 'Pointage')` pour un droit CASL. Un gestionnaire qui appelle `utilisateurs` ne reçoit que les professeurs, et un autre rôle demandé par identifiant donne « introuvable ». Les listes de comptes chargent les fiches professeur en une seule requête (DataLoader). Un professeur n'accède qu'aux données où `professeurId` est le sien.
+Application sur une opération : `@Roles(Role.ADMIN)` pour un rôle fixe, ou `@Can('read', 'Pointage')` pour un droit CASL. Un gestionnaire qui appelle `users` ne reçoit que les professeurs, et un autre rôle demandé par identifiant donne « introuvable ». Les listes de comptes chargent les fiches professeur en une seule requête (DataLoader). Un professeur n'accède qu'aux données où `teacherId` est le sien.
 
 Cette matrice est une hypothèse de l'équipe, à confirmer.
 
@@ -257,22 +263,24 @@ Cette matrice est une hypothèse de l'équipe, à confirmer.
 
 Source unique : `src/commun/erreurs/catalogue-erreurs.ts`. Le fichier `docs/CODES-ERREUR.csv` en est la copie lisible, et un test vérifie qu'ils restent identiques : toute modification se fait dans les deux.
 
-Pour lever une erreur : `throw erreur('EMAIL_DEJA_UTILISE')`. Le code, le statut HTTP et le message en français viennent du catalogue. Les codes principaux :
+Pour lever une erreur : `throw error('EMAIL_ALREADY_USED')`. Le code, le statut HTTP et le message en français viennent du catalogue. Les codes principaux :
 
-| Code                                                             | Statut   | Quand                                           |
-| ---------------------------------------------------------------- | -------- | ----------------------------------------------- |
-| `NON_AUTHENTIFIE`                                                | 401      | jeton absent, invalide ou expiré                |
-| `INTERDIT`                                                       | 403      | rôle ou permission insuffisant                  |
-| `IDENTIFIANTS_INVALIDES`                                         | 401      | e-mail ou mot de passe incorrect                |
-| `SESSION_INVALIDE`                                               | 401      | cookie de session absent, expiré ou révoqué     |
-| `CHANGEMENT_MOT_DE_PASSE_REQUIS`                                 | 403      | mot de passe temporaire à changer               |
-| `MOT_DE_PASSE_FAIBLE`                                            | 400      | politique non respectée (champ `detail`)        |
-| `ANCIEN_MOT_DE_PASSE_INCORRECT`                                  | 400      | ancien mot de passe faux                        |
-| `JETON_REINITIALISATION_INVALIDE`                                | 400      | lien expiré, déjà utilisé ou faux               |
-| `TROP_DE_REQUETES`                                               | 429      | limite de débit (champ `reessayerDansSecondes`) |
-| `EMAIL_DEJA_UTILISE`, `TELEPHONE_DEJA_UTILISE`                   | 409      | unicité                                         |
-| `DERNIER_ADMIN`, `ACTION_SUR_SOI_INTERDITE`                      | 409, 403 | protections sur les comptes                     |
-| `BORNE_INTROUVABLE`, `BORNE_REVOQUEE`, `CODE_APPAIRAGE_INVALIDE` | divers   | bornes                                          |
+| Code                                                             | Statut   | Quand                                       |
+| ---------------------------------------------------------------- | -------- | ------------------------------------------- |
+| `NOT_AUTHENTICATED`                                              | 401      | jeton absent, invalide ou expiré            |
+| `FORBIDDEN`                                                      | 403      | rôle ou permission insuffisant              |
+| `SETTING_NOT_FOUND`                                              | 404      | paramètre inconnu                           |
+| `SETTING_VALUE_INVALID`                                          | 400      | valeur hors des bornes du paramètre         |
+| `INVALID_CREDENTIALS`                                            | 401      | e-mail ou mot de passe incorrect            |
+| `INVALID_SESSION`                                                | 401      | cookie de session absent, expiré ou révoqué |
+| `PASSWORD_CHANGE_REQUIRED`                                       | 403      | mot de passe temporaire à changer           |
+| `WEAK_PASSWORD`                                                  | 400      | politique non respectée (champ `detail`)    |
+| `OLD_PASSWORD_INCORRECT`                                         | 400      | ancien mot de passe faux                    |
+| `INVALID_RESET_TOKEN`                                            | 400      | lien expiré, déjà utilisé ou faux           |
+| `TOO_MANY_REQUESTS`                                              | 429      | limite de débit (champ `retryInSeconds`)    |
+| `EMAIL_ALREADY_USED`, `PHONE_ALREADY_USED`                       | 409      | unicité                                     |
+| `LAST_ADMIN`, `ACTION_ON_SELF_FORBIDDEN`                         | 409, 403 | protections sur les comptes                 |
+| `TERMINAL_NOT_FOUND`, `TERMINAL_REVOKED`, `PAIRING_CODE_INVALID` | divers   | bornes                                      |
 
 ## 9. Structure du code
 
@@ -280,7 +288,8 @@ Pour lever une erreur : `throw erreur('EMAIL_DEJA_UTILISE')`. Le code, le statut
 src/
   main.ts                       démarrage : helmet, CORS, proxy
   app.module.ts                 assemblage, GraphQL, base de données
-  config/                       configuration TypeORM
+  config/                       configuration TypeORM et data-source pour la ligne de commande
+  migrations/                   migrations de base de données (schéma de production)
   commun/                       code partagé par toutes les fonctionnalités (global)
     auth/                       rôles, permissions CASL, décorateurs, gardes
     base-de-donnees/            gestionnaire de transaction
@@ -290,6 +299,7 @@ src/
     securite/                   hachage scrypt, chiffrement
     temps/                      Horloge (seule source de l'heure)
   authentification/             connexion, sessions, mot de passe oublié, amorçage admin
+  parametres/                   paramétrage de l'école : registre, valeurs choisies par l'administrateur, cache
   utilisateurs/                 comptes (admin, gestionnaires, professeurs)
   professeurs/                  fiche professeur liée à un compte
   bornes/                       appareils de pointage
@@ -308,27 +318,34 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 
 - **Soft delete partout** : on ne supprime jamais une ligne. Une colonne `supprime_le` (`@DeleteDateColumn`) ou un statut marque la suppression, et les requêtes ignorent les lignes supprimées. Aucun `delete`, `remove` ou `DELETE` physique dans le code, y compris pour les données de test et les listes en mémoire.
 - **Unicité et soft delete** : une contrainte d'unicité est un **index unique partiel** (`WHERE supprime_le IS NULL`), pour qu'une valeur d'un enregistrement supprimé puisse être réutilisée. Exemples : `UQ_utilisateurs_email_non_supprime`, `UQ_professeurs_telephone_non_supprime`.
-- **Le serveur est seul juge du pointage** : l'heure et la fenêtre de pointage sont décidées par l'API, jamais par le front ni par le téléphone. La fenêtre (avant et après le début du cours) est un **paramètre de l'école**, modifiable dans le paramétrage, jamais une valeur écrite dans le code. Pour la date et l'heure, utiliser `Horloge` : pas de `new Date()` dans une règle.
+- **Le serveur est seul juge du pointage** : l'heure et la fenêtre de pointage sont décidées par l'API, jamais par le front ni par le téléphone. La fenêtre (avant et après le début du cours) est un **paramètre de l'école**, modifiable dans le paramétrage, jamais une valeur écrite dans le code. Pour la date et l'heure, utiliser `Clock` : pas de `new Date()` dans une règle.
 - **Un refus de pointage est un résultat enregistré** (avec son motif), pas une exception.
-- **Paramètres globaux à l'école** (fenêtre de pointage, durées de validité) : lus depuis le paramétrage, jamais de valeur en dur.
-- **Bornes** : appairées par un code, sans connexion humaine. Mode libre-service par défaut : le professeur scanne le QR de la borne et le serveur retrouve sa séance.
-- **Facturation mensuelle** : une séance pointée est une séance effectuée en entier (durée planifiée multipliée par le taux). Les retards ne sont pas gérés et il n'y a pas de pointage de sortie.
-- **Le taux horaire est défini par cours**, pas par professeur. Les montants sont des chaînes décimales (`"4000.00"`, colonne `numeric`), jamais des nombres à virgule flottante.
+- **Paramètres globaux à l'école** (fenêtre de pointage, durées de validité) : lus depuis le paramétrage, jamais de valeur en dur. Chaque fonctionnalité déclare ses paramètres dans le registre (`SettingsRegistry`) avec clé, unité, valeur par défaut, minimum et maximum ; l'administrateur les change dans la page Paramétrage, sans redémarrage (cache de 30 secondes au plus). Sans valeur choisie, la valeur par défaut s'applique (pour les bornes, elle peut venir des variables `QR_BORNE_ROTATION_SECONDES` et `INACTIVITE_BORNE_JOURS`). Un retour à la valeur par défaut supprime logiquement la valeur choisie. Pour ajouter un paramètre : le déclarer dans le fichier de définitions de la fonctionnalité, l'enregistrer dans son module, le lire avec `SettingsService.get(clé)`. Paramètres actuels : changement du QR code (10 à 3600 s), déconnexion d'une borne inactive (1 à 365 jours), pointage ouvert avant et après le début de la séance (0 à 240 min), prix de l'heure pour la facturation (1 à 10 000 000, entier).
+- **Bornes** : appairées par un code, sans connexion humaine. Mode libre-service par défaut : le professeur scanne le QR de la borne et le serveur retrouve sa séance. Fonctionnement :
+  1. L'administrateur crée la borne. Son code d'appairage (8 caractères) reste consultable sur la fiche de la borne tant qu'elle n'est pas révoquée.
+  2. Sur l'appareil, la page `/borne` du front demande ce code et appelle `pairTerminal`. L'API pose un cookie `jeton_borne` (HttpOnly, SameSite=Strict) ; le jeton n'est jamais renvoyé dans la réponse, seul son haché est stocké.
+  3. L'appareil appelle `qrTerminal` : le contenu est `TT1.<idBorne>.<créneau>.<signature HMAC>`, il change selon le paramètre « Changement du QR code » (30 secondes par défaut). Le serveur calcule le temps restant, l'horloge de l'appareil ne compte pas.
+  4. `TerminalsService.verifyQr` valide un QR scanné : signature, créneau courant ou précédent, borne encore active. L'application du professeur l'appelle par `checkTerminalQr` ; le pointage s'y branchera.
+  5. Un seul appareil à la fois : tant que la borne est connectée, son code est refusé (`PAIRING_CODE_INVALID`).
+  6. Une borne allumée ne se déconnecte jamais d'elle-même : chaque demande de QR prolonge sa session. Elle ne s'arrête qu'après le délai du paramètre « Déconnexion d'une borne inactive » sans aucune demande (7 jours par défaut).
+  7. `disconnectTerminal` coupe la session tout de suite et garde le code : la borne peut être reconnectée avec le même code. `revokeTerminal`, `regeneratePairingCode` et la suppression coupent aussi la session (la révocation efface le code, la régénération en crée un nouveau). L'API répond alors `TERMINAL_SESSION_INVALID` et l'appareil revient à la saisie du code.
+- **Facturation mensuelle** : une séance pointée est une séance effectuée en entier (durée planifiée multipliée par le prix de l'heure). Les retards ne sont pas gérés et il n'y a pas de pointage de sortie.
+- **Le prix de l'heure est unique** : un seul paramètre global (`billing.hourlyRate`, 10 000 FCFA par défaut, modifiable dans le paramétrage) pour tous les cours et tous les professeurs. Il n'est défini ni par cours ni par professeur. Les montants sont des chaînes décimales (`"4000.00"`, colonne `numeric`), jamais des nombres à virgule flottante.
 
 ### API GraphQL
 
-- **Toute requête qui renvoie une liste est paginée**, sans exception. Le filtre étend `PaginationInput` (`src/commun/pagination/pagination.input.ts`, `page` et `taillePage`, 100 au maximum, 20 par défaut) et la réponse est de la forme `{ elements, total }`. Ne jamais renvoyer un tableau brut.
+- **Toute requête qui renvoie une liste est paginée**, sans exception. Le filtre étend `PaginationInput` (`src/commun/pagination/pagination.input.ts`, `page` et `pageSize`, 100 au maximum, 20 par défaut) et la réponse est de la forme `{ elements, total }`. Ne jamais renvoyer un tableau brut.
 - Approche **code-first** : les classes `@ObjectType` et `@InputType` sont le contrat, `src/schema.gql` est généré et n'est jamais édité à la main.
-- Un seul argument `entree` par mutation de création ou de modification. Les noms d'opérations sont en français : `creerX`, `modifierX`, `supprimerX`, `changerActivationX`.
+- Un seul argument `input` par mutation de création ou de modification. Les noms d'opérations sont en anglais : `createX`, `updateX`, `deleteX`, `changeXActivation`.
 - Une mutation de suppression est une suppression logique et renvoie l'élément.
-- Les listes et relations chargées par champ passent par un **DataLoader** (exemple : le champ `professeur` d'un utilisateur) : pas de requête SQL par ligne (problème N+1).
+- Les listes et relations chargées par champ passent par un **DataLoader** (exemple : le champ `teacher` d'un utilisateur) : pas de requête SQL par ligne (problème N+1).
 - Validation à la frontière avec `class-validator` sur chaque `@InputType` ; nettoyer les saisies (`trim`, adresse en minuscules).
-- Une erreur est toujours `throw erreur('CODE')` : code stable, statut et message en français. Pas de message technique, de requête SQL ou de trace envoyés au client.
+- Une erreur est toujours `throw error('CODE')` : code stable, statut et message en français. Pas de message technique, de requête SQL ou de trace envoyés au client.
 
 ### Sécurité
 
 - **Fermé par défaut** : tout est protégé par jeton. Une opération publique doit porter `@Public()` et un `@Throttle(...)` adapté.
-- Chaque opération protégée porte `@Roles(...)` ou `@Peut(action, sujet)`. Les droits sont définis une seule fois dans `src/commun/auth/permissions.ts`, et le front reçoit les mêmes règles.
+- Chaque opération protégée porte `@Roles(...)` ou `@Can(action, sujet)`. Les droits sont définis une seule fois dans `src/commun/auth/permissions.ts`, et le front reçoit les mêmes règles.
 - Un utilisateur n'accède qu'à ce qui le concerne : un professeur ne voit que ses propres séances, pointages et factures, et un gestionnaire ne voit que les professeurs.
 - Un secret (clé, mot de passe, jeton) n'est jamais dans le code, dans Git, dans les logs ni dans une réponse GraphQL.
 - Les seuils de limitation du débit sont tous dans `src/commun/debit/limites.ts`.
@@ -338,9 +355,9 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 
 - Un dossier par fonctionnalité, découpé en `resolver` (GraphQL seulement), `service` (règles métier) et `repository` (requêtes TypeORM). La logique métier ne va ni dans les resolvers ni dans les repositories.
 - Un dossier ne touche pas aux tables d'un autre : il passe par le service de l'autre, qui est le seul exporté.
-- Une opération qui écrit dans plusieurs tables s'exécute dans une transaction (`GestionnaireTransaction`) : tout ou rien.
+- Une opération qui écrit dans plusieurs tables s'exécute dans une transaction (`TransactionManager`) : tout ou rien.
 - Pas de dépendance circulaire. Le code partagé va dans `src/commun/`.
-- Noms du domaine en **français** (`Professeur`, `Seance`, `creerBorne`), noms techniques en anglais (`Service`, `Guard`). Fichiers en `kebab-case`, classes en `PascalCase`, méthodes et variables en `camelCase`, constantes en `SCREAMING_SNAKE_CASE`.
+- Tous les noms du code (classes, méthodes, variables, opérations GraphQL, tables et colonnes) sont en **anglais** (`Teacher`, `createTerminal`, `created_at`). Les textes affichés à l'utilisateur (messages d'erreur, descriptions) restent en français. Fichiers en `kebab-case`, classes en `PascalCase`, méthodes et variables en `camelCase`, constantes en `SCREAMING_SNAKE_CASE`.
 - TypeScript strict : pas de `any`, pas de `@ts-ignore`.
 - Logs au format `[NomClasse] [nomFonction] message`, sans donnée sensible.
 - Code lisible : fonctions courtes, retours anticipés, pas de nombre magique, peu de commentaires (seulement le pourquoi).
@@ -363,7 +380,7 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 1. Chaque liste renvoyée est paginée.
 2. Aucune suppression physique ; les unicités sont des index partiels.
 3. Chaque opération a ses rôles ou permissions, et un test de refus.
-4. Aucune valeur de règle en dur (fenêtre de pointage, taux, durées) : tout vient du paramétrage.
+4. Aucune valeur de règle en dur (fenêtre de pointage, prix de l'heure, durées) : tout vient du paramétrage.
 5. Les erreurs passent par le catalogue (et le CSV est à jour).
 6. Pas de secret ni de donnée personnelle dans le code ou les logs.
 7. Tests, lint et typage passent. Le README est à jour si le comportement change.
@@ -378,38 +395,115 @@ Ces règles s'appliquent à tout le monde. Une Pull Request qui les enfreint est
 ## 11. Tests et qualité
 
 ```bash
-npm test              # tests unitaires (Jest)
-npm run test:e2e      # tests de bout en bout (GraphQL réel, base simulée)
-npm run test:cov      # couverture
-npm run lint          # ESLint (corrige automatiquement)
-npx tsc --noEmit      # vérification des types
+npm test                       # tests unitaires (Jest)
+npm run test:e2e               # tests de bout en bout (GraphQL réel, base simulée)
+npm run test:integration       # tests d'intégration PostgreSQL réels (Testcontainers, nécessite Docker)
+npm run test:cov               # couverture
+npm run test:mutation          # tests de mutation (StrykerJS, rapport dans reports/mutation/mutation.html)
+npm run test:mutation -- -m "src/courses/courses.seeder.ts"  # cibler un fichier ou module précis
+npm run lint                   # ESLint (corrige automatiquement)
+npx tsc --noEmit               # vérification des types
 ```
 
 - Chaque règle métier a au moins un test ; chaque correction de bug ajoute le test qui l'aurait détecté.
 - Les tests e2e utilisent de vrais jetons signés et le vrai garde d'authentification.
 - Au moment de la rédaction, 2 tests de `courses` échouent (code antérieur à l'authentification) ; ils ne concernent pas les autres fonctionnalités.
 
-## 12. Déploiement
+## 12. Déploiement (Docker Hub et Coolify)
 
-Avant de passer en production :
+### Vue d'ensemble
 
-- `NODE_ENV=production`, `DB_SYNCHRONIZE=false` (schéma géré par migrations).
-- Définir `JWT_ACCESS_SECRET` (32 octets minimum), `CLE_CHIFFREMENT`, `ADMIN_EMAIL`, `RESEND_API_KEY`, `ORIGINES_AUTORISEES`, `APP_URL`.
-- Servir en HTTPS : le cookie de session est alors `Secure`.
-- Mettre le front et l'API sur le même site pour le cookie `SameSite=Strict`.
-- Derrière un proxy : `PROXY_FIABLE=true`.
-- Pour envoyer de vrais courriels à tout le monde, vérifier un domaine chez Resend (ou passer à un serveur SMTP).
-- Sauvegarder la base PostgreSQL (le volume Docker `postgres_data` contient toutes les données).
+Le guide complet, pas à pas, avec l'API et le front, est dans `docs/DEPLOIEMENT-COOLIFY.md`.
+
+Le pipeline `.github/workflows/ci-cd.yml` ne s'exécute que sur le dépôt `amsgproject/backend` (condition sur chaque job), pour que les copies du code sur d'autres comptes ne consomment pas de minutes et n'échouent pas faute de secrets. Pour le déplacer, changer cette condition. Chaque push sur `develop` le déclenche (la branche déployée est `develop`) :
+
+1. **quality** : lint, typage, tests unitaires, tests e2e, build, audit des dépendances de production (échec si une faille critique).
+2. **image** : construction de l'image Docker, publication sur Docker Hub avec les étiquettes `latest` et `sha-<commit>`.
+3. **deploy** : appel de l'API de Coolify, qui télécharge la nouvelle image et redémarre l'application ; le pipeline attend la fin du déploiement puis vérifie `/health`.
+
+Sur une Pull Request, seules les étapes 1 et 2 tournent, et l'image est construite sans être publiée (cela vérifie le Dockerfile). Si une étape échoue, rien n'est déployé.
+
+### Préparer Docker Hub
+
+1. Créer un compte sur hub.docker.com et un dépôt `time-tracker-api` (privé ou public).
+2. Créer un jeton d'accès : Account Settings, Personal access tokens, droits **Read & Write**.
+3. Dans GitHub (Settings, Secrets and variables, Actions) du dépôt, ajouter les secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN`.
+
+### Préparer Coolify
+
+1. **Base de données** : Project, New resource, Database, PostgreSQL 17. Noter l'hôte interne, l'utilisateur, le mot de passe et le nom de la base. Activer les sauvegardes planifiées.
+2. **Application** : New resource, **Docker Image** (et non « Git »). Image `<utilisateur-dockerhub>/time-tracker-api`, étiquette `latest`. Si le dépôt Docker Hub est privé, ajouter ses identifiants dans le registre du serveur Coolify.
+3. **Réseau** : port exposé `3000`, domaine `https://api.<votre-domaine>` (Coolify gère le certificat HTTPS).
+4. **Santé** : activer le healthcheck, méthode GET, chemin `/health`, port `3000`.
+5. **Variables d'environnement** : voir le tableau ci-dessous.
+6. **Déclenchement** : dans l'application, Webhooks, copier l'URL « Deploy Webhook » (de la forme `https://<coolify>/api/v1/deploy?uuid=<uuid>&force=false`). Créer un jeton dans Keys & Tokens, API tokens, avec le droit `deploy`.
+7. Dans GitHub, créer l'environnement `production` (Settings, Environments) puis les secrets `COOLIFY_WEBHOOK` (l'URL copiée) et `COOLIFY_TOKEN` (le jeton). Facultatif : la variable de dépôt `URL_SANTE` (par exemple `https://api.<votre-domaine>/health`) active la vérification finale.
+
+### Variables d'environnement de production
+
+| Variable              | Valeur                                                        | Obligatoire                               |
+| --------------------- | ------------------------------------------------------------- | ----------------------------------------- |
+| `NODE_ENV`            | `production` (déjà dans l'image)                              | oui                                       |
+| `DB_HOST`             | hôte interne de la base Coolify                               | oui                                       |
+| `DB_PORT`             | `5432`                                                        | oui                                       |
+| `DB_USERNAME`         | utilisateur de la base                                        | oui                                       |
+| `DB_PASSWORD`         | mot de passe de la base                                       | oui                                       |
+| `DB_NAME`             | nom de la base                                                | oui                                       |
+| `JWT_ACCESS_SECRET`   | 48 octets aléatoires en base64 (commande dans `.env.example`) | oui, l'API refuse de démarrer sans        |
+| `CLE_CHIFFREMENT`     | 32 octets aléatoires en base64 (commande dans `.env.example`) | oui                                       |
+| `RESEND_API_KEY`      | clé Resend                                                    | oui                                       |
+| `COURRIEL_EXPEDITEUR` | adresse d'un domaine vérifié chez Resend                      | oui pour écrire à tout le monde           |
+| `ADMIN_EMAIL`         | adresse du premier administrateur                             | oui tant qu'aucun administrateur n'existe |
+| `APP_URL`             | URL du front, par exemple `https://app.<votre-domaine>`       | oui                                       |
+| `ORIGINES_AUTORISEES` | la même URL du front (plusieurs séparées par des virgules)    | oui                                       |
+| `PROXY_FIABLE`        | `true` (l'API est derrière le proxy de Coolify)               | oui                                       |
+
+Ne jamais mettre ces valeurs dans le code ni dans Git : elles vivent dans Coolify et dans les secrets GitHub. Générer un nouveau `JWT_ACCESS_SECRET` invalide toutes les sessions ouvertes.
+
+Le front et l'API doivent être deux sous-domaines du même domaine (`app.` et `api.`) : le cookie de session est en `SameSite=Strict`.
+
+### Premier déploiement
+
+1. Lancer le pipeline (push sur `develop`) ou, la première fois, publier l'image à la main avec `docker build` et `docker push`.
+2. Au démarrage, l'API applique les migrations, crée le schéma puis le premier administrateur avec `ADMIN_EMAIL`. Son mot de passe temporaire est envoyé par courriel ; si l'envoi échoue, consulter les logs de l'application dans Coolify.
+3. Contrôler `https://api.<votre-domaine>/health` : la réponse est `{"statut":"ok"}`.
+
+### Migrations de base de données
+
+En production le schéma n'est jamais modifié automatiquement : il vient des fichiers de `src/migrations`, appliqués au démarrage. Toute modification d'une entité demande donc une migration, **dans la même Pull Request** :
+
+```
+npm run migration:generate -- src/migrations/NomDeLaMigration
+npm run migration:run
+```
+
+`migration:generate` compare les entités avec la base locale (il faut donc une base à jour avant la modification) et écrit le fichier. Relire le fichier généré, le commiter, puis vérifier qu'une seconde génération répond « No changes ». Une migration déjà fusionnée dans `develop` ne se modifie jamais : on en ajoute une nouvelle. `npm run migration:revert` annule la dernière en local.
+
+### Revenir en arrière
+
+Chaque image est aussi étiquetée `sha-<commit>`. Dans Coolify, changer l'étiquette de l'application pour `sha-<commit précédent>` et redéployer. Attention : une migration déjà appliquée n'est pas annulée par ce retour ; prévoir des migrations compatibles avec la version précédente du code.
+
+### En cas de problème
+
+| Symptôme                                  | Cause probable                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Le conteneur redémarre en boucle          | variable obligatoire absente (lire les logs : `JWT_ACCESS_SECRET`, `RESEND_API_KEY`, `ADMIN_EMAIL`) ou base injoignable |
+| `/health` répond 503                      | l'API ne joint pas la base : vérifier `DB_HOST` et le réseau Coolify                                                    |
+| La connexion marche mais la session saute | front et API sur des sites différents, ou HTTPS absent (cookie `Secure` et `SameSite`)                                  |
+| Le job `deploy` échoue tout de suite      | secrets `COOLIFY_WEBHOOK` ou `COOLIFY_TOKEN` absents, ou environnement `production` manquant                            |
+| Le job `image` échoue à la connexion      | secrets `DOCKERHUB_USERNAME` ou `DOCKERHUB_TOKEN` absents ou jeton sans droit d'écriture                                |
+| Le pipeline reste rouge sur `quality`     | corriger le lint ou les tests : rien n'est publié tant que cette étape échoue                                           |
 
 ## 13. État d'avancement
 
-| Fonctionnalité                                                    | État                                                                                        |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Authentification (connexion, session, mot de passe oublié, rôles) | faite                                                                                       |
-| Comptes utilisateurs, professeurs et gestionnaires                | faite                                                                                       |
-| Bornes (création, code d'appairage, révocation)                   | faite côté administration ; le jeton d'appareil et le pointage par la borne restent à faire |
-| Cours                                                             | commencée                                                                                   |
-| Classes, affectations, séances                                    | à faire                                                                                     |
-| Pointage                                                          | à faire                                                                                     |
-| Facturation mensuelle                                             | à faire                                                                                     |
-| Paramétrage                                                       | à faire                                                                                     |
+| Fonctionnalité                                                    | État                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------- |
+| Authentification (connexion, session, mot de passe oublié, rôles) | faite                                                |
+| Comptes utilisateurs, professeurs et gestionnaires                | faite                                                |
+| Bornes (création, code d'appairage, révocation, QR tournant)      | faite ; le pointage par scan du QR reste à faire     |
+| Paramétrage (QR, inactivité des bornes, plage de pointage)        | fait ; la plage de pointage sera lue par le pointage |
+| Cours                                                             | commencée                                            |
+| Classes, affectations, séances                                    | à faire                                              |
+| Pointage                                                          | à faire                                              |
+| Facturation mensuelle                                             | à faire                                              |
+| Paramétrage                                                       | à faire                                              |

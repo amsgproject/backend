@@ -8,77 +8,85 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-export enum StatutBorne {
-  EN_ATTENTE = 'EN_ATTENTE',
+export enum TerminalStatus {
+  PENDING = 'PENDING',
   ACTIVE = 'ACTIVE',
-  REVOQUEE = 'REVOQUEE',
+  REVOKED = 'REVOKED',
 }
 
-registerEnumType(StatutBorne, {
-  name: 'StatutBorne',
+registerEnumType(TerminalStatus, {
+  name: 'TerminalStatus',
   description:
-    "EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée",
+    "PENDING : code d'appairage émis, ACTIVE : appareil appairé, REVOKED : désactivée",
 });
 
-@Entity('bornes')
+@Entity('terminals')
 @ObjectType({
   description: "Appareil de pointage de l'école (ce n'est pas un utilisateur)",
 })
-export class Borne {
+export class Terminal {
   @PrimaryGeneratedColumn('uuid')
   @Field(() => ID)
   id: string;
 
   @Column()
   @Field()
-  nom: string;
+  name: string;
 
   @Column({ type: 'varchar', nullable: true })
   @Field(() => String, { nullable: true })
-  emplacement: string | null;
+  location: string | null;
 
-  @Column({ type: 'enum', enum: StatutBorne, default: StatutBorne.EN_ATTENTE })
-  @Field(() => StatutBorne)
-  statut: StatutBorne;
+  @Column({
+    type: 'enum',
+    enum: TerminalStatus,
+    default: TerminalStatus.PENDING,
+  })
+  @Field(() => TerminalStatus)
+  status: TerminalStatus;
 
   /** Empreinte du code d'appairage ; jamais le code lui-même. */
   @Column({
-    name: 'code_appairage_hache',
+    name: 'pairing_code_hash',
     type: 'varchar',
     nullable: true,
     select: false,
   })
-  codeAppairageHache: string | null;
+  pairingCodeHash: string | null;
 
   /** Code chiffré (réversible) pour que l'admin puisse le revoir tant que la borne n'est pas appairée. */
   @Column({
-    name: 'code_appairage_chiffre',
+    name: 'pairing_code_encrypted',
     type: 'varchar',
     nullable: true,
     select: false,
   })
-  codeAppairageChiffre: string | null;
+  encryptedPairingCode: string | null;
 
   /** Empreinte du jeton d'appareil ; jamais le jeton lui-même. */
   @Column({
-    name: 'jeton_appareil_hache',
+    name: 'device_token_hash',
     type: 'varchar',
     nullable: true,
     select: false,
   })
-  jetonAppareilHache: string | null;
+  deviceTokenHash: string | null;
 
-  @Column({ name: 'derniere_activite_le', type: 'timestamptz', nullable: true })
+  /** Fin de la session de l'appareil : passé ce délai, un nouveau code d'appairage est nécessaire. */
+  @Column({ name: 'token_expires_at', type: 'timestamptz', nullable: true })
+  tokenExpiresAt: Date | null;
+
+  @Column({ name: 'last_activity_at', type: 'timestamptz', nullable: true })
   @Field(() => Date, { nullable: true })
-  derniereActiviteLe: Date | null;
+  lastActivityAt: Date | null;
 
-  @CreateDateColumn({ name: 'cree_le' })
+  @CreateDateColumn({ name: 'created_at' })
   @Field()
-  creeLe: Date;
+  createdAt: Date;
 
-  @UpdateDateColumn({ name: 'modifie_le' })
-  modifieLe: Date;
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
 
-  @DeleteDateColumn({ name: 'supprime_le' })
-  supprimeLe?: Date;
+  @DeleteDateColumn({ name: 'deleted_at' })
+  deletedAt?: Date;
 }

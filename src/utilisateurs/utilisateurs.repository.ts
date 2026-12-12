@@ -2,169 +2,154 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, Repository } from 'typeorm';
 import { Role } from '../commun/auth/role.enum';
-import { FiltreUtilisateursInput } from './dto/filtre-utilisateurs.input';
-import { Utilisateur } from './entities/utilisateur.entity';
+import { UserFilterInput } from './dto/filtre-utilisateurs.input';
+import { User } from './entities/utilisateur.entity';
 
-export interface DonneesNouvelUtilisateur {
+export interface NewUserData {
   email: string;
-  prenom: string;
-  nom: string;
+  firstName: string;
+  lastName: string;
   role: Role;
-  motDePasseHache: string;
+  passwordHash: string;
 }
 
 @Injectable()
-export class UtilisateursRepository {
+export class UsersRepository {
   constructor(
-    @InjectRepository(Utilisateur)
-    private readonly depot: Repository<Utilisateur>,
+    @InjectRepository(User)
+    private readonly repository: Repository<User>,
   ) {}
 
-  creer(
-    donnees: DonneesNouvelUtilisateur,
-    manager: EntityManager,
-  ): Promise<Utilisateur> {
-    const depot = manager.getRepository(Utilisateur);
-    return depot.save(
-      depot.create({ ...donnees, actif: true, doitChangerMotDePasse: true }),
+  create(data: NewUserData, manager: EntityManager): Promise<User> {
+    const repository = manager.getRepository(User);
+    return repository.save(
+      repository.create({ ...data, active: true, mustChangePassword: true }),
     );
   }
 
-  trouverParId(
-    id: string,
-    manager?: EntityManager,
-  ): Promise<Utilisateur | null> {
-    return this.depotDe(manager).findOneBy({ id });
+  findById(id: string, manager?: EntityManager): Promise<User | null> {
+    return this.repositoryOf(manager).findOneBy({ id });
   }
 
-  trouverParEmail(
-    email: string,
-    manager?: EntityManager,
-  ): Promise<Utilisateur | null> {
-    return this.depotDe(manager).findOneBy({ email });
+  findByEmail(email: string, manager?: EntityManager): Promise<User | null> {
+    return this.repositoryOf(manager).findOneBy({ email });
   }
 
-  trouverParEmailAvecMotDePasse(email: string): Promise<Utilisateur | null> {
-    return this.depot
+  findByEmailWithPassword(email: string): Promise<User | null> {
+    return this.repository
       .createQueryBuilder('u')
-      .addSelect('u.motDePasseHache')
+      .addSelect('u.passwordHash')
       .where('u.email = :email', { email })
       .getOne();
   }
 
-  trouverParIdAvecMotDePasse(id: string): Promise<Utilisateur | null> {
-    return this.depot
+  findByIdWithPassword(id: string): Promise<User | null> {
+    return this.repository
       .createQueryBuilder('u')
-      .addSelect('u.motDePasseHache')
+      .addSelect('u.passwordHash')
       .where('u.id = :id', { id })
       .getOne();
   }
 
-  async lister(
-    filtre: FiltreUtilisateursInput,
-  ): Promise<{ elements: Utilisateur[]; total: number }> {
-    const requete = this.depot.createQueryBuilder('u');
+  async list(
+    filter: UserFilterInput,
+  ): Promise<{ elements: User[]; total: number }> {
+    const query = this.repository.createQueryBuilder('u');
 
-    if (filtre.role) requete.andWhere('u.role = :role', { role: filtre.role });
-    if (filtre.actif !== undefined)
-      requete.andWhere('u.actif = :actif', { actif: filtre.actif });
-    if (filtre.recherche?.trim()) {
-      const motif = `%${filtre.recherche.trim().toLowerCase()}%`;
-      requete.andWhere(
+    if (filter.role) query.andWhere('u.role = :role', { role: filter.role });
+    if (filter.active !== undefined)
+      query.andWhere('u.active = :active', { active: filter.active });
+    if (filter.search?.trim()) {
+      const pattern = `%${filter.search.trim().toLowerCase()}%`;
+      query.andWhere(
         new Brackets((conditions) =>
           conditions
-            .where('LOWER(u.email) LIKE :motif', { motif })
-            .orWhere('LOWER(u.prenom) LIKE :motif', { motif })
-            .orWhere('LOWER(u.nom) LIKE :motif', { motif }),
+            .where('LOWER(u.email) LIKE :pattern', { pattern })
+            .orWhere('LOWER(u.firstName) LIKE :pattern', { pattern })
+            .orWhere('LOWER(u.lastName) LIKE :pattern', { pattern }),
         ),
       );
     }
 
-    const [elements, total] = await requete
-      .orderBy('u.creeLe', 'DESC')
-      .skip((filtre.page - 1) * filtre.taillePage)
-      .take(filtre.taillePage)
+    const [elements, total] = await query
+      .orderBy('u.createdAt', 'DESC')
+      .skip((filter.page - 1) * filter.pageSize)
+      .take(filter.pageSize)
       .getManyAndCount();
     return { elements, total };
   }
 
-  sauvegarder(
-    utilisateur: Utilisateur,
-    manager?: EntityManager,
-  ): Promise<Utilisateur> {
-    return this.depotDe(manager).save(utilisateur);
+  sauvegarder(user: User, manager?: EntityManager): Promise<User> {
+    return this.repositoryOf(manager).save(user);
   }
 
-  async supprimerLogiquement(
-    utilisateur: Utilisateur,
-    manager: EntityManager,
-  ): Promise<void> {
-    await manager.getRepository(Utilisateur).softRemove(utilisateur);
+  async softDelete(user: User, manager: EntityManager): Promise<void> {
+    await manager.getRepository(User).softRemove(user);
   }
 
   /** Changer le mot de passe coupe toutes les sessions existantes du compte. */
-  async mettreAJourMotDePasse(
+  async updatePassword(
     id: string,
-    motDePasseHache: string,
-    doitChangerMotDePasse: boolean,
+    passwordHash: string,
+    mustChangePassword: boolean,
   ): Promise<void> {
-    await this.depot.update(id, {
-      motDePasseHache,
-      doitChangerMotDePasse,
-      echecsConnexion: 0,
-      verrouilleJusqua: null,
-      sessionsValidesDepuis: () => 'now()',
+    await this.repository.update(id, {
+      passwordHash,
+      mustChangePassword,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      sessionsValidSince: () => 'now()',
     });
   }
 
   /** Remplace un haché obsolète sans toucher aux sessions. */
-  async remplacerMotDePasseHache(
-    id: string,
-    motDePasseHache: string,
-  ): Promise<void> {
-    await this.depot.update(id, { motDePasseHache });
+  async replacePasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.repository.update(id, { passwordHash });
   }
 
-  async invaliderSessions(id: string, manager?: EntityManager): Promise<void> {
-    await this.depotDe(manager).update(id, {
-      sessionsValidesDepuis: () => 'now()',
+  async invalidateSessions(id: string, manager?: EntityManager): Promise<void> {
+    await this.repositoryOf(manager).update(id, {
+      sessionsValidSince: () => 'now()',
     });
   }
 
   /** Incrémentation atomique du compteur d'échecs ; renvoie la nouvelle valeur. */
-  async incrementerEchecsConnexion(id: string): Promise<number> {
-    await this.depot.increment({ id }, 'echecsConnexion', 1);
-    const utilisateur = await this.depot.findOne({
+  async incrementLoginFailures(id: string): Promise<number> {
+    await this.repository.increment({ id }, 'failedLoginAttempts', 1);
+    const user = await this.repository.findOne({
       where: { id },
-      select: { id: true, echecsConnexion: true },
+      select: { id: true, failedLoginAttempts: true },
     });
-    return utilisateur?.echecsConnexion ?? 0;
+    return user?.failedLoginAttempts ?? 0;
   }
 
-  async verrouiller(id: string, jusqua: Date): Promise<void> {
-    await this.depot.update(id, {
-      echecsConnexion: 0,
-      verrouilleJusqua: jusqua,
+  async lock(id: string, until: Date): Promise<void> {
+    await this.repository.update(id, {
+      failedLoginAttempts: 0,
+      lockedUntil: until,
     });
   }
 
-  async reinitialiserEchecsConnexion(id: string): Promise<void> {
-    await this.depot.update(id, { echecsConnexion: 0, verrouilleJusqua: null });
+  async resetLoginFailures(id: string): Promise<void> {
+    await this.repository.update(id, {
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
   }
 
-  compterAdminsActifs(): Promise<number> {
-    return this.depot.countBy({ role: Role.ADMIN, actif: true });
+  countActiveAdmins(): Promise<number> {
+    return this.repository.countBy({ role: Role.ADMIN, active: true });
   }
 
   /** Verrouille les administrateurs actifs pour que deux retraits simultanés ne vident pas le rôle. */
-  verrouillerAdminsActifs(manager: EntityManager): Promise<Utilisateur[]> {
-    return manager.getRepository(Utilisateur).find({
-      where: { role: Role.ADMIN, actif: true },
+  lockActiveAdmins(manager: EntityManager): Promise<User[]> {
+    return manager.getRepository(User).find({
+      where: { role: Role.ADMIN, active: true },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
-  private depotDe(manager?: EntityManager): Repository<Utilisateur> {
-    return manager ? manager.getRepository(Utilisateur) : this.depot;
+  private repositoryOf(manager?: EntityManager): Repository<User> {
+    return manager ? manager.getRepository(User) : this.repository;
   }
 }

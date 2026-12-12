@@ -1,44 +1,44 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
-import { formaterErreurGraphql } from './formater-erreur-graphql';
+import { formatGraphqlError } from './formater-erreur-graphql';
 
-const erreurGraphql = (origine: Error) =>
+const graphqlError = (origine: Error) =>
   new GraphQLError(origine.message, { originalError: origine });
 
-const formatee = {
+const formatted = {
   message: 'Erreur interne',
   extensions: { code: 'INTERNAL_SERVER_ERROR' },
 };
 
-describe('formaterErreurGraphql', () => {
+describe('formatGraphqlError', () => {
   it('conserve le code métier et le message', () => {
-    const erreur = erreurGraphql(
+    const error = graphqlError(
       new ConflictException({
-        code: 'EMAIL_DEJA_UTILISE',
+        code: 'EMAIL_ALREADY_USED',
         message: 'E-mail déjà utilisé',
       }),
     );
 
-    expect(formaterErreurGraphql(formatee, erreur)).toMatchObject({
+    expect(formatGraphqlError(formatted, error)).toMatchObject({
       message: 'E-mail déjà utilisé',
-      extensions: { code: 'EMAIL_DEJA_UTILISE', statut: 409 },
+      extensions: { code: 'EMAIL_ALREADY_USED', status: 409 },
     });
   });
 
   it('déduit un code du statut HTTP et joint les messages de validation', () => {
-    const erreur = erreurGraphql(
+    const error = graphqlError(
       new BadRequestException(['e-mail invalide', 'rôle inconnu']),
     );
 
-    expect(formaterErreurGraphql(formatee, erreur)).toMatchObject({
+    expect(formatGraphqlError(formatted, error)).toMatchObject({
       message: 'e-mail invalide, rôle inconnu',
-      extensions: { code: 'REQUETE_INVALIDE' },
+      extensions: { code: 'INVALID_REQUEST' },
     });
   });
 
   it('ne touche pas aux erreurs techniques', () => {
     expect(
-      formaterErreurGraphql(formatee, erreurGraphql(new Error('panne'))),
-    ).toBe(formatee);
+      formatGraphqlError(formatted, graphqlError(new Error('panne'))),
+    ).toBe(formatted);
   });
 });

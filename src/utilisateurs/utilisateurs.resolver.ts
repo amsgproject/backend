@@ -10,152 +10,148 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
-import { ContexteGraphql } from '../authentification/cookies';
-import { GardeRoles } from '../commun/auth/garde-roles';
+import { GraphqlContext } from '../authentification/cookies';
+import { RolesGuard } from '../commun/auth/garde-roles';
 import { Role } from '../commun/auth/role.enum';
 import { Roles } from '../commun/auth/roles.decorateur';
-import { UtilisateurAuthentifie } from '../commun/auth/utilisateur-authentifie';
-import { UtilisateurCourant } from '../commun/auth/utilisateur-courant.decorateur';
-import { Professeur } from '../professeurs/entities/professeur.entity';
-import { ProfesseursRepository } from '../professeurs/professeurs.repository';
-import { CreerUtilisateurInput } from './dto/creer-utilisateur.input';
-import { FiltreUtilisateursInput } from './dto/filtre-utilisateurs.input';
-import { ModifierUtilisateurInput } from './dto/modifier-utilisateur.input';
+import { AuthenticatedUser } from '../commun/auth/utilisateur-authentifie';
+import { CurrentUser } from '../commun/auth/utilisateur-courant.decorateur';
+import { Teacher } from '../professeurs/entities/professeur.entity';
+import { TeachersRepository } from '../professeurs/professeurs.repository';
+import { CreateUserInput } from './dto/creer-utilisateur.input';
+import { UserFilterInput } from './dto/filtre-utilisateurs.input';
+import { UpdateUserInput } from './dto/modifier-utilisateur.input';
 import {
-  PageUtilisateurs,
-  ResultatEnvoiIdentifiants,
+  UsersPage,
+  CredentialsDeliveryResult,
 } from './dto/resultats-utilisateurs.type';
-import { Utilisateur } from './entities/utilisateur.entity';
-import { UtilisateursService } from './utilisateurs.service';
+import { User } from './entities/utilisateur.entity';
+import { UsersService } from './utilisateurs.service';
 
-@Resolver(() => Utilisateur)
-@UseGuards(GardeRoles)
+@Resolver(() => User)
+@UseGuards(RolesGuard)
 @Roles(Role.ADMIN)
-export class UtilisateursResolver {
+export class UsersResolver {
   constructor(
-    private readonly utilisateurs: UtilisateursService,
-    private readonly professeurs: ProfesseursRepository,
+    private readonly users: UsersService,
+    private readonly teachers: TeachersRepository,
   ) {}
 
-  @Roles(Role.ADMIN, Role.GESTIONNAIRE, Role.PROFESSEUR)
-  @ResolveField(() => Professeur, {
+  @Roles(Role.ADMIN, Role.MANAGER, Role.TEACHER)
+  @ResolveField(() => Teacher, {
     nullable: true,
-    description: 'Fiche professeur, uniquement pour le rôle PROFESSEUR',
+    description: 'Fiche professeur, uniquement pour le rôle TEACHER',
   })
-  async professeur(
-    @Parent() utilisateur: Utilisateur,
-    @Context() contexte: ContexteGraphql,
-  ): Promise<Professeur | null> {
-    if (utilisateur.role !== Role.PROFESSEUR) return null;
-    return this.chargeurProfesseurs(contexte).load(utilisateur.id);
+  async teacher(
+    @Parent() user: User,
+    @Context() context: GraphqlContext,
+  ): Promise<Teacher | null> {
+    if (user.role !== Role.TEACHER) return null;
+    return this.teachersLoader(context).load(user.id);
   }
 
   /** Regroupe les chargements d'une même requête : 20 lignes = 1 requête SQL, pas 20. */
-  private chargeurProfesseurs(
-    contexte: ContexteGraphql,
-  ): DataLoader<string, Professeur | null> {
-    contexte.chargeurs ??= {};
-    contexte.chargeurs['professeurs'] ??= new DataLoader<
-      string,
-      Professeur | null
-    >(async (ids) => {
-      const fiches = await this.professeurs.trouverParUtilisateurIds(ids);
-      const parCompte = new Map(fiches.map((f) => [f.utilisateurId, f]));
-      return ids.map((id) => parCompte.get(id) ?? null);
-    });
-    return contexte.chargeurs['professeurs'] as DataLoader<
-      string,
-      Professeur | null
-    >;
+  private teachersLoader(
+    context: GraphqlContext,
+  ): DataLoader<string, Teacher | null> {
+    context.loaders ??= {};
+    context.loaders['teachers'] ??= new DataLoader<string, Teacher | null>(
+      async (ids) => {
+        const profiles = await this.teachers.findByUserIds(ids);
+        const byAccount = new Map(profiles.map((f) => [f.userId, f]));
+        return ids.map((id) => byAccount.get(id) ?? null);
+      },
+    );
+    return context.loaders['teachers'] as DataLoader<string, Teacher | null>;
   }
 
-  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
-  @Mutation(() => ResultatEnvoiIdentifiants, {
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @Mutation(() => CredentialsDeliveryResult, {
     description:
       'Créer un compte (un gestionnaire ne crée que des professeurs) ; le mot de passe temporaire est envoyé par courriel',
   })
-  creerUtilisateur(
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
-    @Args('entree') entree: CreerUtilisateurInput,
-  ): Promise<ResultatEnvoiIdentifiants> {
-    return this.utilisateurs.creerPour(acteur.role, entree);
+  createUser(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Args('input') input: CreateUserInput,
+  ): Promise<CredentialsDeliveryResult> {
+    return this.users.createFor(actor.role, input);
   }
 
-  @Roles(Role.PROFESSEUR)
-  @Query(() => Professeur, {
-    name: 'maFicheProfesseur',
+  @Roles(Role.TEACHER)
+  @Query(() => Teacher, {
+    name: 'myTeacherProfile',
     nullable: true,
     description: 'Fiche du professeur connecté',
   })
-  maFicheProfesseur(
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
-  ): Promise<Professeur | null> {
-    return this.professeurs.trouverParUtilisateurId(acteur.id);
+  myTeacherProfile(
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<Teacher | null> {
+    return this.teachers.findByUserId(actor.id);
   }
 
-  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
-  @Query(() => PageUtilisateurs, {
-    name: 'utilisateurs',
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @Query(() => UsersPage, {
+    name: 'users',
     description:
       'Liste des comptes ; un gestionnaire ne voit que les professeurs',
   })
-  lister(
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
-    @Args('filtre', { nullable: true })
-    filtre: FiltreUtilisateursInput = new FiltreUtilisateursInput(),
-  ): Promise<PageUtilisateurs> {
-    return this.utilisateurs.listerPour(acteur.role, filtre);
+  list(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Args('filter', { nullable: true })
+    filter: UserFilterInput = new UserFilterInput(),
+  ): Promise<UsersPage> {
+    return this.users.listFor(actor.role, filter);
   }
 
-  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
-  @Query(() => Utilisateur, { name: 'utilisateur' })
-  trouver(
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @Query(() => User, { name: 'user' })
+  find(
+    @CurrentUser() actor: AuthenticatedUser,
     @Args('id', { type: () => ID }) id: string,
-  ): Promise<Utilisateur> {
-    return this.utilisateurs.trouverPour(acteur.role, id);
+  ): Promise<User> {
+    return this.users.findFor(actor.role, id);
   }
 
-  @Roles(Role.ADMIN, Role.GESTIONNAIRE)
-  @Mutation(() => Utilisateur, {
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @Mutation(() => User, {
     description:
       'Un gestionnaire ne modifie que des professeurs, sans changer de rôle',
   })
-  modifierUtilisateur(
+  updateUser(
     @Args('id', { type: () => ID }) id: string,
-    @Args('entree') entree: ModifierUtilisateurInput,
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
-  ): Promise<Utilisateur> {
-    return this.utilisateurs.modifierPour(acteur.role, id, entree, acteur.id);
+    @Args('input') input: UpdateUserInput,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<User> {
+    return this.users.updateFor(actor.role, id, input, actor.id);
   }
 
-  @Mutation(() => Utilisateur, {
+  @Mutation(() => User, {
     description: 'Désactiver ou réactiver un compte',
   })
-  changerActivationUtilisateur(
+  changeUserActivation(
     @Args('id', { type: () => ID }) id: string,
-    @Args('actif') actif: boolean,
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
-  ): Promise<Utilisateur> {
-    return this.utilisateurs.changerActivation(id, actif, acteur.id);
+    @Args('active') active: boolean,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<User> {
+    return this.users.changeActivation(id, active, actor.id);
   }
 
-  @Mutation(() => Utilisateur, {
+  @Mutation(() => User, {
     description: 'Suppression logique : la ligne reste en base',
   })
-  supprimerUtilisateur(
+  deleteUser(
     @Args('id', { type: () => ID }) id: string,
-    @UtilisateurCourant() acteur: UtilisateurAuthentifie,
-  ): Promise<Utilisateur> {
-    return this.utilisateurs.supprimer(id, acteur.id);
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<User> {
+    return this.users.delete(id, actor.id);
   }
 
-  @Mutation(() => ResultatEnvoiIdentifiants, {
+  @Mutation(() => CredentialsDeliveryResult, {
     description: 'Génère un nouveau mot de passe temporaire',
   })
-  reinitialiserMotDePasseUtilisateur(
+  resetUserPassword(
     @Args('id', { type: () => ID }) id: string,
-  ): Promise<ResultatEnvoiIdentifiants> {
-    return this.utilisateurs.reinitialiserMotDePasse(id);
+  ): Promise<CredentialsDeliveryResult> {
+    return this.users.resetPassword(id);
   }
 }

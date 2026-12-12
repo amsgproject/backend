@@ -1,10 +1,10 @@
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
+import { error } from '../commun/erreurs/catalogue-erreurs';
 
-export const LONGUEUR_MIN_MOT_DE_PASSE = 12;
+export const MIN_PASSWORD_LENGTH = 12;
 /** Borne haute : évite qu'un mot de passe géant serve à saturer le hachage. */
-export const LONGUEUR_MAX_MOT_DE_PASSE = 128;
+export const MAX_PASSWORD_LENGTH = 128;
 
-const MOTS_DE_PASSE_TRIVIAUX = new Set([
+const TRIVIAL_PASSWORDS = new Set([
   'motdepasse123',
   'motdepasse1234',
   'azertyuiop12',
@@ -19,41 +19,38 @@ const MOTS_DE_PASSE_TRIVIAUX = new Set([
   'changeme1234',
 ]);
 
-export interface ContextePolitique {
+export interface PolicyContext {
   email: string;
-  prenom: string;
-  nom: string;
+  firstName: string;
+  lastName: string;
 }
 
 /** La longueur compte plus que la composition (NIST 800-63B). */
-export function verifierMotDePasse(
-  motDePasse: string,
-  contexte: ContextePolitique,
-): void {
+export function verifyPassword(password: string, context: PolicyContext): void {
   if (
-    motDePasse.length < LONGUEUR_MIN_MOT_DE_PASSE ||
-    motDePasse.length > LONGUEUR_MAX_MOT_DE_PASSE
+    password.length < MIN_PASSWORD_LENGTH ||
+    password.length > MAX_PASSWORD_LENGTH
   ) {
-    throw erreur('MOT_DE_PASSE_FAIBLE', {
-      detail: `Entre ${LONGUEUR_MIN_MOT_DE_PASSE} et ${LONGUEUR_MAX_MOT_DE_PASSE} caractères`,
+    throw error('WEAK_PASSWORD', {
+      detail: `Entre ${MIN_PASSWORD_LENGTH} et ${MAX_PASSWORD_LENGTH} caractères`,
     });
   }
 
-  const minuscule = motDePasse.toLowerCase();
-  const partiesPersonnelles = [
-    contexte.email.split('@')[0],
-    contexte.prenom,
-    contexte.nom,
+  const lowercase = password.toLowerCase();
+  const personalParts = [
+    context.email.split('@')[0],
+    context.firstName,
+    context.lastName,
   ]
-    .map((valeur) => valeur.trim().toLowerCase())
-    .filter((valeur) => valeur.length >= 3);
-  if (partiesPersonnelles.some((partie) => minuscule.includes(partie))) {
-    throw erreur('MOT_DE_PASSE_FAIBLE', {
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => value.length >= 3);
+  if (personalParts.some((part) => lowercase.includes(part))) {
+    throw error('WEAK_PASSWORD', {
       detail: 'Ne doit pas contenir votre nom, prénom ou e-mail',
     });
   }
-  if (MOTS_DE_PASSE_TRIVIAUX.has(minuscule)) {
-    throw erreur('MOT_DE_PASSE_FAIBLE', {
+  if (TRIVIAL_PASSWORDS.has(lowercase)) {
+    throw error('WEAK_PASSWORD', {
       detail: 'Mot de passe trop courant',
     });
   }

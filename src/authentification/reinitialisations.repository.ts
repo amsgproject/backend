@@ -1,55 +1,53 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThanOrEqual, Repository } from 'typeorm';
-import { JetonReinitialisation } from './entities/jeton-reinitialisation.entity';
+import { PasswordResetToken } from './entities/jeton-reinitialisation.entity';
 
 @Injectable()
-export class ReinitialisationsRepository {
+export class PasswordResetsRepository {
   constructor(
-    @InjectRepository(JetonReinitialisation)
-    private readonly depot: Repository<JetonReinitialisation>,
+    @InjectRepository(PasswordResetToken)
+    private readonly repository: Repository<PasswordResetToken>,
   ) {}
 
-  creer(donnees: {
-    utilisateurId: string;
-    empreinteJeton: string;
-    expireLe: Date;
-  }): Promise<JetonReinitialisation> {
-    return this.depot.save(this.depot.create(donnees));
+  create(data: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+  }): Promise<PasswordResetToken> {
+    return this.repository.save(this.repository.create(data));
   }
 
-  trouverParEmpreinte(
-    empreinteJeton: string,
-  ): Promise<JetonReinitialisation | null> {
-    return this.depot.findOneBy({ empreinteJeton });
+  findByHash(tokenHash: string): Promise<PasswordResetToken | null> {
+    return this.repository.findOneBy({ tokenHash });
   }
 
   /** Un seul lien actif par compte : les précédents sont marqués utilisés. */
-  async invaliderActifsDe(utilisateurId: string, quand: Date): Promise<void> {
-    await this.depot.update(
-      { utilisateurId, utiliseLe: IsNull() },
-      { utiliseLe: quand },
+  async invalidateActiveOf(userId: string, when: Date): Promise<void> {
+    await this.repository.update(
+      { userId, usedAt: IsNull() },
+      { usedAt: when },
     );
   }
 
   /** Atomique : un lien ne sert qu'une fois, même avec deux requêtes simultanées. */
-  async consommer(id: string, quand: Date): Promise<boolean> {
-    const resultat = await this.depot.update(
-      { id, utiliseLe: IsNull() },
-      { utiliseLe: quand },
+  async consume(id: string, when: Date): Promise<boolean> {
+    const result = await this.repository.update(
+      { id, usedAt: IsNull() },
+      { usedAt: when },
     );
-    return resultat.affected === 1;
+    return result.affected === 1;
   }
 
   /** Sert à limiter les demandes par compte. */
-  compterDepuis(utilisateurId: string, depuis: Date): Promise<number> {
-    return this.depot.countBy({
-      utilisateurId,
-      creeLe: MoreThanOrEqual(depuis),
+  countSince(userId: string, since: Date): Promise<number> {
+    return this.repository.countBy({
+      userId,
+      createdAt: MoreThanOrEqual(since),
     });
   }
 
-  async invalider(id: string, quand: Date): Promise<void> {
-    await this.depot.update({ id, utiliseLe: IsNull() }, { utiliseLe: quand });
+  async invalidate(id: string, when: Date): Promise<void> {
+    await this.repository.update({ id, usedAt: IsNull() }, { usedAt: when });
   }
 }

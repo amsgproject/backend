@@ -2,37 +2,19 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
-input AppairerBorneInput {
-  """Code d'appairage affiché à l'administrateur"""
-  code: String!
+input AddTeachingInput {
+  annualHours: Int!
+  courseId: ID!
 }
 
-"""Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
-type Borne {
-  """
-  Code d'appairage en attente, sans date d'expiration, réservé à l'admin ; null une fois utilisé ou si la borne est révoquée
-  """
-  codeAppairage: String
-  creeLe: DateTime!
-  derniereActiviteLe: DateTime
-  emplacement: String
-
-  """Activité dans les 2 dernières minutes"""
-  enLigne: Boolean!
-  id: ID!
-  nom: String!
-  statut: StatutBorne!
+input AssignProgramInput {
+  classId: ID!
+  programId: ID!
 }
 
-"""Le code d'appairage n'est renvoyé qu'ici, une seule fois"""
-type BorneAvecCodeAppairage {
-  borne: Borne!
-  codeAppairage: String!
-}
-
-input ConnexionInput {
-  email: String!
-  motDePasse: String!
+input CheckTerminalQrInput {
+  """Contenu lu dans le QR affiché par la borne"""
+  content: String!
 }
 
 """Cours (matière) enseigné à l'école"""
@@ -54,20 +36,42 @@ input CreateCourseInput {
   title: String!
 }
 
-input CreerBorneInput {
-  emplacement: String
-  nom: String!
+input CreateProgramInput {
+  description: String
+  teachings: [TeachingInput!]
+  title: String!
+}
+
+input CreateSchoolClassInput {
+  description: String
+  name: String!
+}
+
+input CreateTerminalInput {
+  location: String
+  name: String!
 }
 
 """Création d'un utilisateur"""
-input CreerUtilisateurInput {
+input CreateUserInput {
   email: String!
-  nom: String!
-  prenom: String!
-
-  """Réservé au rôle PROFESSEUR"""
-  professeur: FicheProfesseurInput
+  firstName: String!
+  lastName: String!
   role: Role!
+
+  """Réservé au rôle TEACHER"""
+  teacher: TeacherProfileInput
+}
+
+"""
+Le mot de passe temporaire est envoyé par courriel et n'est jamais renvoyé par l'API
+"""
+type CredentialsDeliveryResult {
+  """
+  Faux si le courriel n'a pas pu partir : réinitialiser le mot de passe pour réessayer
+  """
+  emailSent: Boolean!
+  user: User!
 }
 
 """
@@ -75,177 +79,424 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
-input FicheProfesseurInput {
-  telephone: String
+input LoginInput {
+  email: String!
+  password: String!
 }
 
-input FiltreBornesInput {
-  page: Int! = 1
-
-  """Maximum 100"""
-  taillePage: Int! = 20
-}
-
-input FiltreUtilisateursInput {
-  actif: Boolean
-  page: Int! = 1
-
-  """Recherche sur le nom, le prénom ou l'e-mail"""
-  recherche: String
-  role: Role
-
-  """Maximum 100"""
-  taillePage: Int! = 20
-}
-
-"""
-Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel
-"""
-input ModifierMonProfilInput {
-  email: String
-  motDePasseActuel: String
-  nom: String
-  prenom: String
-}
-
-"""Modification d'un utilisateur (champs optionnels)"""
-input ModifierUtilisateurInput {
-  email: String
-  nom: String
-  prenom: String
-
-  """Fiche professeur : téléphone et taux horaire"""
-  professeur: FicheProfesseurInput
-  role: Role
-}
-
-type Mutation {
-  """Échange un code d'appairage contre un jeton d'appareil"""
-  appairerBorne(entree: AppairerBorneInput!): ResultatAppairage!
-
-  """Désactiver ou réactiver un compte"""
-  changerActivationUtilisateur(actif: Boolean!, id: ID!): Utilisateur!
-
-  """
-  Change son mot de passe ; l'ancien n'est requis que hors premier changement. Les autres sessions sont fermées, celle-ci reste ouverte
-  """
-  changerMonMotDePasse(ancienMotDePasse: String, nouveauMotDePasse: String!): ResultatConnexion!
-  connexion(entree: ConnexionInput!): ResultatConnexion!
-  createCourse(data: CreateCourseInput!): Course!
-
-  """Créer une borne ; le code d'appairage est affiché une seule fois"""
-  creerBorne(entree: CreerBorneInput!): BorneAvecCodeAppairage!
-
-  """
-  Créer un compte (un gestionnaire ne crée que des professeurs) ; le mot de passe temporaire est envoyé par courriel
-  """
-  creerUtilisateur(entree: CreerUtilisateurInput!): ResultatEnvoiIdentifiants!
-  deconnexion: Boolean!
-
-  """Répond toujours true : ne révèle pas si le compte existe"""
-  demanderReinitialisationMotDePasse(email: String!): Boolean!
-
-  """
-  Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)
-  """
-  modifierMonProfil(entree: ModifierMonProfilInput!): Utilisateur!
-
-  """Un gestionnaire ne modifie que des professeurs, sans changer de rôle"""
-  modifierUtilisateur(entree: ModifierUtilisateurInput!, id: ID!): Utilisateur!
-
-  """Renouvelle la session à partir du cookie de rafraîchissement"""
-  rafraichirSession: ResultatConnexion!
-
-  """Nouveau code d'appairage : l'appareil actuel perd son accès"""
-  regenererCodeAppairage(id: ID!): BorneAvecCodeAppairage!
-  reinitialiserMotDePasse(jeton: String!, nouveauMotDePasse: String!): Boolean!
-
-  """Génère un nouveau mot de passe temporaire"""
-  reinitialiserMotDePasseUtilisateur(id: ID!): ResultatEnvoiIdentifiants!
-  removeCourse(id: Int!): Boolean!
-  revoquerBorne(id: ID!): Borne!
-
-  """Suppression logique : la borne est aussi révoquée"""
-  supprimerBorne(id: ID!): Borne!
-
-  """Suppression logique : la ligne reste en base"""
-  supprimerUtilisateur(id: ID!): Utilisateur!
-  updateCourse(data: UpdateCourseInput!, id: Int!): Course!
-}
-
-type PageBornes {
-  elements: [Borne!]!
-  total: Int!
-}
-
-type PageUtilisateurs {
-  elements: [Utilisateur!]!
-  total: Int!
-}
-
-"""Fiche d'un professeur, liée à son compte"""
-type Professeur {
-  id: ID!
-  telephone: String
-}
-
-type Query {
-  borne(id: ID!): Borne!
-  bornes(filtre: FiltreBornesInput): PageBornes!
-  course(id: Int!): Course!
-  courses: [Course!]!
-
-  """Fiche du professeur connecté"""
-  maFicheProfesseur: Professeur
-
-  """L'utilisateur connecté"""
-  moi: Utilisateur!
-  utilisateur(id: ID!): Utilisateur!
-
-  """Liste des comptes ; un gestionnaire ne voit que les professeurs"""
-  utilisateurs(filtre: FiltreUtilisateursInput): PageUtilisateurs!
-}
-
-"""Le jeton d'appareil n'est renvoyé qu'ici, une seule fois"""
-type ResultatAppairage {
-  borne: Borne!
-  jetonAppareil: String!
-}
-
-type ResultatConnexion {
+type LoginResult {
   """JWT d'accès, à garder en mémoire (jamais en stockage local)"""
   accessToken: String!
 
   """Durée de validité du jeton d'accès, en secondes"""
-  expireDans: Int!
-  utilisateur: Utilisateur!
+  expiresIn: Int!
+  user: User!
+}
+
+type Mutation {
+  """Ajouter un enseignement à la maquette du programme"""
+  addProgramTeaching(id: ID!, input: AddTeachingInput!): Program!
+
+  """Attribuer un programme à une classe (rejeté si elle en suit déjà un)"""
+  assignProgramToClass(input: AssignProgramInput!): SchoolClass!
+
+  """
+  Annulation (suppression logique) de la séance et restitution du crédit horaire
+  """
+  cancelSession(id: ID!): TeachingSession!
+
+  """
+  Change son mot de passe ; l'ancien n'est requis que hors premier changement. Les autres sessions sont fermées, celle-ci reste ouverte
+  """
+  changeMyPassword(newPassword: String!, oldPassword: String): LoginResult!
+
+  """Désactiver ou réactiver un compte"""
+  changeUserActivation(active: Boolean!, id: ID!): User!
+  createCourse(data: CreateCourseInput!): Course!
+
+  """Créer un programme pédagogique avec ou sans maquette initiale"""
+  createProgram(input: CreateProgramInput!): Program!
+
+  """Créer une nouvelle classe"""
+  createSchoolClass(input: CreateSchoolClassInput!): SchoolClass!
+
+  """Créer une borne ; son code d'appairage reste consultable par l'admin"""
+  createTerminal(input: CreateTerminalInput!): TerminalWithPairingCode!
+
+  """
+  Créer un compte (un gestionnaire ne crée que des professeurs) ; le mot de passe temporaire est envoyé par courriel
+  """
+  createUser(input: CreateUserInput!): CredentialsDeliveryResult!
+
+  """Suppression logique du programme et de sa maquette"""
+  deleteProgram(id: ID!): Program!
+
+  """Suppression logique de la classe"""
+  deleteSchoolClass(id: ID!): SchoolClass!
+
+  """Suppression logique : la borne est aussi révoquée"""
+  deleteTerminal(id: ID!): Terminal!
+
+  """Suppression logique : la ligne reste en base"""
+  deleteUser(id: ID!): User!
+
+  """
+  Déconnecte la borne tout de suite ; son code reste valable pour la reconnecter
+  """
+  disconnectTerminal(id: ID!): Terminal!
+  login(input: LoginInput!): LoginResult!
+  logout: Boolean!
+
+  """
+  Échange un code d'appairage contre une session d'appareil (cookie HttpOnly)
+  """
+  pairTerminal(input: PairTerminalInput!): PairingResult!
+
+  """Renouvelle la session à partir du cookie de rafraîchissement"""
+  refreshSession: LoginResult!
+
+  """Nouveau code d'appairage : l'appareil actuel perd son accès"""
+  regeneratePairingCode(id: ID!): TerminalWithPairingCode!
+  removeCourse(id: Int!): Boolean!
+
+  """Retirer un enseignement de la maquette du programme"""
+  removeProgramTeaching(id: ID!, input: RemoveTeachingInput!): Program!
+
+  """Répond toujours true : ne révèle pas si le compte existe"""
+  requestPasswordReset(email: String!): Boolean!
+  resetPassword(newPassword: String!, token: String!): Boolean!
+
+  """Remet un paramètre à sa valeur par défaut"""
+  resetSetting(key: String!): Setting!
+
+  """Génère un nouveau mot de passe temporaire"""
+  resetUserPassword(id: ID!): CredentialsDeliveryResult!
+
+  """Désactive définitivement la borne et efface son code"""
+  revokeTerminal(id: ID!): Terminal!
+
+  """
+  Programmer une séance d'un enseignement pour une classe (120 min par défaut)
+  """
+  scheduleSession(input: ScheduleSessionInput!): TeachingSession!
+
+  """Retirer le programme suivi par une classe"""
+  unassignProgramFromClass(classId: ID!): SchoolClass!
+  updateCourse(data: UpdateCourseInput!, id: Int!): Course!
+
+  """
+  Modifie son prénom, son nom ou son e-mail (l'e-mail exige le mot de passe actuel)
+  """
+  updateMyProfile(input: UpdateMyProfileInput!): User!
+
+  """Modifier le libellé et la description d'un programme"""
+  updateProgram(id: ID!, input: UpdateProgramInput!): Program!
+
+  """Modifier le volume horaire annuel d'un enseignement"""
+  updateProgramTeachingHours(id: ID!, input: UpdateTeachingHoursInput!): Program!
+
+  """Modifier le nom et la description d'une classe"""
+  updateSchoolClass(id: ID!, input: UpdateSchoolClassInput!): SchoolClass!
+
+  """Modifier la date, l'heure de début ou la durée d'une séance"""
+  updateSession(id: ID!, input: UpdateSessionInput!): TeachingSession!
+
+  """Change la valeur d'un paramètre (bornes comprises, sans redémarrage)"""
+  updateSetting(input: UpdateSettingInput!): Setting!
+
+  """Un gestionnaire ne modifie que des professeurs, sans changer de rôle"""
+  updateUser(id: ID!, input: UpdateUserInput!): User!
+}
+
+input PairTerminalInput {
+  """Code d'appairage affiché à l'administrateur"""
+  code: String!
 }
 
 """
-Le mot de passe temporaire est envoyé par courriel et n'est jamais renvoyé par l'API
+Le jeton d'appareil n'est jamais renvoyé : il est posé dans un cookie HttpOnly
 """
-type ResultatEnvoiIdentifiants {
+type PairingResult {
+  """Fin de la session de l'appareil"""
+  sessionExpiresAt: DateTime!
+  terminal: Terminal!
+}
+
+"""Programme pédagogique et sa maquette"""
+type Program {
+  description: String
+  id: ID!
+
+  """Enseignements de la maquette (chargés par lot via DataLoader)"""
+  teachings: [Teaching!]!
+  title: String!
+}
+
+input ProgramFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+}
+
+"""Liste paginée des programmes"""
+type ProgramPage {
+  elements: [Program!]!
+  total: Int!
+}
+
+type Query {
   """
-  Faux si le courriel n'a pas pu partir : réinitialiser le mot de passe pour réessayer
+  Vérifie un QR scanné et renvoie la borne reconnue ; TERMINAL_QR_INVALID si le QR est falsifié, expiré ou d'une borne désactivée
   """
-  courrielEnvoye: Boolean!
-  utilisateur: Utilisateur!
+  checkTerminalQr(input: CheckTerminalQrInput!): TerminalQrCheck!
+
+  """Liste paginée des séances actives d'une classe"""
+  classSessions(classId: ID!, filter: SessionFilterInput): TeachingSessionPage!
+
+  """Liste paginée des classes actives qui suivent un programme"""
+  classesByProgram(filter: SchoolClassFilterInput, programId: ID!): SchoolClassPage!
+  course(id: Int!): Course!
+  courses: [Course!]!
+
+  """L'utilisateur connecté"""
+  me: User!
+
+  """Fiche du professeur connecté"""
+  myTeacherProfile: Teacher
+
+  """Consulter un programme pédagogique par son identifiant"""
+  program(id: ID!): Program!
+
+  """Liste paginée des programmes pédagogiques"""
+  programs(filter: ProgramFilterInput): ProgramPage!
+
+  """
+  QR courant de la borne, identifiée par son cookie ; TERMINAL_SESSION_INVALID si la session a expiré ou si la borne est révoquée
+  """
+  qrTerminal: TerminalQr!
+
+  """Consulter une classe par son identifiant"""
+  schoolClass(id: ID!): SchoolClass!
+
+  """Liste paginée des classes"""
+  schoolClasses(filter: SchoolClassFilterInput): SchoolClassPage!
+
+  """Paramètres de l'école avec leur valeur actuelle"""
+  settings: [Setting!]!
+
+  """
+  Bilan horaire (prévu, programmé, restant en minutes) d'un enseignement pour une classe
+  """
+  teachingHoursSummary(classId: ID!, courseId: ID!): TeachingHoursSummary!
+
+  """Liste paginée des séances actives d'un enseignement pour une classe"""
+  teachingSessions(classId: ID!, courseId: ID!, filter: SessionFilterInput): TeachingSessionPage!
+  terminal(id: ID!): Terminal!
+  terminals(filter: TerminalFilterInput): TerminalsPage!
+  user(id: ID!): User!
+
+  """Liste des comptes ; un gestionnaire ne voit que les professeurs"""
+  users(filter: UserFilterInput): UsersPage!
+}
+
+input RemoveTeachingInput {
+  courseId: ID!
 }
 
 """Rôle d'un utilisateur (la borne n'est pas un utilisateur)"""
 enum Role {
   ADMIN
-  GESTIONNAIRE
-  PROFESSEUR
+  MANAGER
+  TEACHER
+}
+
+input ScheduleSessionInput {
+  classId: ID!
+  courseId: ID!
+  date: String!
+
+  """Durée en minutes (120 par défaut si omise)"""
+  durationMinutes: Int
+  startTime: String!
+}
+
+"""Classe de l'établissement"""
+type SchoolClass {
+  """Identifiant du programme suivi (absent si aucun programme)"""
+  assignedProgramId: ID
+  description: String
+  id: ID!
+  name: String!
+
+  """Programme suivi par la classe (absent si aucun programme)"""
+  program: Program
+}
+
+input SchoolClassFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+}
+
+"""Liste paginée des classes"""
+type SchoolClassPage {
+  elements: [SchoolClass!]!
+  total: Int!
+}
+
+input SessionFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+}
+
+"""Paramètre global à l'école, avec sa valeur actuelle"""
+type Setting {
+  """Vrai si l'administrateur a changé la valeur par défaut"""
+  customized: Boolean!
+  defaultValue: Int!
+  description: String!
+
+  """Fonctionnalité qui utilise le paramètre"""
+  group: String!
+
+  """Identifiant stable du paramètre"""
+  key: String!
+  label: String!
+  max: Int!
+  min: Int!
+
+  """SECONDS ou MINUTES"""
+  unit: String!
+
+  """Valeur appliquée"""
+  value: Int!
+}
+
+"""Fiche d'un professeur, liée à son compte"""
+type Teacher {
+  id: ID!
+  phone: String
+}
+
+input TeacherProfileInput {
+  phone: String
+}
+
+"""Enseignement composant la maquette pédagogique"""
+type Teaching {
+  """Volume horaire annuel en heures entières"""
+  annualHours: Int!
+  courseId: ID!
 }
 
 """
-EN_ATTENTE : code d'appairage émis, ACTIVE : appareil appairé, REVOQUEE : désactivée
+Bilan horaire en minutes d'un enseignement du programme suivi par une classe
 """
-enum StatutBorne {
+type TeachingHoursSummary {
+  classId: ID!
+  courseId: ID!
+  plannedMinutes: Int!
+  remainingMinutes: Int!
+  scheduledMinutes: Int!
+}
+
+input TeachingInput {
+  annualHours: Int!
+  courseId: ID!
+}
+
+"""Séance programmée d'un enseignement pour une classe"""
+type TeachingSession {
+  classId: ID!
+  courseId: ID!
+
+  """Date calendaire au format YYYY-MM-DD"""
+  date: String!
+
+  """Durée de la séance en minutes (120 par défaut et au minimum)"""
+  durationMinutes: Int!
+  id: ID!
+
+  """Classe à laquelle appartient la séance"""
+  schoolClass: SchoolClass!
+
+  """Heure de début au format HH:mm"""
+  startTime: String!
+}
+
+"""Liste paginée des séances actives"""
+type TeachingSessionPage {
+  elements: [TeachingSession!]!
+  total: Int!
+}
+
+"""Appareil de pointage de l'école (ce n'est pas un utilisateur)"""
+type Terminal {
+  createdAt: DateTime!
+  id: ID!
+  lastActivityAt: DateTime
+  location: String
+  name: String!
+
+  """Activité dans les 2 dernières minutes"""
+  online: Boolean!
+
+  """
+  Code d'appairage, sans date d'expiration, réservé à l'admin ; null si la borne est révoquée
+  """
+  pairingCode: String
+  status: TerminalStatus!
+}
+
+input TerminalFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+}
+
+"""QR à afficher sur la borne ; il change à chaque rotation"""
+type TerminalQr {
+  """Contenu signé à encoder dans le QR"""
+  content: String!
+
+  """Temps restant avant la rotation, calculé par le serveur"""
+  expiresInMs: Int!
+  rotationSeconds: Int!
+  terminalLocation: String
+  terminalName: String!
+}
+
+"""
+Borne reconnue à partir d'un QR scanné ; aucun pointage n'est enregistré
+"""
+type TerminalQrCheck {
+  terminalLocation: String
+  terminalName: String!
+}
+
+"""
+PENDING : code d'appairage émis, ACTIVE : appareil appairé, REVOKED : désactivée
+"""
+enum TerminalStatus {
   ACTIVE
-  EN_ATTENTE
-  REVOQUEE
+  PENDING
+  REVOKED
+}
+
+"""Le code d'appairage n'est renvoyé qu'ici, une seule fois"""
+type TerminalWithPairingCode {
+  pairingCode: String!
+  terminal: Terminal!
+}
+
+type TerminalsPage {
+  elements: [Terminal!]!
+  total: Int!
 }
 
 input UpdateCourseInput {
@@ -256,28 +507,94 @@ input UpdateCourseInput {
   title: String
 }
 
-"""Utilisateur du système"""
-type Utilisateur {
-  """false : compte désactivé, réversible"""
-  actif: Boolean!
-  creeLe: DateTime!
+"""
+Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel
+"""
+input UpdateMyProfileInput {
+  currentPassword: String
+  email: String
+  firstName: String
+  lastName: String
+}
 
-  """true tant que le mot de passe temporaire est en place"""
-  doitChangerMotDePasse: Boolean!
+input UpdateProgramInput {
+  description: String
+  title: String!
+}
+
+input UpdateSchoolClassInput {
+  description: String
+  name: String!
+}
+
+input UpdateSessionInput {
+  date: String!
+
+  """Nouvelle durée en minutes (conserve la durée actuelle si omise)"""
+  durationMinutes: Int
+  startTime: String!
+}
+
+input UpdateSettingInput {
+  key: String!
+  value: Int!
+}
+
+input UpdateTeachingHoursInput {
+  annualHours: Int!
+  courseId: ID!
+}
+
+"""Modification d'un utilisateur (champs optionnels)"""
+input UpdateUserInput {
+  email: String
+  firstName: String
+  lastName: String
+  role: Role
+
+  """Fiche professeur : téléphone et taux horaire"""
+  teacher: TeacherProfileInput
+}
+
+"""Utilisateur du système"""
+type User {
+  """false : compte désactivé, réversible"""
+  active: Boolean!
+  createdAt: DateTime!
 
   """Unique parmi les comptes non supprimés"""
   email: String!
+  firstName: String!
   id: ID!
-  modifieLe: DateTime!
-  nom: String!
+  lastName: String!
+
+  """true tant que le mot de passe temporaire est en place"""
+  mustChangePassword: Boolean!
 
   """
   Droits (règles CASL, JSON) : sert à masquer les actions interdites, l’API refuse de toute façon
   """
   permissions: String!
-  prenom: String!
-
-  """Fiche professeur, uniquement pour le rôle PROFESSEUR"""
-  professeur: Professeur
   role: Role!
+
+  """Fiche professeur, uniquement pour le rôle TEACHER"""
+  teacher: Teacher
+  updatedAt: DateTime!
+}
+
+input UserFilterInput {
+  active: Boolean
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+  role: Role
+
+  """Recherche sur le nom, le prénom ou l'e-mail"""
+  search: String
+}
+
+type UsersPage {
+  elements: [User!]!
+  total: Int!
 }

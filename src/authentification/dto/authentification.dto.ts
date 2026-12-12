@@ -1,11 +1,11 @@
 import { Field, InputType, Int, ObjectType } from '@nestjs/graphql';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { PartialType, PickType } from '@nestjs/graphql';
-import { CreerUtilisateurInput } from '../../utilisateurs/dto/creer-utilisateur.input';
-import { Utilisateur } from '../../utilisateurs/entities/utilisateur.entity';
+import { CreateUserInput } from '../../utilisateurs/dto/creer-utilisateur.input';
+import { User } from '../../utilisateurs/entities/utilisateur.entity';
 
 @InputType()
-export class ConnexionInput {
+export class LoginInput {
   @Field()
   @IsString()
   @MaxLength(254)
@@ -15,11 +15,11 @@ export class ConnexionInput {
   @IsString()
   @MinLength(1)
   @MaxLength(256)
-  motDePasse: string;
+  password: string;
 }
 
 @ObjectType()
-export class ResultatConnexion {
+export class LoginResult {
   @Field({
     description: "JWT d'accès, à garder en mémoire (jamais en stockage local)",
   })
@@ -28,22 +28,22 @@ export class ResultatConnexion {
   @Field(() => Int, {
     description: "Durée de validité du jeton d'accès, en secondes",
   })
-  expireDans: number;
+  expiresIn: number;
 
-  @Field(() => Utilisateur)
-  utilisateur: Utilisateur;
+  @Field(() => User)
+  user: User;
 }
 
 @InputType({
   description:
     "Modification de son propre profil ; changer l'adresse e-mail exige le mot de passe actuel",
 })
-export class ModifierMonProfilInput extends PartialType(
-  PickType(CreerUtilisateurInput, ['prenom', 'nom', 'email'] as const),
+export class UpdateMyProfileInput extends PartialType(
+  PickType(CreateUserInput, ['firstName', 'lastName', 'email'] as const),
 ) {
   @Field({ nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(256)
-  motDePasseActuel?: string;
+  currentPassword?: string;
 }

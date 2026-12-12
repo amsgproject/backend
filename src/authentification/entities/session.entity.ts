@@ -11,37 +11,37 @@ import {
  * Les lignes ne sont jamais supprimées : un jeton est marqué utilisé ou révoqué.
  */
 @Entity('sessions')
-@Index('UQ_sessions_empreinte', ['empreinteJeton'], { unique: true })
-@Index('IDX_sessions_famille', ['famille'])
+@Index('UQ_sessions_token_hash', ['tokenHash'], { unique: true })
+@Index('IDX_sessions_family', ['family'])
 export class Session {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'utilisateur_id', type: 'uuid' })
-  utilisateurId: string;
+  @Column({ name: 'user_id', type: 'uuid' })
+  userId: string;
 
   /** Tous les jetons issus d'une même connexion partagent la famille ; la réutilisation d'un jeton la révoque. */
   @Column({ type: 'uuid' })
-  famille: string;
+  family: string;
 
-  @Column({ name: 'empreinte_jeton' })
-  empreinteJeton: string;
+  @Column({ name: 'token_hash' })
+  tokenHash: string;
 
-  @Column({ name: 'expire_le', type: 'timestamptz' })
-  expireLe: Date;
+  @Column({ name: 'expires_at', type: 'timestamptz' })
+  expiresAt: Date;
 
-  @Column({ name: 'utilise_le', type: 'timestamptz', nullable: true })
-  utiliseLe: Date | null;
+  @Column({ name: 'used_at', type: 'timestamptz', nullable: true })
+  usedAt: Date | null;
 
-  @Column({ name: 'revoque_le', type: 'timestamptz', nullable: true })
-  revoqueLe: Date | null;
+  @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
+  revokedAt: Date | null;
 
-  @Column({ name: 'agent_utilisateur', type: 'varchar', nullable: true })
-  agentUtilisateur: string | null;
+  @Column({ name: 'user_agent', type: 'varchar', nullable: true })
+  userAgent: string | null;
 
   @Column({ type: 'varchar', nullable: true })
   ip: string | null;
 
-  @CreateDateColumn({ name: 'cree_le', type: 'timestamptz' })
-  creeLe: Date;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
 }

@@ -1,0 +1,57 @@
+# Suivi TPP TF/TL — Séances d'enseignement d'une classe
+
+- **Spécification Gherkin** : [`docs/specs/seances.feature`](../specs/seances.feature)
+- **ADRs liés** : [`ADR-0001`](../adrs/0001-tdd-tpp-et-oo-pur.md), [`ADR-0002`](../adrs/0002-modele-programme-maquette-enseignement.md), [`ADR-0003`](../adrs/0003-architecture-vertical-slice.md), [`ADR-0004`](../adrs/0004-attribution-programme-classe.md), [`ADR-0005-v1`](../adrs/0005-v1-gouvernance-documentation-vivante-et-versionnement.md), [`ADR-0006-v1`](../adrs/0006-v1-cadrage-seances-enseignement-classe.md)
+- **Implémentation cœur métier (Vertical Slice)** : `src/sessions/` (`session.ts`, `session-slot.ts`, `session-duration.ts`, `teaching-hours-service.ts`, `in-memory-session-adapters.ts`, et 6 slices + leurs 6 specs Vertical Slice)
+- **Dernière mise à jour** : 2026-12-11
+
+---
+
+## 1. Tableau TPP TF/TL (30 / 30 `GREEN`)
+
+| Priorité | Scénario Gherkin codifié | Nom du test (comportement observable en français) | Contradiction / Transformation TPP | Statut |
+| :---: | :---: | :--- | :--- | :---: |
+| **S1** | `[SEAN-CONS-001-v1]` | Consulter la liste globale des séances d'une classe active sans séance programmée (y compris lorsqu'elle ne suit encore aucun programme) retourne une liste vide | Initialisation (`{}` → `constant []`) | `GREEN` |
+| **S2** | `[SEAN-PROG-001-v1]` | Programmer une première séance pour un enseignement du programme d'une classe sans préciser de durée applique la durée par défaut de `120` minutes (`2h`) | Contredit la liste vide constante de S1 (`constant` → `constant+` / `scalar`) | `GREEN` |
+| **S3** | `[SEAN-PROG-002-v1]` | Programmer une séance avec une durée personnalisée explicite (`>= 120` min) à une date calendaire passée ou future conserve exactement la date, l'heure de début et la durée choisies | Contredit la durée fixe `120` de S2 (`constant` → `scalar`) | `GREEN` |
+| **S4** | `[SEAN-PROG-003-v1]` | Programmer plusieurs séances sur différentes matières du programme tout en isolant les séances propres à chaque classe | Contredit le stockage scalaire unique de S3 (`scalar` → `array` / `container` par classe) | `GREEN` |
+| **S5** | `[SEAN-PROG-004-v1]` | Rejeter la programmation d'une séance sur une classe inexistante ou supprimée logiquement avec `CLASSE_INTROUVABLE` | Garde d'existence de classe (`unconditional` → `if`) | `GREEN` |
+| **S6** | `[SEAN-PROG-005-v1]` | Rejeter la programmation d'une séance sur une classe active sans programme attribué avec `CLASSE_SANS_PROGRAMME` | Garde d'attribution polymorphe (`unconditional` → `if`) | `GREEN` |
+| **S7** | `[SEAN-PROG-006-v1]` | Rejeter la programmation d'une séance pour une matière absente du programme suivi par la classe avec `MATIERE_ABSENTE_DU_PROGRAMME` | Garde d'appartenance à la maquette (`unconditional` → `if`) | `GREEN` |
+| **S8** | `[SEAN-PROG-007-v1]` | Rejeter la programmation d'une séance dont la date calendaire est mal formée ou inexistante avec `SEANCE_DATE_INVALIDE` | Validation intrinsèque Value Object Date (`unconditional` → `if`) | `GREEN` |
+| **S9** | `[SEAN-PROG-008-v1]` | Rejeter la programmation d'une séance dont l'heure de début `HH:mm` est invalide avec `SEANCE_HEURE_DEBUT_INVALIDE` | Validation intrinsèque Value Object Heure (`unconditional` → `if`) | `GREEN` |
+| **S10** | `[SEAN-PROG-009-v1]` | Rejeter la programmation d'une séance dont la durée n'est pas un entier supérieur ou égal à `120` minutes avec `SEANCE_DUREE_INVALIDE` | Validation intrinsèque Value Object Durée (`unconditional` → `if`) | `GREEN` |
+| **S11** | `[SEAN-PROG-010-v1]` | Rejeter toute séance débordant au-delà de `24:00` avec `SEANCE_DEBORDEMENT_JOUR` tout en acceptant une fin exacte à `24:00` (`1440` min) | Validation intrinsèque du créneau journalier (`unconditional` → `if` sur borne exacte) | `GREEN` |
+| **S12** | `[SEAN-PROG-011-v1]` | Rejeter toute séance chevauchant totalement ou partiellement une autre séance active de la même classe à la même date avec `SEANCE_CHEVAUCHEMENT_HORAIRE` | Invariant collectif d'agenda de classe (`statement` → `while`/`iteration` + `if`) | `GREEN` |
+| **S13** | `[SEAN-PROG-012-v1]` | Autoriser les séances consécutives le même jour dans une même classe (`[début, fin[` demi-ouvert) ainsi que les créneaux simultanés dans deux classes distinctes | Affinement des bornes demi-ouvertes et du périmètre par classe (`expression` → `function`) | `GREEN` |
+| **S14** | `[SEAN-CONS-002-v1]` | Consulter les séances actives d'une classe par ordre chronologique (date puis heure de début) et rejeter la consultation d'une classe introuvable ou supprimée avec `CLASSE_INTROUVABLE` | Tri déterministe et garde d'existence en lecture | `GREEN` |
+| **S15** | `[SEAN-PROG-013-v1]` | Rejeter dès la première séance une programmation dont la durée dépasse le volume horaire annuel (`heures × 60` min) avec `SEANCE_VOLUME_HORAIRE_DEPASSE` | Plafond horaire initial (`unconditional` → `if` sur `heures × 60`) | `GREEN` |
+| **S16** | `[SEAN-PROG-014-v1]` | Autoriser le cumul de séances jusqu'à atteindre exactement `100 %` du volume annuel en minutes puis rejeter tout dépassement avec `SEANCE_VOLUME_HORAIRE_DEPASSE` | Agrégation des durées actives (`scalar` → `iteration` / somme cumulée) | `GREEN` |
+| **S17** | `[SEAN-PROG-015-v1]` | Isoler strictement le plafond du volume horaire par couple `(classe, enseignement)` entre matières d'une même classe et entre classes partageant le même programme | Filtrage du cumul par `(classe, enseignement)` | `GREEN` |
+| **S18** | `[SEAN-SUIV-001-v1]` | Consulter le bilan horaire d'un enseignement non encore démarré pour une classe (`0` min programmée, total `heures × 60` min, solde restant intégral, `0` séance) | Initialisation du bilan horaire (`{}` → `constant 0` programmé) | `GREEN` |
+| **S19** | `[SEAN-SUIV-002-v1]` | Consulter la progression du bilan horaire d'un enseignement démarré (cumul des minutes programmées, solde restant diminué d'autant, nombre de séances actives) | Contredit le `0` constant de S18 (`constant` → `iteration` / agrégation) | `GREEN` |
+| **S20** | `[SEAN-CONS-003-v1]` | Consulter uniquement les séances programmées pour un enseignement donné d'une classe (avec rejets `CLASSE_INTROUVABLE`, `CLASSE_SANS_PROGRAMME`, `MATIERE_ABSENTE_DU_PROGRAMME`) | Filtrage par matière et gardes de maquette en lecture | `GREEN` |
+| **S21** | `[SEAN-SUIV-003-v1]` | Isoler le bilan horaire par couple `(classe, enseignement)` entre plusieurs matières d'une classe et entre deux classes partageant le même programme | Isolation multi-enseignements et multi-classes du bilan | `GREEN` |
+| **S22** | `[SEAN-SUIV-004-v1]` | Rejeter la consultation du bilan horaire pour une classe introuvable (`CLASSE_INTROUVABLE`) ou une classe active sans programme attribué (`CLASSE_SANS_PROGRAMME`) | Gardes d'existence et d'attribution sur le suivi | `GREEN` |
+| **S23** | `[SEAN-SUIV-005-v1]` | Rejeter la consultation du bilan horaire pour une matière absente du programme suivi par la classe (`MATIERE_ABSENTE_DU_PROGRAMME`) | Garde de maquette sur le suivi | `GREEN` |
+| **S24** | `[SEAN-CYCL-001-v1]` | Annuler (supprimer logiquement) une séance programmée la retire des vues actives, restitue son crédit horaire et libère son créneau dans la classe | Mutation d'état logique (`active` → `annulée`) et exclusion des agrégats actifs | `GREEN` |
+| **S25** | `[SEAN-CYCL-002-v1]` | Rejeter l'annulation d'une séance inexistante, déjà annulée, étrangère à la classe (`SEANCE_INTROUVABLE`) ou sur une classe introuvable (`CLASSE_INTROUVABLE`) | Gardes d'annulation idempotente/stricte (`unconditional` → `if`) | `GREEN` |
+| **S26** | `[SEAN-CYCL-003-v1]` | Modifier la date ou l'horaire d'une séance sans redéfinir sa durée conserve sa durée actuelle et exclut toute auto-collision avec son propre ancien créneau | Conservation de l'état courant et exclusion de soi-même lors du contrôle de collision | `GREEN` |
+| **S27** | `[SEAN-CYCL-004-v1]` | Modifier la durée d'une séance recalcule exactement le bilan horaire en remplaçant l'ancienne durée sans double comptabilisation | Exclusion de soi-même lors du contrôle et du recalcul du plafond horaire | `GREEN` |
+| **S28** | `[SEAN-CYCL-005-v1]` | Rejeter toute modification violant les règles intrinsèques (`SEANCE_DATE_INVALIDE`, `SEANCE_HEURE_DEBUT_INVALIDE`, `SEANCE_DUREE_INVALIDE`, `SEANCE_DEBORDEMENT_JOUR`) sans altérer la séance initiale | Atomicité métier et réutilisation des invariants intrinsèques | `GREEN` |
+| **S29** | `[SEAN-CYCL-006-v1]` | Rejeter toute modification provoquant un chevauchement avec une autre séance active (`SEANCE_CHEVAUCHEMENT_HORAIRE`) ou un dépassement du volume annuel (`SEANCE_VOLUME_HORAIRE_DEPASSE`) | Atomicité métier sur invariants collectifs à la modification | `GREEN` |
+| **S30** | `[SEAN-CYCL-007-v1]` | Rejeter la modification d'une séance inexistante, déjà annulée, étrangère à la classe (`SEANCE_INTROUVABLE`) ou sur une classe introuvable (`CLASSE_INTROUVABLE`) | Gardes d'existence et d'appartenance à la modification | `GREEN` |
+
+---
+
+## 2. Bilan d'audit qualité (`quality-mutation-auditor`)
+
+| Indicateur | Résultat |
+| :--- | :--- |
+| **Tests unitaires** | **7 suites / 38 tests passés** (6 specs Vertical Slice de `src/sessions/` + `catalogue-erreurs.spec.ts`) |
+| **Couverture Jest** | **100 % Stmts \| 100 % Branch \| 100 % Funcs \| 100 % Lines** sur les 10 fichiers de production de `src/sessions/` |
+| **StrykerJS (mutation testing)** | **100.00 %** (`0 survived`, `0 timeout`, `0 no cov`) |
+| **Audit statique OO + Vertical Slice + Soft Delete** | **CONFORME (11 / 11)** (100 % anglais, 0 `static`, 0 helper, objets nés valides, 0 VO anémique, 0 `null` / 0 `?`, boîte noire *Tell, Don't Ask* via `Session.validateWithinClassTeaching`, 0 mock, déclaratif `0 for/while/let`, stateless Vertical Slice, soft delete partout) |
+| **E2E GraphQL (`test/sessions.e2e-spec.ts`)** | **2 / 2 passés** (RBAC `NON_AUTHENTIFIE` / `INTERDIT` + cycle complet + DataLoader `1` chargement de classe pour `3` séances) |
+| **Intégration PostgreSQL 17 (`test/sessions-persistence.integration-spec.ts`)** | **2 / 2 passés** sur conteneur éphémère Testcontainers (isolation quota par classe, non-chevauchement, soft delete, prérequis inter-modules `ClassesModule` & `ProgramsModule`) |
+| **ESLint (sans `--fix`) & `tsc --noEmit` & `nest build`** | **0 erreur, 0 warning** sur `src/sessions/` et `test/sessions*` |

@@ -7,27 +7,27 @@ import {
 } from 'typeorm';
 
 /** Lien de réinitialisation du mot de passe : usage unique, valeur brute jamais stockée. */
-@Entity('jetons_reinitialisation')
-@Index('UQ_jetons_reinitialisation_empreinte', ['empreinteJeton'], {
+@Entity('password_reset_tokens')
+@Index('UQ_password_reset_tokens_token_hash', ['tokenHash'], {
   unique: true,
 })
-@Index('IDX_jetons_reinitialisation_utilisateur', ['utilisateurId'])
-export class JetonReinitialisation {
+@Index('IDX_password_reset_tokens_user', ['userId'])
+export class PasswordResetToken {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'utilisateur_id', type: 'uuid' })
-  utilisateurId: string;
+  @Column({ name: 'user_id', type: 'uuid' })
+  userId: string;
 
-  @Column({ name: 'empreinte_jeton' })
-  empreinteJeton: string;
+  @Column({ name: 'token_hash' })
+  tokenHash: string;
 
-  @Column({ name: 'expire_le', type: 'timestamptz' })
-  expireLe: Date;
+  @Column({ name: 'expires_at', type: 'timestamptz' })
+  expiresAt: Date;
 
-  @Column({ name: 'utilise_le', type: 'timestamptz', nullable: true })
-  utiliseLe: Date | null;
+  @Column({ name: 'used_at', type: 'timestamptz', nullable: true })
+  usedAt: Date | null;
 
-  @CreateDateColumn({ name: 'cree_le', type: 'timestamptz' })
-  creeLe: Date;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
 }

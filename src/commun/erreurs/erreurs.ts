@@ -1,9 +1,8 @@
-const CODE_VIOLATION_UNICITE = '23505';
+const UNIQUENESS_VIOLATION_CODE = '23505';
 
-export const estViolationUnicite = (erreur: unknown): boolean =>
-  (erreur as { driverError?: { code?: string } })?.driverError?.code ===
-  CODE_VIOLATION_UNICITE;
+export const isUniquenessViolation = (error: unknown): boolean =>
+  (error as { driverError?: { code?: string } })?.driverError?.code ===
+  UNIQUENESS_VIOLATION_CODE;
 
-export const contrainteViolee = (erreur: unknown): string | undefined =>
-  (erreur as { driverError?: { constraint?: string } })?.driverError
-    ?.constraint;
+export const violatedConstraint = (error: unknown): string | undefined =>
+  (error as { driverError?: { constraint?: string } })?.driverError?.constraint;

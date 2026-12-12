@@ -1,75 +1,140 @@
-name: CI / Deploy Coolify
+name: CI / CD
 
 on:
   push:
-    branches:
-      - develop
-      - master
+    branches: [develop]
   pull_request:
-    branches:
-      - develop
-      - master
+    branches: [develop]
 
 permissions:
   contents: read
 
+# Sur develop on ne coupe jamais un déploiement en cours.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}
 
+# Chaque job est limité au dépôt amsgproject/backend : les copies sur d'autres comptes ne lancent rien.
 jobs:
   quality:
-    name: Tests, lint, typecheck & build
+    name: Lint, typage, tests et build
+    if: github.repository == 'amsgproject/backend'
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - run: npm ci
+      - run: npm run lint:ci
+      - run: npx tsc --noEmit
+      - run: npm test -- --runInBand
+      - run: npm run test:e2e -- --runInBand
+      - run: npm run build
 
-      - name: Lint
-        run: npx eslint "src/**/*.ts" "test/**/*.ts"
+      - name: Audit des dépendances de production
+        run: npm audit --omit=dev --audit-level=critical
 
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Unit tests
-        run: npm test -- --runInBand
-
-      - name: End-to-end tests
-        run: npm run test:e2e -- --runInBand
-
-      - name: Build
-        run: npm run build
-
-  deploy:
-    name: Deploy production on Coolify
+  image:
+    name: Image Docker
+    if: github.repository == 'amsgproject/backend'
     runs-on: ubuntu-latest
     needs: quality
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    environment: production
-
+    # Sur une PR ou develop l'image est seulement construite (le Dockerfile est vérifié), pas publiée.
+    env:
+      PUBLIER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+      # Les secrets ne sont pas lisibles au niveau du workflow, seulement dans un job.
+      # Sans secret (simple construction), un nom local suffit.
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/time-tracker-api
     steps:
-      - name: Trigger Coolify deployment
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Connexion à Docker Hub
+        if: env.PUBLIER == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Étiquettes de l'image
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable=${{ env.PUBLIER == 'true' }}
+            type=sha,prefix=sha-,format=short
+
+      - name: Construction et publication
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ env.PUBLIER == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Déploiement sur Coolify
+    runs-on: ubuntu-latest
+    needs: image
+    if: github.repository == 'amsgproject/backend' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment: production
+    steps:
+      - name: Déclencher le déploiement
+        id: declencher
         env:
           COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           set -euo pipefail
-
           if [ -z "${COOLIFY_WEBHOOK}" ] || [ -z "${COOLIFY_TOKEN}" ]; then
-            echo "::error::Configure the COOLIFY_WEBHOOK and COOLIFY_TOKEN repository secrets."
+            echo "::error::Renseigner les secrets COOLIFY_WEBHOOK et COOLIFY_TOKEN."
             exit 1
           fi
+          reponse=$(curl --fail --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
+            "${COOLIFY_WEBHOOK}")
+          echo "${reponse}"
+          echo "deployment=$(echo "${reponse}" | jq -r '.deployments[0].deployment_uuid // empty')" >> "$GITHUB_OUTPUT"
 
-          curl --fail --silent --show-error \
-            --request POST "${COOLIFY_WEBHOOK}" \
-            --header "Authorization: Bearer ${COOLIFY_TOKEN}"
+      - name: Attendre la fin du déploiement
+        if: steps.declencher.outputs.deployment != ''
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          DEPLOIEMENT: ${{ steps.declencher.outputs.deployment }}
+        run: |
+          set -euo pipefail
+          base=$(echo "${COOLIFY_WEBHOOK}" | sed -E 's#(https?://[^/]+).*#\1#')
+          for i in $(seq 1 60); do
+            statut=$(curl --silent --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
+              "${base}/api/v1/deployments/${DEPLOIEMENT}" | jq -r '.status // "inconnu"')
+            echo "Statut : ${statut}"
+            case "${statut}" in
+              finished) exit 0 ;;
+              failed|cancelled*) echo "::error::Déploiement Coolify en échec (${statut})"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::warning::Fin du déploiement non confirmée après 10 minutes."
+
+      - name: Vérifier que l'API répond
+        if: vars.URL_SANTE != ''
+        env:
+          URL_SANTE: ${{ vars.URL_SANTE }}
+        run: |
+          for i in $(seq 1 12); do
+            curl --fail --silent --show-error "${URL_SANTE}" && exit 0
+            sleep 10
+          done
+          echo "::error::${URL_SANTE} ne répond pas après le déploiement."
+          exit 1

@@ -6,15 +6,15 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
-  CLE_PUBLIC,
-  CLE_SANS_CHANGEMENT_MOT_DE_PASSE,
+  PUBLIC_KEY,
+  WITHOUT_PASSWORD_CHANGE_KEY,
 } from '../commun/auth/decorateurs-acces';
 import { requeteDu } from '../commun/auth/utilisateur-authentifie';
-import { erreur } from '../commun/erreurs/catalogue-erreurs';
-import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
-import { JetonsService } from './jetons.service';
+import { error } from '../commun/erreurs/catalogue-erreurs';
+import { UsersService } from '../utilisateurs/utilisateurs.service';
+import { TokensService } from './jetons.service';
 
-const PREFIXE_BEARER = 'Bearer ';
+const BEARER_PREFIX = 'Bearer ';
 
 /**
  * Garde global : tout est fermé par défaut, sauf `@Public()`.
@@ -22,57 +22,55 @@ const PREFIXE_BEARER = 'Bearer ';
  * s'appliquent immédiatement, sans attendre l'expiration du jeton.
  */
 @Injectable()
-export class GardeAuthentification implements CanActivate {
-  private readonly journal = new Logger(GardeAuthentification.name);
+export class AuthenticationGuard implements CanActivate {
+  private readonly logger = new Logger(AuthenticationGuard.name);
 
   constructor(
-    private readonly reflecteur: Reflector,
-    private readonly jetons: JetonsService,
-    private readonly utilisateurs: UtilisateursService,
+    private readonly reflector: Reflector,
+    private readonly tokens: TokensService,
+    private readonly users: UsersService,
   ) {}
 
-  async canActivate(contexte: ExecutionContext): Promise<boolean> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     // Seules les opérations GraphQL portent des données : les routes HTTP restantes sont des sondes.
-    if (contexte.getType<string>() !== 'graphql') return true;
+    if (context.getType<string>() !== 'graphql') return true;
 
-    const cibles = [contexte.getHandler(), contexte.getClass()];
-    if (this.reflecteur.getAllAndOverride<boolean>(CLE_PUBLIC, cibles))
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, targets))
       return true;
 
-    const requete = requeteDu(contexte);
-    const jeton = this.extraireJeton(requete.headers?.authorization);
-    const verifie = jeton ? await this.jetons.verifierAcces(jeton) : null;
-    if (!verifie) throw erreur('NON_AUTHENTIFIE');
+    const requete = requeteDu(context);
+    const token = this.extractToken(requete.headers?.authorization);
+    const verified = token ? await this.tokens.verifyAccess(token) : null;
+    if (!verified) throw error('NOT_AUTHENTICATED');
 
-    const utilisateur = await this.utilisateurs.trouverActif(
-      verifie.utilisateurId,
-    );
-    const coupeLe = utilisateur?.sessionsValidesDepuis;
+    const user = await this.users.findActive(verified.userId);
+    const cutoffAt = user?.sessionsValidSince;
     if (
-      !utilisateur ||
-      (coupeLe && verifie.emisLe < Math.floor(coupeLe.getTime() / 1000))
+      !user ||
+      (cutoffAt && verified.issuedAt < Math.floor(cutoffAt.getTime() / 1000))
     ) {
-      throw erreur('NON_AUTHENTIFIE');
+      throw error('NOT_AUTHENTICATED');
     }
 
-    const autoriseSansChangement = this.reflecteur.getAllAndOverride<boolean>(
-      CLE_SANS_CHANGEMENT_MOT_DE_PASSE,
-      cibles,
+    const allowedWithoutChange = this.reflector.getAllAndOverride<boolean>(
+      WITHOUT_PASSWORD_CHANGE_KEY,
+      targets,
     );
-    if (utilisateur.doitChangerMotDePasse && !autoriseSansChangement) {
-      this.journal.warn(
-        `[canActivate] utilisateur ${utilisateur.id} doit changer son mot de passe`,
+    if (user.mustChangePassword && !allowedWithoutChange) {
+      this.logger.warn(
+        `[canActivate] utilisateur ${user.id} doit changer son mot de passe`,
       );
-      throw erreur('CHANGEMENT_MOT_DE_PASSE_REQUIS');
+      throw error('PASSWORD_CHANGE_REQUIRED');
     }
 
-    requete.utilisateur = { id: utilisateur.id, role: utilisateur.role };
+    requete.user = { id: user.id, role: user.role };
     return true;
   }
 
-  private extraireJeton(entete: string | undefined): string | null {
-    return entete?.startsWith(PREFIXE_BEARER)
-      ? entete.slice(PREFIXE_BEARER.length).trim() || null
+  private extractToken(header: string | undefined): string | null {
+    return header?.startsWith(BEARER_PREFIX)
+      ? header.slice(BEARER_PREFIX.length).trim() || null
       : null;
   }
 }
