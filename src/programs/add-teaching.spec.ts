@@ -69,7 +69,7 @@ describe('AddTeaching', () => {
 
     await new ExpectedErrorAssertion(() =>
       addTeaching.execute(program.toView().id, 'MATH-101', 30),
-    ).throwsCatalogError('MATIERE_DEJA_DANS_PROGRAMME', 409);
+    ).throwsCatalogError('COURSE_ALREADY_IN_PROGRAM', 409);
 
     expect(
       (await getProgram.execute(program.toView().id)).toView().teachings,
@@ -94,7 +94,7 @@ describe('AddTeaching', () => {
 
     await new ExpectedErrorAssertion(() =>
       addTeaching.execute(program.toView().id, 'MATH-101', 0),
-    ).throwsCatalogError('VOLUME_HORAIRE_INVALIDE', 400);
+    ).throwsCatalogError('ANNUAL_HOURS_INVALID', 400);
 
     expect(
       (await getProgram.execute(program.toView().id)).toView().teachings,
@@ -119,7 +119,7 @@ describe('AddTeaching', () => {
 
     await new ExpectedErrorAssertion(() =>
       addTeaching.execute(program.toView().id, 'INCONNU-999', 20),
-    ).throwsCatalogError('MATIERE_INTROUVABLE', 404);
+    ).throwsCatalogError('COURSE_NOT_FOUND', 404);
 
     expect(
       (await getProgram.execute(program.toView().id)).toView().teachings,
@@ -144,7 +144,7 @@ describe('AddTeaching', () => {
 
     await new ExpectedErrorAssertion(() =>
       addTeaching.execute('program-999', 'MATH-101', 40),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     expect(
       (await listPrograms.execute()).map((program) => program.toView()),

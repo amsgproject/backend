@@ -427,7 +427,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
         Role.MANAGER,
       );
       expect(duplicateAssign.errors?.[0].extensions.code).toBe(
-        'CLASSE_A_DEJA_UN_PROGRAMME',
+        'CLASS_ALREADY_HAS_PROGRAM',
       );
 
       harness.getProgramCounter.resetCount();
@@ -479,7 +479,7 @@ describe('SchoolClasses & Program Assignment GraphQL (e2e)', () => {
         Role.MANAGER,
       );
       expect(unassignedAgain.errors?.[0].extensions.code).toBe(
-        'CLASSE_SANS_PROGRAMME',
+        'CLASS_WITHOUT_PROGRAM',
       );
 
       await harness.graphql(

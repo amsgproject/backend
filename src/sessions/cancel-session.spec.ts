@@ -93,7 +93,7 @@ describe('CancelSession', () => {
     });
   });
 
-  it("S25 [SEAN-CYCL-002-v1] : Tenter d'annuler une séance inexistante ou déjà annulée est rejeté avec SEANCE_INTROUVABLE", async () => {
+  it("S25 [SEAN-CYCL-002-v1] : Tenter d'annuler une séance inexistante ou déjà annulée est rejeté avec TEACHING_SESSION_NOT_FOUND", async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -123,10 +123,10 @@ describe('CancelSession', () => {
 
     await new ExpectedErrorAssertion(() =>
       cancelSession.execute('session-999'),
-    ).throwsCatalogError('SEANCE_INTROUVABLE', 404);
+    ).throwsCatalogError('TEACHING_SESSION_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       cancelSession.execute(toCancel.toView().id),
-    ).throwsCatalogError('SEANCE_INTROUVABLE', 404);
+    ).throwsCatalogError('TEACHING_SESSION_NOT_FOUND', 404);
   });
 });

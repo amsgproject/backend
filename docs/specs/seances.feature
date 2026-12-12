@@ -24,7 +24,7 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Quand je consulte l'ensemble des séances de "4ème A"
     Alors les séances de "4ème A" sont restituées dans l'ordre chronologique du "2026-10-12" à "08:00" puis du "2026-10-15" à "14:00"
     Et quand je tente de consulter l'ensemble des séances d'une classe inconnue ou de "4ème Z"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-CONS-003-v1] Consulter uniquement les séances programmées pour un enseignement donné du programme d'une classe
@@ -34,9 +34,9 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Et une classe active "4ème C" sans programme attribué
     Quand je consulte les séances d'"Anglais" de "4ème A"
     Alors seules les deux séances d'"Anglais" de "4ème A" sont retournées
-    Et toute demande de séances par enseignement pour une classe inconnue est rejetée avec "CLASSE_INTROUVABLE"
-    Et toute demande de séances par enseignement pour "4ème C" est rejetée avec "CLASSE_SANS_PROGRAMME"
-    Et toute demande de séances pour une matière "Philosophie" absente du programme de "4ème A" est rejetée avec "MATIERE_ABSENTE_DU_PROGRAMME"
+    Et toute demande de séances par enseignement pour une classe inconnue est rejetée avec "CLASS_NOT_FOUND"
+    Et toute demande de séances par enseignement pour "4ème C" est rejetée avec "CLASS_WITHOUT_PROGRAM"
+    Et toute demande de séances pour une matière "Philosophie" absente du programme de "4ème A" est rejetée avec "COURSE_NOT_IN_PROGRAM"
 
   # ---------------------------------------------------------------------------
   # 2. Programmation & règles de validité
@@ -67,43 +67,43 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
   Scénario: [SEAN-PROG-004-v1] Rejeter la programmation d'une séance sur une classe inexistante ou supprimée
     Étant donné une classe "4ème Z" supprimée qui suivait un programme comportant "Anglais"
     Quand je tente de programmer une séance d'"Anglais" le "2026-10-12" à "08:00" pour une classe inconnue ou pour "4ème Z"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-005-v1] Rejeter la programmation d'une séance sur une classe active qui ne suit aucun programme
     Étant donné une classe active "4ème C" sans aucun programme attribué
     Quand je tente de programmer une séance d'"Anglais" pour "4ème C" le "2026-10-12" à "08:00"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_SANS_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_WITHOUT_PROGRAM"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-006-v1] Rejeter la programmation d'une séance pour une matière absente du programme suivi par la classe
     Étant donné une classe active "4ème A" suivant un programme qui contient uniquement "Anglais"
     Quand je tente de programmer une séance d'"Espagnol" pour "4ème A" le "2026-10-12" à "08:00"
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_ABSENTE_DU_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_NOT_IN_PROGRAM"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-007-v1] Rejeter la programmation d'une séance dont la date calendaire est invalide
     Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures)
     Quand je tente de programmer une séance d'"Anglais" pour "4ème A" à une date inexistante "2026-02-30" ou mal formée "12/10/2026" à "08:00"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_DATE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_DATE_INVALID"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-008-v1] Rejeter la programmation d'une séance dont l'heure de début est invalide
     Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures)
     Quand je tente de programmer une séance d'"Anglais" pour "4ème A" le "2026-10-12" avec une heure de début invalide telle que "24:00", "25:30" ou "08:60"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_HEURE_DEBUT_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_START_TIME_INVALID"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-009-v1] Rejeter la programmation d'une séance dont la durée est inférieure à 120 minutes ou non entière
     Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures)
     Quand je tente de programmer une séance d'"Anglais" pour "4ème A" le "2026-10-12" à "08:00" avec une durée de 119 minutes, 60 minutes, 0 minute ou 120,5 minutes
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_DUREE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_DURATION_INVALID"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-010-v1] Exiger qu'une séance se termine dans la même journée au plus tard à 24:00
     Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures)
     Quand je tente de programmer une séance d'"Anglais" pour "4ème A" le "2026-10-12" à "22:01" pour 120 minutes
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_DEBORDEMENT_JOUR"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_EXCEEDS_DAY"
     Et quand je programme une séance d'"Anglais" pour "4ème A" le "2026-10-12" à "22:00" pour 120 minutes
     Alors la séance se terminant exactement à "24:00" est acceptée
 
@@ -112,7 +112,7 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Étant donné une classe active "4ème A" suivant un programme comportant "Anglais" (20 heures) et "Mathématiques" (20 heures)
     Et une séance d'"Anglais" déjà programmée pour "4ème A" le "2026-10-12" de "09:00" à "11:00"
     Quand je tente de programmer pour "4ème A" le "2026-10-12" une séance de "Mathématiques" débutant à "09:00", à "10:00" ou à "08:00" pour 120 minutes
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_CHEVAUCHEMENT_HORAIRE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_OVERLAP"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-012-v1] Autoriser les séances consécutives le même jour dans une même classe ainsi que les créneaux simultanés entre classes distinctes
@@ -126,9 +126,9 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
   Scénario: [SEAN-PROG-013-v1] Rejeter dès la première séance une durée dépassant le volume horaire annuel de l'enseignement
     Étant donné une classe active "4ème A" suivant un programme comportant "Initiation Civique" (1 heure annuelle, soit 60 minutes) et "Atelier Lecture" (2 heures annuelles, soit 120 minutes)
     Quand je tente de programmer une première séance d'"Initiation Civique" de 120 minutes pour "4ème A" le "2026-10-12" à "08:00"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_VOLUME_HORAIRE_DEPASSE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_HOURS_EXCEEDED"
     Et quand je tente de programmer une première séance d'"Atelier Lecture" de 121 minutes pour "4ème A" le "2026-10-12" à "08:00"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_VOLUME_HORAIRE_DEPASSE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_HOURS_EXCEEDED"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-014-v1] Autoriser le cumul de séances jusqu'à épuisement exact du volume annuel puis rejeter tout dépassement
@@ -137,7 +137,7 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Quand je programme une deuxième séance d'"Histoire" de 120 minutes pour "4ème A" le "2026-10-19" à "08:00"
     Alors la deuxième séance est acceptée et porte le cumul programmé à 240 minutes sur 240
     Et quand je tente de programmer une troisième séance d'"Histoire" de 120 minutes pour "4ème A" le "2026-10-26" à "08:00"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_VOLUME_HORAIRE_DEPASSE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_HOURS_EXCEEDED"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-PROG-015-v1] Isoler strictement le plafond du volume horaire entre enseignements d'une même classe et entre classes partageant le même programme
@@ -177,15 +177,15 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
   Scénario: [SEAN-SUIV-004-v1] Rejeter la consultation du bilan horaire pour une classe introuvable ou une classe sans programme attribué
     Étant donné une classe "4ème Z" supprimée et une classe active "4ème C" sans programme attribué
     Quand je tente de consulter le bilan horaire pour une classe inconnue ou pour "4ème Z"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
     Et quand je tente de consulter le bilan horaire pour "4ème C"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_SANS_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_WITHOUT_PROGRAM"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-SUIV-005-v1] Rejeter la consultation du bilan horaire d'une matière absente du programme de la classe
     Étant donné une classe active "4ème A" suivant un programme qui contient uniquement "Anglais"
     Quand je tente de consulter le bilan horaire de "Physique-Chimie" pour "4ème A"
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_ABSENTE_DU_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_NOT_IN_PROGRAM"
 
   # ---------------------------------------------------------------------------
   # 4. Cycle de vie : annulation et modification
@@ -205,9 +205,9 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Étant donné une classe active "4ème A" ayant une séance déjà annulée
     Et une autre classe active "4ème B" ayant une séance active
     Quand je tente d'annuler pour "4ème A" une séance inconnue, la séance déjà annulée ou la séance appartenant à "4ème B"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_NOT_FOUND"
     Et quand je tente d'annuler une séance sur une classe inconnue ou supprimée
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
 
   @actif @adr:ADR-0006-v1
   Scénario: [SEAN-CYCL-003-v1] Modifier la date ou l'horaire d'une séance sans redéfinir sa durée conserve sa durée actuelle et exclut toute auto-collision
@@ -230,13 +230,13 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
   Scénario: [SEAN-CYCL-005-v1] Rejeter toute modification violant les règles intrinsèques de date, d'heure de début, de durée minimale ou de fin dans la journée
     Étant donné une classe active "4ème A" ayant une séance d'"Anglais" programmée le "2026-10-12" de "08:00" à "10:00" (120 minutes)
     Quand je tente de modifier cette séance avec une date invalide "2026-02-30"
-    Alors l'opération est rejetée avec "SEANCE_DATE_INVALIDE"
+    Alors l'opération est rejetée avec "TEACHING_SESSION_DATE_INVALID"
     Et quand je tente de modifier cette séance avec une heure de début invalide "25:00"
-    Alors l'opération est rejetée avec "SEANCE_HEURE_DEBUT_INVALIDE"
+    Alors l'opération est rejetée avec "TEACHING_SESSION_START_TIME_INVALID"
     Et quand je tente de modifier cette séance avec une durée de 90 minutes
-    Alors l'opération est rejetée avec "SEANCE_DUREE_INVALIDE"
+    Alors l'opération est rejetée avec "TEACHING_SESSION_DURATION_INVALID"
     Et quand je tente de modifier cette séance avec une heure de début à "22:30" pour 120 minutes
-    Alors l'opération est rejetée avec "SEANCE_DEBORDEMENT_JOUR"
+    Alors l'opération est rejetée avec "TEACHING_SESSION_EXCEEDS_DAY"
     Et la séance initiale du "2026-10-12" de "08:00" à "10:00" demeure inchangée
 
   @actif @adr:ADR-0006-v1
@@ -246,9 +246,9 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Et une séance d'"Anglais" de 120 minutes programmée le "2026-10-12" de "10:00" à "12:00"
     Et une seconde séance d'"Histoire" de 120 minutes programmée le "2026-10-19" de "08:00" à "10:00"
     Quand je tente de décaler la première séance d'"Histoire" le "2026-10-12" à "09:00"
-    Alors l'opération est rejetée avec "SEANCE_CHEVAUCHEMENT_HORAIRE"
+    Alors l'opération est rejetée avec "TEACHING_SESSION_OVERLAP"
     Et quand je tente d'allonger la seconde séance d'"Histoire" du "2026-10-19" à 200 minutes (soit un cumul de 320 minutes pour 300 prévues)
-    Alors l'opération est rejetée avec "SEANCE_VOLUME_HORAIRE_DEPASSE"
+    Alors l'opération est rejetée avec "TEACHING_SESSION_HOURS_EXCEEDED"
     Et les séances initiales demeurent inchangées
 
   @actif @adr:ADR-0006-v1
@@ -256,6 +256,6 @@ Fonctionnalité: Programmation, consultation, suivi du bilan horaire et cycle de
     Étant donné une classe active "4ème A" ayant une séance déjà annulée
     Et une autre classe active "4ème B" ayant une séance active
     Quand je tente de modifier pour "4ème A" une séance inconnue, la séance déjà annulée ou la séance appartenant à "4ème B"
-    Alors l'opération est rejetée avec l'erreur explicite "SEANCE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "TEACHING_SESSION_NOT_FOUND"
     Et quand je tente de modifier une séance sur une classe inconnue ou supprimée
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"

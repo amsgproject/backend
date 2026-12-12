@@ -24,21 +24,21 @@ WEAK_PASSWORD;400;Le mot de passe ne respecte pas les règles de sécurité;nouv
 OLD_PASSWORD_INCORRECT;400;L'ancien mot de passe est incorrect;nouveau
 INVALID_RESET_TOKEN;400;Ce lien de réinitialisation est invalide ou expiré;nouveau
 TOO_MANY_REQUESTS;429;Trop de tentatives, réessayez dans quelques instants;nouveau
-LIBELLE_PROGRAMME_INVALIDE;400;Le libellé du programme ne peut pas être vide;nouveau
-PROGRAMME_INTROUVABLE;404;Programme introuvable;nouveau
-VOLUME_HORAIRE_INVALIDE;400;Le volume horaire annuel doit être un entier strictement positif;nouveau
-MATIERE_DEJA_DANS_PROGRAMME;409;Cette matière est déjà associée à ce programme;nouveau
-MATIERE_INTROUVABLE;404;Matière introuvable;nouveau
-MATIERE_ABSENTE_DU_PROGRAMME;404;Cette matière n'est pas associée à ce programme;nouveau
-CLASSE_NOM_INVALIDE;400;Le nom de la classe ne peut pas être vide;nouveau
-CLASSE_NOM_DEJA_UTILISE;409;Une classe avec ce nom existe déjà;nouveau
-CLASSE_INTROUVABLE;404;Classe introuvable;nouveau
-CLASSE_A_DEJA_UN_PROGRAMME;409;Cette classe suit déjà un programme;nouveau
-CLASSE_SANS_PROGRAMME;409;Cette classe n'a aucun programme attribué;nouveau
-SEANCE_DATE_INVALIDE;400;La date de la séance est invalide;nouveau
-SEANCE_HEURE_DEBUT_INVALIDE;400;L'heure de début de la séance est invalide;nouveau
-SEANCE_DUREE_INVALIDE;400;La durée de la séance doit être un nombre entier de minutes supérieur ou égal à 120;nouveau
-SEANCE_DEBORDEMENT_JOUR;400;La séance doit se terminer dans la même journée;nouveau
-SEANCE_VOLUME_HORAIRE_DEPASSE;409;La durée des séances dépasse le volume horaire prévu pour cet enseignement;nouveau
-SEANCE_CHEVAUCHEMENT_HORAIRE;409;Cette séance chevauche une autre séance déjà programmée pour cette classe;nouveau
-SEANCE_INTROUVABLE;404;Séance introuvable;nouveau
+PROGRAM_TITLE_INVALID;400;Le libellé du programme ne peut pas être vide;nouveau
+PROGRAM_NOT_FOUND;404;Programme introuvable;nouveau
+ANNUAL_HOURS_INVALID;400;Le volume horaire annuel doit être un entier strictement positif;nouveau
+COURSE_ALREADY_IN_PROGRAM;409;Cette matière est déjà associée à ce programme;nouveau
+COURSE_NOT_FOUND;404;Matière introuvable;nouveau
+COURSE_NOT_IN_PROGRAM;404;Cette matière n'est pas associée à ce programme;nouveau
+CLASS_NAME_INVALID;400;Le nom de la classe ne peut pas être vide;nouveau
+CLASS_NAME_ALREADY_USED;409;Une classe avec ce nom existe déjà;nouveau
+CLASS_NOT_FOUND;404;Classe introuvable;nouveau
+CLASS_ALREADY_HAS_PROGRAM;409;Cette classe suit déjà un programme;nouveau
+CLASS_WITHOUT_PROGRAM;409;Cette classe n'a aucun programme attribué;nouveau
+TEACHING_SESSION_DATE_INVALID;400;La date de la séance est invalide;nouveau
+TEACHING_SESSION_START_TIME_INVALID;400;L'heure de début de la séance est invalide;nouveau
+TEACHING_SESSION_DURATION_INVALID;400;La durée de la séance doit être un nombre entier de minutes supérieur ou égal à 120;nouveau
+TEACHING_SESSION_EXCEEDS_DAY;400;La séance doit se terminer dans la même journée;nouveau
+TEACHING_SESSION_HOURS_EXCEEDED;409;La durée des séances dépasse le volume horaire prévu pour cet enseignement;nouveau
+TEACHING_SESSION_OVERLAP;409;Cette séance chevauche une autre séance déjà programmée pour cette classe;nouveau
+TEACHING_SESSION_NOT_FOUND;404;Séance introuvable;nouveau

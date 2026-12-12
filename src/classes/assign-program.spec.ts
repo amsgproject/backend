@@ -124,10 +124,10 @@ describe('AssignProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute(fourthA.toView().id, 'program-2'),
-    ).throwsCatalogError('CLASSE_A_DEJA_UN_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_ALREADY_HAS_PROGRAM', 409);
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute(fourthA.toView().id, 'program-1'),
-    ).throwsCatalogError('CLASSE_A_DEJA_UN_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_ALREADY_HAS_PROGRAM', 409);
 
     expect(
       (await getClassProgram.execute(fourthA.toView().id)).fold(
@@ -155,7 +155,7 @@ describe('AssignProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute(fourthA.toView().id, 'program-999'),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     expect(
       (await getClassProgram.execute(fourthA.toView().id)).fold(
@@ -184,9 +184,9 @@ describe('AssignProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute('class-999', 'program-1'),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute(deleted.toView().id, 'program-1'),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
   });
 });

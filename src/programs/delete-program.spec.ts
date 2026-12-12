@@ -40,7 +40,7 @@ describe('DeleteProgram', () => {
     ).toEqual([second.toView()]);
     await new ExpectedErrorAssertion(() =>
       getProgram.execute(first.toView().id),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
   });
 
   it('P31 : Supprimer un programme inexistant est rejeté avec une erreur explicite, sans affecter les programmes existants', async () => {
@@ -60,7 +60,7 @@ describe('DeleteProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       deleteProgram.execute('program-999'),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     expect(
       (await listPrograms.execute()).map((program) => program.toView()),

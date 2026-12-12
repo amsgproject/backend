@@ -207,7 +207,7 @@ describe('UpdateSession', () => {
         '08:00',
         new KeepSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_DATE_INVALIDE', 400);
+    ).throwsCatalogError('TEACHING_SESSION_DATE_INVALID', 400);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -216,7 +216,7 @@ describe('UpdateSession', () => {
         '25:00',
         new KeepSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_HEURE_DEBUT_INVALIDE', 400);
+    ).throwsCatalogError('TEACHING_SESSION_START_TIME_INVALID', 400);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -225,7 +225,7 @@ describe('UpdateSession', () => {
         '08:00',
         new ReplaceSessionDuration(90),
       ),
-    ).throwsCatalogError('SEANCE_DUREE_INVALIDE', 400);
+    ).throwsCatalogError('TEACHING_SESSION_DURATION_INVALID', 400);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -234,7 +234,7 @@ describe('UpdateSession', () => {
         '22:30',
         new KeepSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_DEBORDEMENT_JOUR', 400);
+    ).throwsCatalogError('TEACHING_SESSION_EXCEEDS_DAY', 400);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -243,7 +243,7 @@ describe('UpdateSession', () => {
         '08:00',
         new ReplaceSessionDuration(150),
       ),
-    ).throwsCatalogError('SEANCE_VOLUME_HORAIRE_DEPASSE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_HOURS_EXCEEDED', 409);
 
     const page = await listClassSessions.execute('4eme-A', 1, 20);
     expect(page.elements[1].toView()).toEqual({
@@ -256,7 +256,7 @@ describe('UpdateSession', () => {
     });
   });
 
-  it("S29 [SEAN-CYCL-006-v1] : Tenter de déplacer ou d'allonger une séance sur un créneau chevauchant une autre séance active de la même classe est rejeté avec SEANCE_CHEVAUCHEMENT_HORAIRE et conserve son créneau antérieur", async () => {
+  it("S29 [SEAN-CYCL-006-v1] : Tenter de déplacer ou d'allonger une séance sur un créneau chevauchant une autre séance active de la même classe est rejeté avec TEACHING_SESSION_OVERLAP et conserve son créneau antérieur", async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -293,7 +293,7 @@ describe('UpdateSession', () => {
         '09:00',
         new KeepSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_CHEVAUCHEMENT_HORAIRE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_OVERLAP', 409);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -302,7 +302,7 @@ describe('UpdateSession', () => {
         '08:00',
         new ReplaceSessionDuration(150),
       ),
-    ).throwsCatalogError('SEANCE_CHEVAUCHEMENT_HORAIRE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_OVERLAP', 409);
 
     const page = await listClassSessions.execute('4eme-A', 1, 20);
     expect(page.elements[1].toView()).toEqual({
@@ -315,7 +315,7 @@ describe('UpdateSession', () => {
     });
   });
 
-  it('S30 [SEAN-CYCL-007-v1] : Tenter de modifier une séance inexistante ou déjà annulée est rejeté avec SEANCE_INTROUVABLE', async () => {
+  it('S30 [SEAN-CYCL-007-v1] : Tenter de modifier une séance inexistante ou déjà annulée est rejeté avec TEACHING_SESSION_NOT_FOUND', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -352,7 +352,7 @@ describe('UpdateSession', () => {
         '08:00',
         new KeepSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_INTROUVABLE', 404);
+    ).throwsCatalogError('TEACHING_SESSION_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -361,6 +361,6 @@ describe('UpdateSession', () => {
         '08:00',
         new KeepSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_INTROUVABLE', 404);
+    ).throwsCatalogError('TEACHING_SESSION_NOT_FOUND', 404);
   });
 });

@@ -107,11 +107,11 @@ describe('CreateProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       createProgram.execute('', new NoDescription(), []),
-    ).throwsCatalogError('LIBELLE_PROGRAMME_INVALIDE', 400);
+    ).throwsCatalogError('PROGRAM_TITLE_INVALID', 400);
 
     await new ExpectedErrorAssertion(() =>
       createProgram.execute('   ', new NoDescription(), []),
-    ).throwsCatalogError('LIBELLE_PROGRAMME_INVALIDE', 400);
+    ).throwsCatalogError('PROGRAM_TITLE_INVALID', 400);
 
     expect(await listPrograms.execute()).toEqual([]);
   });
@@ -186,7 +186,7 @@ describe('CreateProgram', () => {
         { courseId: 'MATH-101', annualHours: 60 },
         { courseId: 'EPS-101', annualHours: 0 },
       ]),
-    ).throwsCatalogError('VOLUME_HORAIRE_INVALIDE', 400);
+    ).throwsCatalogError('ANNUAL_HOURS_INVALID', 400);
 
     expect(await listPrograms.execute()).toEqual([]);
   });
@@ -204,7 +204,7 @@ describe('CreateProgram', () => {
       createProgram.execute('Licence 1', new NoDescription(), [
         { courseId: 'MATH-101', annualHours: -5 },
       ]),
-    ).throwsCatalogError('VOLUME_HORAIRE_INVALIDE', 400);
+    ).throwsCatalogError('ANNUAL_HOURS_INVALID', 400);
 
     expect(await listPrograms.execute()).toEqual([]);
   });
@@ -222,7 +222,7 @@ describe('CreateProgram', () => {
       createProgram.execute('Licence 1', new NoDescription(), [
         { courseId: 'MATH-101', annualHours: 12.5 },
       ]),
-    ).throwsCatalogError('VOLUME_HORAIRE_INVALIDE', 400);
+    ).throwsCatalogError('ANNUAL_HOURS_INVALID', 400);
 
     expect(await listPrograms.execute()).toEqual([]);
   });
@@ -241,7 +241,7 @@ describe('CreateProgram', () => {
         { courseId: 'MATH-101', annualHours: 60 },
         { courseId: 'MATH-101', annualHours: 30 },
       ]),
-    ).throwsCatalogError('MATIERE_DEJA_DANS_PROGRAMME', 409);
+    ).throwsCatalogError('COURSE_ALREADY_IN_PROGRAM', 409);
 
     expect(await listPrograms.execute()).toEqual([]);
   });
@@ -260,7 +260,7 @@ describe('CreateProgram', () => {
         { courseId: 'MATH-101', annualHours: 60 },
         { courseId: 'INCONNU-999', annualHours: 20 },
       ]),
-    ).throwsCatalogError('MATIERE_INTROUVABLE', 404);
+    ).throwsCatalogError('COURSE_NOT_FOUND', 404);
 
     expect(await listPrograms.execute()).toEqual([]);
     const validAfterRejection = await createProgram.execute(

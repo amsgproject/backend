@@ -26,7 +26,7 @@ export class ModuleClassTeachingCatalog implements ClassTeachingCatalog {
     const schoolClass = await this.getSchoolClass.execute(classId);
     const programId = schoolClass.toView().assignedProgram.fold<string>(
       () => {
-        throw error('CLASSE_SANS_PROGRAMME');
+        throw error('CLASS_WITHOUT_PROGRAM');
       },
       (assignedProgramId) => assignedProgramId,
     );
@@ -35,7 +35,7 @@ export class ModuleClassTeachingCatalog implements ClassTeachingCatalog {
       .toView()
       .teachings.filter((teaching) => teaching.courseId === courseId);
     if (matching.length === 0) {
-      throw error('MATIERE_ABSENTE_DU_PROGRAMME');
+      throw error('COURSE_NOT_IN_PROGRAM');
     }
     return matching[0].annualHours * MINUTES_PER_HOUR;
   }

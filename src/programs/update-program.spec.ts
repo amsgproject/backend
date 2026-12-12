@@ -63,11 +63,11 @@ describe('UpdateProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       updateProgram.execute(programId, '', new NoDescription()),
-    ).throwsCatalogError('LIBELLE_PROGRAMME_INVALIDE', 400);
+    ).throwsCatalogError('PROGRAM_TITLE_INVALID', 400);
 
     await new ExpectedErrorAssertion(() =>
       updateProgram.execute(programId, '   ', new NoDescription()),
-    ).throwsCatalogError('LIBELLE_PROGRAMME_INVALIDE', 400);
+    ).throwsCatalogError('PROGRAM_TITLE_INVALID', 400);
 
     const unchanged = (await getProgram.execute(programId)).toView();
     expect(unchanged.title).toBe('Master 1 IA');
@@ -91,7 +91,7 @@ describe('UpdateProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       updateProgram.execute('program-999', 'Master 2 IA', new NoDescription()),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     expect(
       (await listPrograms.execute()).map((program) => program.toView()),

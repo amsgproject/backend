@@ -46,7 +46,7 @@ export class Program {
   ) {
     const trimmedTitle = title.trim();
     if (trimmedTitle.length === 0) {
-      throw error('LIBELLE_PROGRAMME_INVALIDE');
+      throw error('PROGRAM_TITLE_INVALID');
     }
 
     this.id = id;

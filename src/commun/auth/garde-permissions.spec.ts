@@ -29,7 +29,7 @@ describe('PermissionsGuard', () => {
   });
 
   it('laisse passer quand le rôle a le droit', () => {
-    const guard = create({ action: 'create', subject: 'Cours' });
+    const guard = create({ action: 'create', subject: 'Course' });
 
     expect(guard.canActivate(context(Role.MANAGER))).toBe(true);
   });
@@ -43,7 +43,7 @@ describe('PermissionsGuard', () => {
   });
 
   it('refuse sans utilisateur authentifié', () => {
-    const guard = create({ action: 'read', subject: 'Cours' });
+    const guard = create({ action: 'read', subject: 'Course' });
 
     expect(() => guard.canActivate(context())).toThrow(
       expect.objectContaining({ status: 401 }),

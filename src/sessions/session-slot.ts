@@ -22,33 +22,33 @@ export class SessionSlot {
 
   constructor(date: string, startTime: string, durationMinutes: number) {
     if (!ISO_DATE_PATTERN.test(date)) {
-      throw error('SEANCE_DATE_INVALIDE');
+      throw error('TEACHING_SESSION_DATE_INVALID');
     }
     const [year, month, day] = date.split('-').map((part) => Number(part));
     const parsedDate = new Date(Date.UTC(year, month - 1, day));
     if (parsedDate.getUTCMonth() !== month - 1) {
-      throw error('SEANCE_DATE_INVALIDE');
+      throw error('TEACHING_SESSION_DATE_INVALID');
     }
 
     if (!TIME_24H_PATTERN.test(startTime)) {
-      throw error('SEANCE_HEURE_DEBUT_INVALIDE');
+      throw error('TEACHING_SESSION_START_TIME_INVALID');
     }
     const [hours, minutes] = startTime.split(':').map((part) => Number(part));
     if (hours > 23 || minutes > 59) {
-      throw error('SEANCE_HEURE_DEBUT_INVALIDE');
+      throw error('TEACHING_SESSION_START_TIME_INVALID');
     }
 
     if (
       !Number.isInteger(durationMinutes) ||
       durationMinutes < MINIMUM_DURATION_MINUTES
     ) {
-      throw error('SEANCE_DUREE_INVALIDE');
+      throw error('TEACHING_SESSION_DURATION_INVALID');
     }
 
     const startMinutes = hours * MINUTES_PER_HOUR + minutes;
     const endMinutes = startMinutes + durationMinutes;
     if (endMinutes > MINUTES_PER_DAY) {
-      throw error('SEANCE_DEBORDEMENT_JOUR');
+      throw error('TEACHING_SESSION_EXCEEDS_DAY');
     }
 
     this.date = date;

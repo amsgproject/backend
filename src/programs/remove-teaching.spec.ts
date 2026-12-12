@@ -58,7 +58,7 @@ describe('RemoveTeaching', () => {
 
     await new ExpectedErrorAssertion(() =>
       removeTeaching.execute(program.toView().id, 'EPS-101'),
-    ).throwsCatalogError('MATIERE_ABSENTE_DU_PROGRAMME', 404);
+    ).throwsCatalogError('COURSE_NOT_IN_PROGRAM', 404);
 
     expect(
       (await getProgram.execute(program.toView().id)).toView().teachings,
@@ -82,7 +82,7 @@ describe('RemoveTeaching', () => {
 
     await new ExpectedErrorAssertion(() =>
       removeTeaching.execute('program-999', 'MATH-101'),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     expect(
       (await listPrograms.execute()).map((program) => program.toView()),

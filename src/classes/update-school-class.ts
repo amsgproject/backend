@@ -13,7 +13,7 @@ export class UpdateSchoolClass {
     const existing = await this.classes.getById(id);
     const updated = existing.updateDetails(name, description);
     if (await this.classes.existsByNameExcludingId(updated.toView().name, id)) {
-      throw error('CLASSE_NOM_DEJA_UTILISE');
+      throw error('CLASS_NAME_ALREADY_USED');
     }
     await this.classes.save(updated);
     return updated;

@@ -395,9 +395,7 @@ describe('Programs GraphQL (e2e)', () => {
         { id: 'program-1' },
         Role.ADMIN,
       );
-      expect(afterDelete.errors?.[0].extensions.code).toBe(
-        'PROGRAMME_INTROUVABLE',
-      );
+      expect(afterDelete.errors?.[0].extensions.code).toBe('PROGRAM_NOT_FOUND');
     } finally {
       await harness.close();
     }
@@ -432,7 +430,7 @@ describe('Programs GraphQL (e2e)', () => {
         Role.ADMIN,
       );
       expect(duplicate.errors?.[0].extensions.code).toBe(
-        'MATIERE_DEJA_DANS_PROGRAMME',
+        'COURSE_ALREADY_IN_PROGRAM',
       );
 
       const unknownCourse = await harness.graphql(
@@ -446,7 +444,7 @@ describe('Programs GraphQL (e2e)', () => {
         Role.ADMIN,
       );
       expect(unknownCourse.errors?.[0].extensions.code).toBe(
-        'MATIERE_INTROUVABLE',
+        'COURSE_NOT_FOUND',
       );
     } finally {
       await harness.close();

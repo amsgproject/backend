@@ -44,7 +44,7 @@ export class SessionResolver {
     private readonly getSchoolClass: GetSchoolClass,
   ) {}
 
-  @Can('read', 'Seance')
+  @Can('read', 'TeachingSession')
   @Query(() => SessionPageType, {
     name: 'classSessions',
     description: "Liste paginée des séances actives d'une classe",
@@ -62,7 +62,7 @@ export class SessionResolver {
     return new SessionPageType(page.elements, page.total);
   }
 
-  @Can('read', 'Seance')
+  @Can('read', 'TeachingSession')
   @Query(() => SessionPageType, {
     name: 'teachingSessions',
     description:
@@ -83,7 +83,7 @@ export class SessionResolver {
     return new SessionPageType(page.elements, page.total);
   }
 
-  @Can('read', 'Seance')
+  @Can('read', 'TeachingSession')
   @Query(() => TeachingHoursSummaryType, {
     name: 'teachingHoursSummary',
     description:
@@ -100,7 +100,7 @@ export class SessionResolver {
     return new TeachingHoursSummaryType(summary);
   }
 
-  @Can('create', 'Seance')
+  @Can('create', 'TeachingSession')
   @Mutation(() => SessionType, {
     name: 'scheduleSession',
     description:
@@ -119,7 +119,7 @@ export class SessionResolver {
     return new SessionType(scheduled);
   }
 
-  @Can('update', 'Seance')
+  @Can('update', 'TeachingSession')
   @Mutation(() => SessionType, {
     name: 'updateSession',
     description: "Modifier la date, l'heure de début ou la durée d'une séance",
@@ -137,7 +137,7 @@ export class SessionResolver {
     return new SessionType(updated);
   }
 
-  @Can('delete', 'Seance')
+  @Can('delete', 'TeachingSession')
   @Mutation(() => SessionType, {
     name: 'cancelSession',
     description:

@@ -18,14 +18,14 @@ export class TypeOrmCourseCatalog implements CourseCatalog {
 
   async ensureExists(courseId: string): Promise<void> {
     if (!/^[1-9]\d*$/.test(courseId)) {
-      throw error('MATIERE_INTROUVABLE');
+      throw error('COURSE_NOT_FOUND');
     }
 
     const exists = await this.courseRepository.existsBy({
       id: Number(courseId),
     });
     if (!exists) {
-      throw error('MATIERE_INTROUVABLE');
+      throw error('COURSE_NOT_FOUND');
     }
   }
 }

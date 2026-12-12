@@ -34,6 +34,6 @@ describe('GetProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       getProgram.execute('program-999'),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
   });
 });

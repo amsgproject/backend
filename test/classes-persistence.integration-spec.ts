@@ -84,7 +84,7 @@ describe('Classes TypeORM Persistence (Testcontainers PostgreSQL)', () => {
 
     await new ExpectedErrorAssertion(() =>
       createSchoolClass.execute('  4ÈME a  ', new NoClassDescription()),
-    ).throwsCatalogError('CLASSE_NOM_DEJA_UTILISE', 409);
+    ).throwsCatalogError('CLASS_NAME_ALREADY_USED', 409);
 
     const updated = await updateSchoolClass.execute(
       classId,
@@ -144,14 +144,14 @@ describe('Classes TypeORM Persistence (Testcontainers PostgreSQL)', () => {
 
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute(classId, programTwo.toView().id),
-    ).throwsCatalogError('CLASSE_A_DEJA_UN_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_ALREADY_HAS_PROGRAM', 409);
 
     await unassignProgram.execute(classId);
     expect(await stateOf()).toBe('unassigned');
 
     await new ExpectedErrorAssertion(() =>
       unassignProgram.execute(classId),
-    ).throwsCatalogError('CLASSE_SANS_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_WITHOUT_PROGRAM', 409);
 
     await assignProgram.execute(classId, programTwo.toView().id);
     expect(await stateOf()).toBe(programTwo.toView().id);
@@ -185,10 +185,10 @@ describe('Classes TypeORM Persistence (Testcontainers PostgreSQL)', () => {
 
     await new ExpectedErrorAssertion(() =>
       assignProgram.execute(fourthA.toView().id, program.toView().id),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
     await new ExpectedErrorAssertion(() =>
       listClassesByProgram.execute(program.toView().id, 1, 10),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
   });
 
   it('liste uniquement les classes actives qui suivent un programme, paginées', async () => {

@@ -93,19 +93,19 @@ describe('ListTeachingSessions', () => {
 
     await new ExpectedErrorAssertion(() =>
       listTeachingSessions.execute('class-999', 'course-math', 1, 20),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       listTeachingSessions.execute('4eme-supprimee', 'course-math', 1, 20),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       listTeachingSessions.execute('4eme-sans-prog', 'course-math', 1, 20),
-    ).throwsCatalogError('CLASSE_SANS_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_WITHOUT_PROGRAM', 409);
 
     await new ExpectedErrorAssertion(() =>
       listTeachingSessions.execute('4eme-A', 'course-history', 1, 20),
-    ).throwsCatalogError('MATIERE_ABSENTE_DU_PROGRAMME', 404);
+    ).throwsCatalogError('COURSE_NOT_IN_PROGRAM', 404);
   });
 
   it("Contrat de pagination : la consultation des séances d'un enseignement retourne la page demandée et le total des séances actives de cet enseignement", async () => {

@@ -20,7 +20,7 @@ export class Teaching {
 
   constructor(courseId: string, annualHours: number) {
     if (!Number.isInteger(annualHours) || annualHours <= 0) {
-      throw error('VOLUME_HORAIRE_INVALIDE');
+      throw error('ANNUAL_HOURS_INVALID');
     }
 
     this.courseId = courseId;
@@ -62,7 +62,7 @@ export class Curriculum {
             existing.hasSameCourseAs(candidate),
           )
         ) {
-          throw error('MATIERE_DEJA_DANS_PROGRAMME');
+          throw error('COURSE_ALREADY_IN_PROGRAM');
         }
         return [...uniqueTeachings, candidate];
       },
@@ -85,7 +85,7 @@ export class Curriculum {
 
   updateHours(courseId: string, annualHours: number): Curriculum {
     if (!this.teachings.some((teaching) => teaching.isForCourse(courseId))) {
-      throw error('MATIERE_ABSENTE_DU_PROGRAMME');
+      throw error('COURSE_NOT_IN_PROGRAM');
     }
 
     return new Curriculum(
@@ -99,7 +99,7 @@ export class Curriculum {
 
   remove(courseId: string): Curriculum {
     if (!this.teachings.some((teaching) => teaching.isForCourse(courseId))) {
-      throw error('MATIERE_ABSENTE_DU_PROGRAMME');
+      throw error('COURSE_NOT_IN_PROGRAM');
     }
 
     return new Curriculum(

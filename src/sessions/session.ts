@@ -110,7 +110,7 @@ export class Session {
     if (
       existingClassSessions.some((existing) => existing.conflictsWith(this))
     ) {
-      throw error('SEANCE_CHEVAUCHEMENT_HORAIRE');
+      throw error('TEACHING_SESSION_OVERLAP');
     }
   }
 

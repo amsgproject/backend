@@ -19,10 +19,10 @@ export class CreateSchoolClass {
   ): Promise<SchoolClass> {
     const trimmedName = name.trim();
     if (trimmedName.length === 0) {
-      throw error('CLASSE_NOM_INVALIDE');
+      throw error('CLASS_NAME_INVALID');
     }
     if (await this.classes.existsByName(trimmedName)) {
-      throw error('CLASSE_NOM_DEJA_UTILISE');
+      throw error('CLASS_NAME_ALREADY_USED');
     }
 
     const schoolClass = new SchoolClass(

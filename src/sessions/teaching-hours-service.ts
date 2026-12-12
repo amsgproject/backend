@@ -11,7 +11,7 @@ export class TeachingHoursBalance {
     private readonly scheduledMinutes: number,
   ) {
     if (scheduledMinutes > plannedMinutes) {
-      throw error('SEANCE_VOLUME_HORAIRE_DEPASSE');
+      throw error('TEACHING_SESSION_HOURS_EXCEEDED');
     }
     this.remainingMinutes = plannedMinutes - scheduledMinutes;
   }

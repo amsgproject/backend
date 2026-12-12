@@ -8,23 +8,23 @@ import {
 import { Role } from './role.enum';
 
 export type ActionPermission =
-  'manage' | 'read' | 'create' | 'update' | 'delete' | 'activer' | 'valider';
+  'manage' | 'read' | 'create' | 'update' | 'delete' | 'activate' | 'validate';
 
 export type PermissionSubject =
   | 'all'
   | 'User'
   | 'Teacher'
-  | 'Cours'
-  | 'Programme'
-  | 'Classe'
-  | 'Affectation'
-  | 'Seance'
-  | 'Pointage'
-  | 'Facture'
+  | 'Course'
+  | 'Program'
+  | 'SchoolClass'
+  | 'Assignment'
+  | 'TeachingSession'
+  | 'Clocking'
+  | 'Invoice'
   | 'Terminal'
-  | 'Parametre';
+  | 'Setting';
 
-/** Un sujet est un nom de ressource, ou une ressource précise (`subject('Pointage', pointage)`) pour tester les conditions. */
+/** Un sujet est un nom de ressource, ou une ressource précise (`subject('Clocking', pointage)`) pour tester les conditions. */
 export type Permissions = MongoAbility<
   [
     ActionPermission,
@@ -50,22 +50,29 @@ export function definePermissions(profile: PermissionsProfile): Permissions {
     case Role.MANAGER:
       can('read', [
         'Teacher',
-        'Cours',
-        'Programme',
-        'Classe',
-        'Affectation',
-        'Seance',
-        'Pointage',
-        'Facture',
+        'Course',
+        'Program',
+        'SchoolClass',
+        'Assignment',
+        'TeachingSession',
+        'Clocking',
+        'Invoice',
       ]);
       can(
         ['create', 'update'],
-        ['Teacher', 'Cours', 'Programme', 'Classe', 'Affectation', 'Seance'],
+        [
+          'Teacher',
+          'Course',
+          'Program',
+          'SchoolClass',
+          'Assignment',
+          'TeachingSession',
+        ],
       );
       break;
     case Role.TEACHER: {
       const own = { teacherId: profile.teacherId ?? null };
-      can('read', ['Seance', 'Pointage', 'Facture'], own);
+      can('read', ['TeachingSession', 'Clocking', 'Invoice'], own);
       break;
     }
   }

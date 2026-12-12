@@ -42,25 +42,25 @@ Fonctionnalité: Attribution et retrait d'un programme pédagogique sur une clas
     Étant donné une classe active "4ème A" qui suit déjà "Programme 1"
     Et un autre programme existant "Programme 2"
     Quand je tente d'attribuer "Programme 2" ou de réattribuer "Programme 1" à "4ème A"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_A_DEJA_UN_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_ALREADY_HAS_PROGRAM"
     Et "4ème A" conserve "Programme 1"
 
   Scénario: [A6] Rejeter l'attribution d'un programme inexistant
     Étant donné une classe active "4ème A" sans programme
     Quand je tente d'attribuer un programme inexistant à "4ème A"
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
     Et "4ème A" reste sans programme attribué
 
   Scénario: [A7] Rejeter l'attribution d'un programme à une classe inexistante ou supprimée
     Étant donné un programme existant "Programme 1"
     Et une classe "4ème A" supprimée logiquement
     Quand je tente d'attribuer "Programme 1" à une classe inconnue ou à "4ème A"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
 
   Scénario: [A8] Rejeter la consultation du programme d'une classe inexistante ou supprimée
     Étant donné une classe "4ème A" supprimée logiquement
     Quand je tente de consulter le programme suivi par une classe inconnue ou par "4ème A"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
 
   # ---------------------------------------------------------------------------
   # 3. Retrait du programme suivi par une classe
@@ -77,12 +77,12 @@ Fonctionnalité: Attribution et retrait d'un programme pédagogique sur une clas
   Scénario: [A10] Rejeter le retrait de programme sur une classe qui n'en suit aucun
     Étant donné une classe active "4ème C" sans programme attribué
     Quand je tente de retirer le programme de "4ème C"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_SANS_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_WITHOUT_PROGRAM"
 
   Scénario: [A11] Rejeter le retrait de programme sur une classe inexistante ou supprimée
     Étant donné une classe "4ème A" qui suivait "Programme 1" puis a été supprimée logiquement
     Quand je tente de retirer le programme d'une classe inconnue ou de "4ème A"
-    Alors l'opération est rejetée avec l'erreur explicite "CLASSE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "CLASS_NOT_FOUND"
 
   # ---------------------------------------------------------------------------
   # 4. Consultation inverse : classes actives suivant un programme
@@ -110,4 +110,4 @@ Fonctionnalité: Attribution et retrait d'un programme pédagogique sur une clas
 
   Scénario: [A15] Rejeter la consultation des classes d'un programme inexistant
     Quand je tente de consulter les classes qui suivent un programme inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"

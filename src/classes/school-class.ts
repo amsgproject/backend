@@ -46,7 +46,7 @@ export class SchoolClass {
   ) {
     const trimmedName = name.trim();
     if (trimmedName.length === 0) {
-      throw error('CLASSE_NOM_INVALIDE');
+      throw error('CLASS_NAME_INVALID');
     }
 
     this.id = id;

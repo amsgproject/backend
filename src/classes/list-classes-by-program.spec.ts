@@ -98,7 +98,7 @@ describe('ListClassesByProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       listClassesByProgram.execute('program-999', 1, 20),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
   });
 
   it('Contrat de pagination : la consultation des classes qui suivent un programme retourne la page demandée et le total des classes qui le suivent', async () => {

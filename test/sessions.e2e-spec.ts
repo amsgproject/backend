@@ -349,7 +349,7 @@ describe('Teaching Sessions GraphQL (e2e)', () => {
         Role.MANAGER,
       );
       expect(overlapping.errors?.[0].extensions.code).toBe(
-        'SEANCE_CHEVAUCHEMENT_HORAIRE',
+        'TEACHING_SESSION_OVERLAP',
       );
 
       const tooShort = await harness.graphql(
@@ -366,7 +366,7 @@ describe('Teaching Sessions GraphQL (e2e)', () => {
         Role.MANAGER,
       );
       expect(tooShort.errors?.[0].extensions.code).toBe(
-        'SEANCE_DUREE_INVALIDE',
+        'TEACHING_SESSION_DURATION_INVALID',
       );
 
       await harness.graphql(
@@ -394,7 +394,7 @@ describe('Teaching Sessions GraphQL (e2e)', () => {
         Role.MANAGER,
       );
       expect(exceeding.errors?.[0].extensions.code).toBe(
-        'SEANCE_VOLUME_HORAIRE_DEPASSE',
+        'TEACHING_SESSION_HOURS_EXCEEDED',
       );
 
       const otherClass = await harness.graphql(
@@ -492,7 +492,7 @@ describe('Teaching Sessions GraphQL (e2e)', () => {
         Role.ADMIN,
       );
       expect(cancelAgain.errors?.[0].extensions.code).toBe(
-        'SEANCE_INTROUVABLE',
+        'TEACHING_SESSION_NOT_FOUND',
       );
     } finally {
       await harness.close();

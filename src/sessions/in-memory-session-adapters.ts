@@ -20,7 +20,7 @@ interface ClassProgramState {
 
 class UnassignedClassProgramState implements ClassProgramState {
   getPlannedMinutes(): Promise<number> {
-    return Promise.reject(error('CLASSE_SANS_PROGRAMME'));
+    return Promise.reject(error('CLASS_WITHOUT_PROGRAM'));
   }
 }
 
@@ -32,7 +32,7 @@ class AssignedClassProgramState implements ClassProgramState {
       (teaching) => teaching.courseId === courseId,
     );
     if (matching.length === 0) {
-      return Promise.reject(error('MATIERE_ABSENTE_DU_PROGRAMME'));
+      return Promise.reject(error('COURSE_NOT_IN_PROGRAM'));
     }
     return Promise.resolve(matching[0].annualHours * MINUTES_PER_HOUR);
   }
@@ -83,7 +83,7 @@ export class InMemorySessionRepository implements SessionRepository {
       session.hasId(id),
     );
     if (matching.length === 0) {
-      return Promise.reject(error('SEANCE_INTROUVABLE'));
+      return Promise.reject(error('TEACHING_SESSION_NOT_FOUND'));
     }
     return Promise.resolve(matching[0]);
   }
@@ -159,7 +159,7 @@ export class InMemoryClassTeachingCatalog implements ClassTeachingCatalog {
   ensureActiveClassExists(classId: string): Promise<void> {
     return this.activeEntries().some((entry) => entry.classId === classId)
       ? Promise.resolve()
-      : Promise.reject(error('CLASSE_INTROUVABLE'));
+      : Promise.reject(error('CLASS_NOT_FOUND'));
   }
 
   getPlannedMinutes(classId: string, courseId: string): Promise<number> {
@@ -167,7 +167,7 @@ export class InMemoryClassTeachingCatalog implements ClassTeachingCatalog {
       (entry) => entry.classId === classId,
     );
     if (matching.length === 0) {
-      return Promise.reject(error('CLASSE_INTROUVABLE'));
+      return Promise.reject(error('CLASS_NOT_FOUND'));
     }
     return matching[0].programState.getPlannedMinutes(courseId);
   }

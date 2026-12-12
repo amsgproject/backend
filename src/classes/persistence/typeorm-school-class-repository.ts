@@ -51,7 +51,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   async getById(id: string): Promise<SchoolClass> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
-      throw error('CLASSE_INTROUVABLE');
+      throw error('CLASS_NOT_FOUND');
     }
     return this.toDomain(matching[0]);
   }
@@ -96,7 +96,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
       await this.repository.save(entity);
     } catch (caught: unknown) {
       if (isUniquenessViolation(caught)) {
-        throw error('CLASSE_NOM_DEJA_UTILISE');
+        throw error('CLASS_NAME_ALREADY_USED');
       }
       throw caught;
     }
@@ -105,7 +105,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   async delete(id: string): Promise<void> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
-      throw error('CLASSE_INTROUVABLE');
+      throw error('CLASS_NOT_FOUND');
     }
     await this.repository.softRemove(matching[0]);
   }

@@ -75,7 +75,7 @@ describe('UnassignProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       unassignProgram.execute(fourthC.toView().id),
-    ).throwsCatalogError('CLASSE_SANS_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_WITHOUT_PROGRAM', 409);
   });
 
   it("A11 : Retirer le programme d'une classe inexistante ou supprimée est rejeté avec l'erreur « classe introuvable », distincte d'« aucun programme attribué »", async () => {
@@ -99,9 +99,9 @@ describe('UnassignProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       unassignProgram.execute('class-999'),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
     await new ExpectedErrorAssertion(() =>
       unassignProgram.execute(deleted.toView().id),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
   });
 });

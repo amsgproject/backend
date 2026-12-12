@@ -143,7 +143,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_VOLUME_HORAIRE_DEPASSE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_HOURS_EXCEEDED', 409);
     await new ExpectedErrorAssertion(() =>
       scheduleSession.execute(
         classA,
@@ -152,7 +152,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
         '09:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_CHEVAUCHEMENT_HORAIRE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_OVERLAP', 409);
 
     expect(await getTeachingHoursSummary.execute(classA, '1')).toEqual({
       classId: classA,
@@ -190,7 +190,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
         '14:00',
         new ReplaceSessionDuration(180),
       ),
-    ).throwsCatalogError('SEANCE_VOLUME_HORAIRE_DEPASSE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_HOURS_EXCEEDED', 409);
 
     await cancelSession.execute(first.toView().id);
     expect(
@@ -198,7 +198,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
     ).toBe(120);
     await new ExpectedErrorAssertion(() =>
       cancelSession.execute(first.toView().id),
-    ).throwsCatalogError('SEANCE_INTROUVABLE', 404);
+    ).throwsCatalogError('TEACHING_SESSION_NOT_FOUND', 404);
 
     const softDeleted = await dataSource
       .getRepository(SessionOrmEntity)
@@ -240,7 +240,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
     await new ExpectedErrorAssertion(() =>
       scheduleSession.execute(
         withoutProgram.toView().id,
@@ -249,7 +249,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('CLASSE_SANS_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_WITHOUT_PROGRAM', 409);
     await new ExpectedErrorAssertion(() =>
       scheduleSession.execute(
         withProgram.toView().id,
@@ -258,7 +258,7 @@ describe('Sessions TypeORM Persistence (Testcontainers PostgreSQL)', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('MATIERE_ABSENTE_DU_PROGRAMME', 404);
+    ).throwsCatalogError('COURSE_NOT_IN_PROGRAM', 404);
 
     const emptyPage = await listClassSessions.execute(
       withoutProgram.toView().id,

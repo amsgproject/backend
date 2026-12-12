@@ -53,7 +53,7 @@ export class ProgramResolver {
     private readonly teachingsBatchLoader: TeachingsBatchLoader,
   ) {}
 
-  @Can('read', 'Programme')
+  @Can('read', 'Program')
   @Query(() => ProgramPageType, {
     name: 'programs',
     description: 'Liste paginée des programmes pédagogiques',
@@ -69,7 +69,7 @@ export class ProgramResolver {
     return new ProgramPageType(page.elements, page.total);
   }
 
-  @Can('read', 'Programme')
+  @Can('read', 'Program')
   @Query(() => ProgramType, {
     name: 'program',
     description: 'Consulter un programme pédagogique par son identifiant',
@@ -81,7 +81,7 @@ export class ProgramResolver {
     return new ProgramType(program);
   }
 
-  @Can('create', 'Programme')
+  @Can('create', 'Program')
   @Mutation(() => ProgramType, {
     name: 'createProgram',
     description:
@@ -98,7 +98,7 @@ export class ProgramResolver {
     return new ProgramType(created);
   }
 
-  @Can('update', 'Programme')
+  @Can('update', 'Program')
   @Mutation(() => ProgramType, {
     name: 'updateProgram',
     description: "Modifier le libellé et la description d'un programme",
@@ -115,7 +115,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Can('delete', 'Programme')
+  @Can('delete', 'Program')
   @Mutation(() => ProgramType, {
     name: 'deleteProgram',
     description: 'Suppression logique du programme et de sa maquette',
@@ -127,7 +127,7 @@ export class ProgramResolver {
     return new ProgramType(deleted);
   }
 
-  @Can('update', 'Programme')
+  @Can('update', 'Program')
   @Mutation(() => ProgramType, {
     name: 'addProgramTeaching',
     description: 'Ajouter un enseignement à la maquette du programme',
@@ -144,7 +144,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Can('update', 'Programme')
+  @Can('update', 'Program')
   @Mutation(() => ProgramType, {
     name: 'updateProgramTeachingHours',
     description: "Modifier le volume horaire annuel d'un enseignement",
@@ -161,7 +161,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Can('update', 'Programme')
+  @Can('update', 'Program')
   @Mutation(() => ProgramType, {
     name: 'removeProgramTeaching',
     description: 'Retirer un enseignement de la maquette du programme',
@@ -174,7 +174,7 @@ export class ProgramResolver {
     return new ProgramType(updated);
   }
 
-  @Can('read', 'Programme')
+  @Can('read', 'Program')
   @ResolveField(() => [TeachingType], {
     name: 'teachings',
     description:

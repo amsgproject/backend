@@ -45,7 +45,7 @@ export class InMemoryProgramRepository
       program.hasId(id),
     );
     if (matching.length === 0) {
-      return Promise.reject(error('PROGRAMME_INTROUVABLE'));
+      return Promise.reject(error('PROGRAM_NOT_FOUND'));
     }
     return Promise.resolve(matching[0]);
   }
@@ -84,7 +84,7 @@ export class InMemoryCourseCatalog implements CourseCatalog {
 
   ensureExists(courseId: string): Promise<void> {
     if (!this.existingCourseIds.has(courseId)) {
-      return Promise.reject(error('MATIERE_INTROUVABLE'));
+      return Promise.reject(error('COURSE_NOT_FOUND'));
     }
     return Promise.resolve();
   }

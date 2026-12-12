@@ -85,7 +85,7 @@ describe('ScheduleSession', () => {
     });
   });
 
-  it('S4 [SEAN-PROG-003-v1] : Tenter de programmer une séance avec une date mal formée ou calendairement inexistante est rejeté avec SEANCE_DATE_INVALIDE sans persister de séance', async () => {
+  it('S4 [SEAN-PROG-003-v1] : Tenter de programmer une séance avec une date mal formée ou calendairement inexistante est rejeté avec TEACHING_SESSION_DATE_INVALID sans persister de séance', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -126,7 +126,7 @@ describe('ScheduleSession', () => {
             '08:00',
             new DefaultSessionDuration(),
           ),
-        ).throwsCatalogError('SEANCE_DATE_INVALIDE', 400),
+        ).throwsCatalogError('TEACHING_SESSION_DATE_INVALID', 400),
       ),
     );
 
@@ -143,7 +143,7 @@ describe('ScheduleSession', () => {
     expect(leapYearSession.toView().date).toBe('2028-02-29');
   });
 
-  it("S5 [SEAN-PROG-004-v1] : Tenter de programmer une séance avec une heure de début invalide est rejeté avec SEANCE_HEURE_DEBUT_INVALIDE, tandis qu'une minute borne 08:59 est acceptée", async () => {
+  it("S5 [SEAN-PROG-004-v1] : Tenter de programmer une séance avec une heure de début invalide est rejeté avec TEACHING_SESSION_START_TIME_INVALID, tandis qu'une minute borne 08:59 est acceptée", async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -179,7 +179,7 @@ describe('ScheduleSession', () => {
             invalidTime,
             new DefaultSessionDuration(),
           ),
-        ).throwsCatalogError('SEANCE_HEURE_DEBUT_INVALIDE', 400),
+        ).throwsCatalogError('TEACHING_SESSION_START_TIME_INVALID', 400),
       ),
     );
 
@@ -196,7 +196,7 @@ describe('ScheduleSession', () => {
     expect(boundaryMinuteSession.toView().startTime).toBe('08:59');
   });
 
-  it('S6 [SEAN-PROG-005-v1] : Tenter de programmer une séance avec une durée strictement inférieure à 120 minutes est rejeté avec SEANCE_DUREE_INVALIDE', async () => {
+  it('S6 [SEAN-PROG-005-v1] : Tenter de programmer une séance avec une durée strictement inférieure à 120 minutes est rejeté avec TEACHING_SESSION_DURATION_INVALID', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -218,12 +218,12 @@ describe('ScheduleSession', () => {
             '08:00',
             new CustomSessionDuration(tooShort),
           ),
-        ).throwsCatalogError('SEANCE_DUREE_INVALIDE', 400),
+        ).throwsCatalogError('TEACHING_SESSION_DURATION_INVALID', 400),
       ),
     );
   });
 
-  it('S7 [SEAN-PROG-006-v1] : Tenter de programmer une séance avec une durée non entière en minutes est rejeté avec SEANCE_DUREE_INVALIDE', async () => {
+  it('S7 [SEAN-PROG-006-v1] : Tenter de programmer une séance avec une durée non entière en minutes est rejeté avec TEACHING_SESSION_DURATION_INVALID', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -245,12 +245,12 @@ describe('ScheduleSession', () => {
             '08:00',
             new CustomSessionDuration(nonInteger),
           ),
-        ).throwsCatalogError('SEANCE_DUREE_INVALIDE', 400),
+        ).throwsCatalogError('TEACHING_SESSION_DURATION_INVALID', 400),
       ),
     );
   });
 
-  it("S8 [SEAN-PROG-007-v1] : Tenter de programmer une séance qui déborde sur le lendemain est rejeté avec SEANCE_DEBORDEMENT_JOUR, tandis qu'une fin exacte à minuit (22:00 pour 120 min) est acceptée", async () => {
+  it("S8 [SEAN-PROG-007-v1] : Tenter de programmer une séance qui déborde sur le lendemain est rejeté avec TEACHING_SESSION_EXCEEDS_DAY, tandis qu'une fin exacte à minuit (22:00 pour 120 min) est acceptée", async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -270,7 +270,7 @@ describe('ScheduleSession', () => {
         '22:01',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_DEBORDEMENT_JOUR', 400);
+    ).throwsCatalogError('TEACHING_SESSION_EXCEEDS_DAY', 400);
 
     await new ExpectedErrorAssertion(() =>
       scheduleSession.execute(
@@ -280,7 +280,7 @@ describe('ScheduleSession', () => {
         '23:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('SEANCE_DEBORDEMENT_JOUR', 400);
+    ).throwsCatalogError('TEACHING_SESSION_EXCEEDS_DAY', 400);
 
     const endingAtMidnight = await scheduleSession.execute(
       '4eme-A',
@@ -292,7 +292,7 @@ describe('ScheduleSession', () => {
     expect(endingAtMidnight.toView().startTime).toBe('22:00');
   });
 
-  it('S9 [SEAN-PROG-008-v1] : Programmer une séance pour une classe inexistante ou supprimée logiquement est rejeté avec CLASSE_INTROUVABLE', async () => {
+  it('S9 [SEAN-PROG-008-v1] : Programmer une séance pour une classe inexistante ou supprimée logiquement est rejeté avec CLASS_NOT_FOUND', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -316,7 +316,7 @@ describe('ScheduleSession', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       scheduleSession.execute(
@@ -326,10 +326,10 @@ describe('ScheduleSession', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
   });
 
-  it('S10 [SEAN-PROG-009-v1] : Programmer une séance pour une classe active sans programme attribué est rejeté avec CLASSE_SANS_PROGRAMME', async () => {
+  it('S10 [SEAN-PROG-009-v1] : Programmer une séance pour une classe active sans programme attribué est rejeté avec CLASS_WITHOUT_PROGRAM', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -350,10 +350,10 @@ describe('ScheduleSession', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('CLASSE_SANS_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_WITHOUT_PROGRAM', 409);
   });
 
-  it('S11 [SEAN-PROG-010-v1] : Programmer une séance sur une matière absente du programme suivi par la classe est rejeté avec MATIERE_ABSENTE_DU_PROGRAMME', async () => {
+  it('S11 [SEAN-PROG-010-v1] : Programmer une séance sur une matière absente du programme suivi par la classe est rejeté avec COURSE_NOT_IN_PROGRAM', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -373,7 +373,7 @@ describe('ScheduleSession', () => {
         '08:00',
         new DefaultSessionDuration(),
       ),
-    ).throwsCatalogError('MATIERE_ABSENTE_DU_PROGRAMME', 404);
+    ).throwsCatalogError('COURSE_NOT_IN_PROGRAM', 404);
   });
 
   it("S12 [SEAN-PROG-011-v1] : Programmer plusieurs séances jusqu'à atteindre exactement la totalité du volume horaire annuel prévu pour l'enseignement est accepté indépendamment des autres matières et classes", async () => {
@@ -425,7 +425,7 @@ describe('ScheduleSession', () => {
     expect(secondMath.toView().id).toBe('session-4');
   });
 
-  it("S13 [SEAN-PROG-012-v1] : Tenter de dépasser le volume horaire annuel prévu pour l'enseignement (en une seule séance ou en cumulé) est rejeté avec SEANCE_VOLUME_HORAIRE_DEPASSE sans enregistrer la séance excédentaire", async () => {
+  it("S13 [SEAN-PROG-012-v1] : Tenter de dépasser le volume horaire annuel prévu pour l'enseignement (en une seule séance ou en cumulé) est rejeté avec TEACHING_SESSION_HOURS_EXCEEDED sans enregistrer la séance excédentaire", async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -447,7 +447,7 @@ describe('ScheduleSession', () => {
         '08:00',
         new CustomSessionDuration(180),
       ),
-    ).throwsCatalogError('SEANCE_VOLUME_HORAIRE_DEPASSE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_HOURS_EXCEEDED', 409);
 
     await scheduleSession.execute(
       '4eme-A',
@@ -465,13 +465,13 @@ describe('ScheduleSession', () => {
         '08:00',
         new CustomSessionDuration(121),
       ),
-    ).throwsCatalogError('SEANCE_VOLUME_HORAIRE_DEPASSE', 409);
+    ).throwsCatalogError('TEACHING_SESSION_HOURS_EXCEEDED', 409);
 
     const page = await listClassSessions.execute('4eme-A', 1, 20);
     expect(page.total).toBe(1);
   });
 
-  it('S15 [SEAN-PROG-013-v1] : Programmer une séance dont le créneau chevauche une séance active déjà programmée le même jour pour la même classe (même matière ou autre matière) est rejeté avec SEANCE_CHEVAUCHEMENT_HORAIRE', async () => {
+  it('S15 [SEAN-PROG-013-v1] : Programmer une séance dont le créneau chevauche une séance active déjà programmée le même jour pour la même classe (même matière ou autre matière) est rejeté avec TEACHING_SESSION_OVERLAP', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -509,7 +509,7 @@ describe('ScheduleSession', () => {
             conflict.startTime,
             new CustomSessionDuration(conflict.duration),
           ),
-        ).throwsCatalogError('SEANCE_CHEVAUCHEMENT_HORAIRE', 409),
+        ).throwsCatalogError('TEACHING_SESSION_OVERLAP', 409),
       ),
     );
 

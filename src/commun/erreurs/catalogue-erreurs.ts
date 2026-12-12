@@ -99,78 +99,78 @@ export const ERROR_CATALOG = {
     status: 429,
     message: 'Trop de tentatives, réessayez dans quelques instants',
   },
-  LIBELLE_PROGRAMME_INVALIDE: {
+  PROGRAM_TITLE_INVALID: {
     status: 400,
     message: 'Le libellé du programme ne peut pas être vide',
   },
-  PROGRAMME_INTROUVABLE: {
+  PROGRAM_NOT_FOUND: {
     status: 404,
     message: 'Programme introuvable',
   },
-  VOLUME_HORAIRE_INVALIDE: {
+  ANNUAL_HOURS_INVALID: {
     status: 400,
     message: 'Le volume horaire annuel doit être un entier strictement positif',
   },
-  MATIERE_DEJA_DANS_PROGRAMME: {
+  COURSE_ALREADY_IN_PROGRAM: {
     status: 409,
     message: 'Cette matière est déjà associée à ce programme',
   },
-  MATIERE_INTROUVABLE: {
+  COURSE_NOT_FOUND: {
     status: 404,
     message: 'Matière introuvable',
   },
-  MATIERE_ABSENTE_DU_PROGRAMME: {
+  COURSE_NOT_IN_PROGRAM: {
     status: 404,
     message: "Cette matière n'est pas associée à ce programme",
   },
-  CLASSE_NOM_INVALIDE: {
+  CLASS_NAME_INVALID: {
     status: 400,
     message: 'Le nom de la classe ne peut pas être vide',
   },
-  CLASSE_NOM_DEJA_UTILISE: {
+  CLASS_NAME_ALREADY_USED: {
     status: 409,
     message: 'Une classe avec ce nom existe déjà',
   },
-  CLASSE_INTROUVABLE: {
+  CLASS_NOT_FOUND: {
     status: 404,
     message: 'Classe introuvable',
   },
-  CLASSE_A_DEJA_UN_PROGRAMME: {
+  CLASS_ALREADY_HAS_PROGRAM: {
     status: 409,
     message: 'Cette classe suit déjà un programme',
   },
-  CLASSE_SANS_PROGRAMME: {
+  CLASS_WITHOUT_PROGRAM: {
     status: 409,
     message: "Cette classe n'a aucun programme attribué",
   },
-  SEANCE_DATE_INVALIDE: {
+  TEACHING_SESSION_DATE_INVALID: {
     status: 400,
     message: 'La date de la séance est invalide',
   },
-  SEANCE_HEURE_DEBUT_INVALIDE: {
+  TEACHING_SESSION_START_TIME_INVALID: {
     status: 400,
     message: "L'heure de début de la séance est invalide",
   },
-  SEANCE_DUREE_INVALIDE: {
+  TEACHING_SESSION_DURATION_INVALID: {
     status: 400,
     message:
       'La durée de la séance doit être un nombre entier de minutes supérieur ou égal à 120',
   },
-  SEANCE_DEBORDEMENT_JOUR: {
+  TEACHING_SESSION_EXCEEDS_DAY: {
     status: 400,
     message: 'La séance doit se terminer dans la même journée',
   },
-  SEANCE_VOLUME_HORAIRE_DEPASSE: {
+  TEACHING_SESSION_HOURS_EXCEEDED: {
     status: 409,
     message:
       'La durée des séances dépasse le volume horaire prévu pour cet enseignement',
   },
-  SEANCE_CHEVAUCHEMENT_HORAIRE: {
+  TEACHING_SESSION_OVERLAP: {
     status: 409,
     message:
       'Cette séance chevauche une autre séance déjà programmée pour cette classe',
   },
-  SEANCE_INTROUVABLE: {
+  TEACHING_SESSION_NOT_FOUND: {
     status: 404,
     message: 'Séance introuvable',
   },

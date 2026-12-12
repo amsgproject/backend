@@ -146,14 +146,14 @@ describe('GetTeachingHoursSummary', () => {
 
     await new ExpectedErrorAssertion(() =>
       getSummary.execute('4eme-A', 'course-history'),
-    ).throwsCatalogError('MATIERE_ABSENTE_DU_PROGRAMME', 404);
+    ).throwsCatalogError('COURSE_NOT_IN_PROGRAM', 404);
 
     await new ExpectedErrorAssertion(() =>
       getSummary.execute('4eme-sans-prog', 'course-math'),
-    ).throwsCatalogError('CLASSE_SANS_PROGRAMME', 409);
+    ).throwsCatalogError('CLASS_WITHOUT_PROGRAM', 409);
   });
 
-  it('S23 [SEAN-SUIV-005-v1] : Consulter le récapitulatif horaire pour une classe inexistante ou supprimée logiquement est rejeté avec CLASSE_INTROUVABLE', async () => {
+  it('S23 [SEAN-SUIV-005-v1] : Consulter le récapitulatif horaire pour une classe inexistante ou supprimée logiquement est rejeté avec CLASS_NOT_FOUND', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -167,10 +167,10 @@ describe('GetTeachingHoursSummary', () => {
 
     await new ExpectedErrorAssertion(() =>
       getSummary.execute('class-999', 'course-math'),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       getSummary.execute('4eme-supprimee', 'course-math'),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
   });
 });

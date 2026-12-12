@@ -49,7 +49,7 @@ export class TypeOrmProgramRepository
       take: 1,
     });
     if (matching.length === 0) {
-      throw error('PROGRAMME_INTROUVABLE');
+      throw error('PROGRAM_NOT_FOUND');
     }
     const teachingEntities = await this.teachingRepository.find({
       where: { programId: id },
@@ -144,7 +144,7 @@ export class TypeOrmProgramRepository
       });
     } catch (caught: unknown) {
       if (isUniquenessViolation(caught)) {
-        throw error('MATIERE_DEJA_DANS_PROGRAMME');
+        throw error('COURSE_ALREADY_IN_PROGRAM');
       }
       throw caught;
     }
@@ -157,7 +157,7 @@ export class TypeOrmProgramRepository
 
       const matching = await programsRepo.find({ where: { id }, take: 1 });
       if (matching.length === 0) {
-        throw error('PROGRAMME_INTROUVABLE');
+        throw error('PROGRAM_NOT_FOUND');
       }
 
       const activeTeachings = await teachingsRepo.find({

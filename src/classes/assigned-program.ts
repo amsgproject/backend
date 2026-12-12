@@ -17,7 +17,7 @@ export class NoAssignedProgram implements AssignedProgram {
   }
 
   unassign(): AssignedProgram {
-    throw error('CLASSE_SANS_PROGRAMME');
+    throw error('CLASS_WITHOUT_PROGRAM');
   }
 
   matches(): boolean {
@@ -33,7 +33,7 @@ export class ProgramAssignment implements AssignedProgram {
   constructor(private readonly programId: string) {}
 
   assign(): AssignedProgram {
-    throw error('CLASSE_A_DEJA_UN_PROGRAMME');
+    throw error('CLASS_ALREADY_HAS_PROGRAM');
   }
 
   unassign(): AssignedProgram {

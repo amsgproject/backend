@@ -76,7 +76,7 @@ describe('ListClassSessions', () => {
     expect(page.total).toBe(1);
   });
 
-  it("S20 [SEAN-CONS-003-v1] : Consulter les séances d'une classe inexistante ou supprimée logiquement est rejeté avec CLASSE_INTROUVABLE", async () => {
+  it("S20 [SEAN-CONS-003-v1] : Consulter les séances d'une classe inexistante ou supprimée logiquement est rejeté avec CLASS_NOT_FOUND", async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -90,11 +90,11 @@ describe('ListClassSessions', () => {
 
     await new ExpectedErrorAssertion(() =>
       listClassSessions.execute('class-999', 1, 20),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       listClassSessions.execute('4eme-supprimee', 1, 20),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
   });
 
   it("Contrat de pagination : la consultation des séances d'une classe retourne la page demandée et le total des séances actives", async () => {

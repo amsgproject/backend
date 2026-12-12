@@ -140,13 +140,13 @@ describe('Programs TypeORM Persistence (Testcontainers PostgreSQL)', () => {
       createProgram.execute('Licence 1', new NoDescription(), [
         { courseId: '999', annualHours: 20 },
       ]),
-    ).throwsCatalogError('MATIERE_INTROUVABLE', 404);
+    ).throwsCatalogError('COURSE_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       createProgram.execute('Licence 1', new NoDescription(), [
         { courseId: 'MATH-101', annualHours: 20 },
       ]),
-    ).throwsCatalogError('MATIERE_INTROUVABLE', 404);
+    ).throwsCatalogError('COURSE_NOT_FOUND', 404);
 
     expect(await listPrograms.execute()).toEqual([]);
   });
@@ -231,11 +231,11 @@ describe('Programs TypeORM Persistence (Testcontainers PostgreSQL)', () => {
 
     await new ExpectedErrorAssertion(() =>
       getProgram.execute(programId),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     await new ExpectedErrorAssertion(() =>
       deleteProgram.execute(programId),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     const softDeletedPrograms = await dataSource
       .getRepository(ProgramOrmEntity)

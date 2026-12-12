@@ -27,7 +27,7 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
 
   Scénario: [P5] Rejeter la création d'un programme avec un libellé vide ou uniquement composé d'espaces
     Quand je tente de créer un programme avec le libellé "   "
-    Alors l'opération est rejetée avec l'erreur explicite "LIBELLE_PROGRAMME_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_TITLE_INVALID"
     Et aucun programme n'est enregistré
 
   Scénario: [P6] Autoriser deux programmes différents à porter le même libellé
@@ -43,7 +43,7 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
 
   Scénario: [P8] Rejeter la consultation d'un programme inexistant
     Quand je tente de consulter un programme avec un identifiant inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
 
   # ---------------------------------------------------------------------------
   # 2. Création d'un programme avec sa maquette d'enseignements
@@ -57,31 +57,31 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
   Scénario: [P10] Rejeter un enseignement au volume horaire annuel égal à 0 à la création
     Étant donné que les cours "MATH-101" et "EPS-101" existent dans le référentiel
     Quand je tente de créer un programme avec "MATH-101" (60 heures) suivi de "EPS-101" (0 heure)
-    Alors l'opération est rejetée avec l'erreur explicite "VOLUME_HORAIRE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "ANNUAL_HOURS_INVALID"
     Et aucun programme partiel n'est enregistré
 
   Scénario: [P11] Rejeter un enseignement au volume horaire annuel négatif à la création
     Étant donné que le cours "MATH-101" existe dans le référentiel
     Quand je tente de créer un programme avec "MATH-101" (-5 heures)
-    Alors l'opération est rejetée avec l'erreur explicite "VOLUME_HORAIRE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "ANNUAL_HOURS_INVALID"
     Et aucun programme partiel n'est enregistré
 
   Scénario: [P12] Rejeter un enseignement au volume horaire annuel non entier à la création
     Étant donné que le cours "MATH-101" existe dans le référentiel
     Quand je tente de créer un programme avec "MATH-101" (12.5 heures)
-    Alors l'opération est rejetée avec l'erreur explicite "VOLUME_HORAIRE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "ANNUAL_HOURS_INVALID"
     Et aucun programme partiel n'est enregistré
 
   Scénario: [P13] Rejeter deux enseignements du même cours dans la même maquette à la création
     Étant donné que le cours "MATH-101" existe dans le référentiel
     Quand je tente de créer un programme avec "MATH-101" (60 heures) puis "MATH-101" (30 heures)
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_DEJA_DANS_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_ALREADY_IN_PROGRAM"
     Et aucun programme partiel n'est enregistré
 
   Scénario: [P14] Rejeter un enseignement portant sur un cours inconnu à la création
     Étant donné que seul le cours "MATH-101" existe dans le référentiel
     Quand je tente de créer un programme avec "MATH-101" (60 heures) suivi de "INCONNU-999" (20 heures)
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_NOT_FOUND"
     Et aucun programme partiel n'est enregistré
 
   # ---------------------------------------------------------------------------
@@ -99,25 +99,25 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
   Scénario: [P16] Rejeter l'ajout d'un enseignement déjà présent dans la même maquette
     Étant donné un programme contenant l'enseignement "MATH-101" (60 heures)
     Quand je tente d'ajouter "MATH-101" (30 heures) à ce même programme
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_DEJA_DANS_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_ALREADY_IN_PROGRAM"
     Et le programme conserve "MATH-101" (60 heures) inchangé
 
   Scénario: [P17] Rejeter l'ajout d'un enseignement avec un volume horaire invalide
     Étant donné un programme existant et le cours "EPS-101" présent dans le référentiel
     Quand je tente d'ajouter "EPS-101" (0 heure) à ce programme
-    Alors l'opération est rejetée avec l'erreur explicite "VOLUME_HORAIRE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "ANNUAL_HOURS_INVALID"
     Et la maquette du programme reste inchangée
 
   Scénario: [P18] Rejeter l'ajout d'un enseignement portant sur un cours inconnu
     Étant donné un programme existant
     Quand je tente d'ajouter "INCONNU-999" (20 heures) à ce programme
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_NOT_FOUND"
     Et la maquette du programme reste inchangée
 
   Scénario: [P19] Rejeter l'ajout d'un enseignement sur un programme inexistant
     Étant donné que le cours "MATH-101" existe dans le référentiel
     Quand je tente d'ajouter "MATH-101" (40 heures) à un programme inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
     Et les programmes existants restent inchangés
 
   Scénario: [P20] Modifier le volume horaire d'un enseignement présent dans la maquette
@@ -128,18 +128,18 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
   Scénario: [P21] Rejeter la modification du volume horaire d'un enseignement absent de la maquette
     Étant donné un programme contenant uniquement "MATH-101" (60 heures)
     Quand je tente de modifier le volume horaire de "EPS-101" à 20 heures
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_ABSENTE_DU_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_NOT_IN_PROGRAM"
     Et la maquette du programme reste inchangée
 
   Scénario: [P22] Rejeter la modification du volume horaire avec une valeur invalide
     Étant donné un programme contenant "MATH-101" (60 heures)
     Quand je tente de modifier le volume horaire de "MATH-101" à 0 heure
-    Alors l'opération est rejetée avec l'erreur explicite "VOLUME_HORAIRE_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "ANNUAL_HOURS_INVALID"
     Et "MATH-101" conserve son volume de 60 heures
 
   Scénario: [P23] Rejeter la modification d'un enseignement sur un programme inexistant
     Quand je tente de modifier le volume horaire de "MATH-101" sur un programme inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
     Et les programmes existants restent inchangés
 
   Scénario: [P24] Retirer un enseignement présent dans la maquette
@@ -150,12 +150,12 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
   Scénario: [P25] Rejeter le retrait d'un enseignement absent de la maquette
     Étant donné un programme contenant uniquement "MATH-101" (60 heures)
     Quand je tente de retirer "EPS-101" du programme
-    Alors l'opération est rejetée avec l'erreur explicite "MATIERE_ABSENTE_DU_PROGRAMME"
+    Alors l'opération est rejetée avec l'erreur explicite "COURSE_NOT_IN_PROGRAM"
     Et la maquette du programme reste inchangée
 
   Scénario: [P26] Rejeter le retrait d'un enseignement sur un programme inexistant
     Quand je tente de retirer "MATH-101" d'un programme inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
     Et les programmes existants restent inchangés
 
   # ---------------------------------------------------------------------------
@@ -171,12 +171,12 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
   Scénario: [P28] Rejeter la modification d'un programme avec un libellé vide ou blanc
     Étant donné un programme existant avec le libellé "Licence 1"
     Quand je tente de modifier son libellé en "   "
-    Alors l'opération est rejetée avec l'erreur explicite "LIBELLE_PROGRAMME_INVALIDE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_TITLE_INVALID"
     Et le programme conserve son libellé "Licence 1"
 
   Scénario: [P29] Rejeter la modification d'un programme inexistant
     Quand je tente de modifier un programme inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
     Et les programmes existants restent inchangés
 
   Scénario: [P30] Supprimer un programme existant
@@ -188,5 +188,5 @@ Fonctionnalité: Gestion des programmes scolaires et de leurs maquettes pédagog
   Scénario: [P31] Rejeter la suppression d'un programme inexistant
     Étant donné un programme existant
     Quand je tente de supprimer un programme inconnu
-    Alors l'opération est rejetée avec l'erreur explicite "PROGRAMME_INTROUVABLE"
+    Alors l'opération est rejetée avec l'erreur explicite "PROGRAM_NOT_FOUND"
     Et le programme existant reste intact

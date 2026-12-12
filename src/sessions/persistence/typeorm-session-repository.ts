@@ -59,7 +59,7 @@ export class TypeOrmSessionRepository implements SessionRepository {
   async getById(id: string): Promise<Session> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
-      throw error('SEANCE_INTROUVABLE');
+      throw error('TEACHING_SESSION_NOT_FOUND');
     }
     return this.toDomain(matching[0]);
   }
@@ -87,7 +87,7 @@ export class TypeOrmSessionRepository implements SessionRepository {
   async delete(id: string): Promise<void> {
     const matching = await this.repository.find({ where: { id }, take: 1 });
     if (matching.length === 0) {
-      throw error('SEANCE_INTROUVABLE');
+      throw error('TEACHING_SESSION_NOT_FOUND');
     }
     await this.repository.softRemove(matching[0]);
   }

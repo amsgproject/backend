@@ -49,9 +49,9 @@ describe('GetClassProgram', () => {
 
     await new ExpectedErrorAssertion(() =>
       getClassProgram.execute('class-999'),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
     await new ExpectedErrorAssertion(() =>
       getClassProgram.execute(deleted.toView().id),
-    ).throwsCatalogError('CLASSE_INTROUVABLE', 404);
+    ).throwsCatalogError('CLASS_NOT_FOUND', 404);
   });
 });

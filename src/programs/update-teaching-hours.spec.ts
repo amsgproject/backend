@@ -62,7 +62,7 @@ describe('UpdateTeachingHours', () => {
 
     await new ExpectedErrorAssertion(() =>
       updateTeachingHours.execute(program.toView().id, 'EPS-101', 30),
-    ).throwsCatalogError('MATIERE_ABSENTE_DU_PROGRAMME', 404);
+    ).throwsCatalogError('COURSE_NOT_IN_PROGRAM', 404);
 
     expect(
       (await getProgram.execute(program.toView().id)).toView().teachings,
@@ -86,7 +86,7 @@ describe('UpdateTeachingHours', () => {
 
     await new ExpectedErrorAssertion(() =>
       updateTeachingHours.execute(program.toView().id, 'MATH-101', 0),
-    ).throwsCatalogError('VOLUME_HORAIRE_INVALIDE', 400);
+    ).throwsCatalogError('ANNUAL_HOURS_INVALID', 400);
 
     expect(
       (await getProgram.execute(program.toView().id)).toView().teachings,
@@ -110,7 +110,7 @@ describe('UpdateTeachingHours', () => {
 
     await new ExpectedErrorAssertion(() =>
       updateTeachingHours.execute('program-999', 'MATH-101', 80),
-    ).throwsCatalogError('PROGRAMME_INTROUVABLE', 404);
+    ).throwsCatalogError('PROGRAM_NOT_FOUND', 404);
 
     expect(
       (await listPrograms.execute()).map((program) => program.toView()),

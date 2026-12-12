@@ -48,7 +48,7 @@ export class SchoolClassResolver {
     private readonly getProgram: GetProgram,
   ) {}
 
-  @Can('read', 'Classe')
+  @Can('read', 'SchoolClass')
   @Query(() => SchoolClassPageType, {
     name: 'schoolClasses',
     description: 'Liste paginée des classes',
@@ -64,7 +64,7 @@ export class SchoolClassResolver {
     return new SchoolClassPageType(page.elements, page.total);
   }
 
-  @Can('read', 'Classe')
+  @Can('read', 'SchoolClass')
   @Query(() => SchoolClassType, {
     name: 'schoolClass',
     description: 'Consulter une classe par son identifiant',
@@ -76,7 +76,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(schoolClass);
   }
 
-  @Can('read', 'Classe')
+  @Can('read', 'SchoolClass')
   @Query(() => SchoolClassPageType, {
     name: 'classesByProgram',
     description: 'Liste paginée des classes actives qui suivent un programme',
@@ -94,7 +94,7 @@ export class SchoolClassResolver {
     return new SchoolClassPageType(page.elements, page.total);
   }
 
-  @Can('create', 'Classe')
+  @Can('create', 'SchoolClass')
   @Mutation(() => SchoolClassType, {
     name: 'createSchoolClass',
     description: 'Créer une nouvelle classe',
@@ -109,7 +109,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(created);
   }
 
-  @Can('update', 'Classe')
+  @Can('update', 'SchoolClass')
   @Mutation(() => SchoolClassType, {
     name: 'updateSchoolClass',
     description: "Modifier le nom et la description d'une classe",
@@ -126,7 +126,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(updated);
   }
 
-  @Can('update', 'Classe')
+  @Can('update', 'SchoolClass')
   @Mutation(() => SchoolClassType, {
     name: 'assignProgramToClass',
     description:
@@ -142,7 +142,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(assigned);
   }
 
-  @Can('update', 'Classe')
+  @Can('update', 'SchoolClass')
   @Mutation(() => SchoolClassType, {
     name: 'unassignProgramFromClass',
     description: 'Retirer le programme suivi par une classe',
@@ -154,7 +154,7 @@ export class SchoolClassResolver {
     return new SchoolClassType(unassigned);
   }
 
-  @Can('delete', 'Classe')
+  @Can('delete', 'SchoolClass')
   @Mutation(() => SchoolClassType, {
     name: 'deleteSchoolClass',
     description: 'Suppression logique de la classe',
