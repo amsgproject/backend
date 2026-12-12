@@ -10,7 +10,6 @@ import { THROTTLE_WINDOWS } from '../commun/debit/limites';
 import { TeachersModule } from '../professeurs/professeurs.module';
 import { UsersModule } from '../utilisateurs/utilisateurs.module';
 import { AdminBootstrapService } from './amorcage-admin.service';
-import { TemporaryAdminReset } from './reinitialisation-admin-temporaire.service';
 import { AuthenticationResolver } from './authentification.resolver';
 import { AuthenticationService } from './authentification.service';
 import { AuthenticationConfiguration } from './configuration-authentification';
@@ -38,7 +37,6 @@ import { SessionsRepository } from './sessions.repository';
     AuthenticationService,
     PasswordResetService,
     AuthenticationResolver,
-    TemporaryAdminReset, // TEMPORAIRE : à retirer
     AdminBootstrapService,
     // Ordre d'exécution : débit, puis authentification, puis rôles, puis permissions.
     { provide: APP_GUARD, useClass: ThrottleGuard },
