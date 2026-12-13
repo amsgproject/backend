@@ -177,6 +177,7 @@ Opérations disponibles :
 | Bornes                       | `terminals` (paginée), `terminal`   | `createTerminal`, `regeneratePairingCode`, `disconnectTerminal`, `revokeTerminal`, `deleteTerminal`, `pairTerminal` (publique) ; requête publique `qrTerminal` (appareil identifié par son cookie) ; requête `checkTerminalQr` (professeur ou admin : vérifie le QR scanné et renvoie la borne, sans enregistrer de pointage) |
 | Paramétrage                  | `settings`                          | `updateSetting`, `resetSetting` (administrateur)                                                                                                                                                                                                                                                                              |
 | Cours                        | `courses`, `course`                 | `createCourse`, `updateCourse`, `removeCourse`                                                                                                                                                                                                                                                                                |
+| Pointage professeur          | `myClockings(filter)` (paginée)     | `clockIn(input: { content })` (professeur connecté) |
 
 Exemple complet avec `curl` :
 
@@ -195,6 +196,42 @@ curl -X POST http://localhost:3000/graphql \
 ```
 
 Les erreurs sont renvoyées dans `errors[].extensions` avec un `code` stable (section 8) et le `statut` HTTP équivalent. Toute liste est paginée (taille de page maximale : 100).
+
+### Pointer une séance
+
+Le professeur transmet uniquement le contenu du QR de la borne à `clockIn` : il ne choisit ni le professeur, ni la séance, ni l'heure du pointage. Le serveur retrouve sa fiche professeur active à partir du compte connecté et les séances qui lui sont affectées. `teacherId` désigne la fiche professeur, pas le compte utilisateur.
+
+La fenêtre est définie par `clocking.windowBeforeMinutes` et `clocking.windowAfterMinutes` (30 minutes avant et après par défaut, réglables de 0 à 240 minutes). Ses deux bornes sont incluses. Les heures des séances sont interprétées en UTC, correspondant à l'heure de Dakar ; la fenêtre peut traverser minuit. Si plusieurs séances sont éligibles, la séance non pointée dont le début est le plus proche est choisie ; à distance égale, le début le plus ancien est prioritaire.
+
+Un pointage accepté crédite toute la durée prévue, mémorisée dans `scheduledMinutes` et `creditedMinutes`. Il n'y a pas de pointage de sortie, de proratisation des retards ni de facture produite par cette opération. Une séance ne peut être pointée qu'une fois, y compris lors de scans simultanés. `checkTerminalQr` reste une vérification du QR sans enregistrer de pointage.
+
+```graphql
+mutation Pointer($input: ClockInInput!) {
+  clockIn(input: $input) {
+    accepted
+    rejectionCode
+    message
+    clocking {
+      id sessionId teacherId terminalId recordedAt
+      scheduledMinutes creditedMinutes cancelledAt
+    }
+  }
+}
+# Variables : { "input": { "content": "<contenu du QR scanné>" } }
+
+query MesPointages {
+  myClockings(filter: { page: 1, pageSize: 20 }) {
+    total
+    elements { id sessionId recordedAt scheduledMinutes creditedMinutes }
+  }
+}
+```
+
+`ClockInInput.content` est une chaîne non vide de 300 caractères maximum. `clockIn` renvoie un `ClockInResult` : succès avec `accepted: true`, `rejectionCode: null` et `clocking` renseigné ; refus métier avec `accepted: false`, `rejectionCode`, `message` en français et `clocking: null`. Ces refus sont conservés avec le compte et l'heure serveur, sans stocker le QR brut. Ils ne sont pas renvoyés dans `errors[]` ; les refus d'authentification, de rôle et de validation restent des erreurs GraphQL.
+
+Les motifs sont `TERMINAL_QR_INVALID`, `PROFESSEUR_INTROUVABLE`, `POINTAGE_DEJA_EFFECTUE`, `POINTAGE_HORS_CRENEAU` (fenêtre fermée alors que la séance est encore en cours) et `POINTAGE_AUCUNE_SEANCE` (aucune séance correspondante). L'historique `myClockings` renvoie les pointages acceptés du professeur connecté, du plus récent au plus ancien, sous la forme `{ elements, total }`. Le filtre `ClockingsFilterInput` contient `page` (1 par défaut) et `pageSize` (20 par défaut, maximum 100). Le journal des refus n'est pas exposé par cette requête.
+
+Les scénarios et les limites de cette tranche sont décrits dans [la spécification de pointage](docs/specs/pointage.feature) et [ADR-0008-v1](docs/adrs/0008-v1-pointage-arrivee-par-qr.md).
 
 ## 6. Authentification et sécurité
 
@@ -232,6 +269,7 @@ Tous les seuils sont dans un seul fichier, `src/commun/debit/limites.ts`. Au dé
 | `resetPassword`, `changeMyPassword` | 5 par 15 minutes                               |
 | `pairTerminal`                      | 10 par 15 minutes                              |
 | `qrTerminal`                        | 20 par minute                                  |
+| `clockIn`, `checkTerminalQr`         | 20 par minute et 200 par 15 minutes             |
 | Toute l'API                         | 120 par minute et 1000 par 15 minutes (par IP) |
 
 Derrière un proxy, activer `PROXY_FIABLE=true`, sinon toutes les requêtes semblent venir de la même IP.
@@ -258,6 +296,8 @@ Les droits sont décrits une seule fois, dans `src/commun/auth/permissions.ts`, 
 Application sur une opération : `@Roles(Role.ADMIN)` pour un rôle fixe, ou `@Can('read', 'Pointage')` pour un droit CASL. Un gestionnaire qui appelle `users` ne reçoit que les professeurs, et un autre rôle demandé par identifiant donne « introuvable ». Les listes de comptes chargent les fiches professeur en une seule requête (DataLoader). Un professeur n'accède qu'aux données où `teacherId` est le sien.
 
 Cette matrice est une hypothèse de l'équipe, à confirmer.
+
+Pour la tranche de pointage disponible, `clockIn` et `myClockings` sont réservés au rôle `TEACHER`. Les rôles `ADMIN` et `MANAGER` n'utilisent pas ces opérations personnelles. La consultation administrative et la facturation de la matrice ne sont pas encore exposées par le module de pointage.
 
 ## 8. Codes d'erreur
 
@@ -303,6 +343,7 @@ src/
   utilisateurs/                 comptes (admin, gestionnaires, professeurs)
   professeurs/                  fiche professeur liée à un compte
   bornes/                       appareils de pointage
+  pointages/                    arrivée par QR, fenêtre de pointage et historique personnel
   courses/                      cours
 test/                           tests e2e
 docs/                           CODES-ERREUR.csv
@@ -407,7 +448,7 @@ npx tsc --noEmit               # vérification des types
 
 - Chaque règle métier a au moins un test ; chaque correction de bug ajoute le test qui l'aurait détecté.
 - Les tests e2e utilisent de vrais jetons signés et le vrai garde d'authentification.
-- Au moment de la rédaction, 2 tests de `courses` échouent (code antérieur à l'authentification) ; ils ne concernent pas les autres fonctionnalités.
+- Les résultats de validation dépendent de la révision testée ; exécuter les commandes ci-dessus avant de livrer.
 
 ## 12. Déploiement (Docker Hub et Coolify)
 
@@ -500,10 +541,9 @@ Chaque image est aussi étiquetée `sha-<commit>`. Dans Coolify, changer l'étiq
 | ----------------------------------------------------------------- | ---------------------------------------------------- |
 | Authentification (connexion, session, mot de passe oublié, rôles) | faite                                                |
 | Comptes utilisateurs, professeurs et gestionnaires                | faite                                                |
-| Bornes (création, code d'appairage, révocation, QR tournant)      | faite ; le pointage par scan du QR reste à faire     |
-| Paramétrage (QR, inactivité des bornes, plage de pointage)        | fait ; la plage de pointage sera lue par le pointage |
+| Bornes (création, code d'appairage, révocation, QR tournant)      | fait ; QR utilisé par le pointage |
+| Paramétrage (QR, inactivité des bornes, plage de pointage)        | fait ; fenêtre lue par le pointage |
 | Cours                                                             | commencée                                            |
-| Classes, affectations, séances                                    | à faire                                              |
-| Pointage                                                          | à faire                                              |
+| Classes, affectations, séances                                    | API disponible : programmation, affectation et disponibilité professeur |
+| Pointage                                                          | arrivée par QR et historique personnel ; facturation et gestion administrative hors de cette tranche |
 | Facturation mensuelle                                             | à faire                                              |
-| Paramétrage                                                       | à faire                                              |

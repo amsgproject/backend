@@ -1,28 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { Course } from './entities/course.entity';
 import { CreateCourseInput } from './dto/create-course.input';
 import { UpdateCourseInput } from './dto/update-course.input';
 
 @Injectable()
 export class CoursesService {
-  private courses: Course[] = [];
-  private nextId = 1;
-  create(createCourseDto: CreateCourseInput) {
-    const course: Course = {
-      id: this.nextId++,
-      ...createCourseDto,
-    };
+  constructor(@InjectRepository(Course) private readonly repository: Repository<Course>) {}
 
-    this.courses.push(course);
-    return course;
+  create(createCourseDto: CreateCourseInput): Promise<Course> {
+    return this.repository.save(this.repository.create(createCourseDto));
   }
 
-  findAll() {
-    return this.courses;
+  findAll(): Promise<Course[]> {
+    return this.repository.find({ order: { id: 'ASC' } });
   }
 
-  findOne(id: number) {
-    const course = this.courses.find((course) => course.id === id);
+  async findOne(id: number): Promise<Course> {
+    const course = await this.repository.findOneBy({ id });
 
     if (!course) {
       throw new NotFoundException('Cours introuvable');
@@ -31,15 +27,15 @@ export class CoursesService {
     return course;
   }
 
-  update(id: number, updateCourseDto: UpdateCourseInput) {
-    const course = this.findOne(id);
+  async update(id: number, updateCourseDto: UpdateCourseInput): Promise<Course> {
+    const course = await this.findOne(id);
     Object.assign(course, updateCourseDto);
-    return course;
+    return this.repository.save(course);
   }
 
-  remove(id: number) {
-    this.findOne(id);
-    this.courses = this.courses.filter((course) => course.id !== id);
-    return { message: 'Cours supprimé avec succès' };
+  async remove(id: number): Promise<boolean> {
+    await this.findOne(id);
+    await this.repository.delete(id);
+    return true;
   }
 }

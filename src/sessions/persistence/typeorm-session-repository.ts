@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
+import { Clock } from '../../commun/temps/horloge';
 import { error } from '../../commun/erreurs/catalogue-erreurs';
+import { ClockingEntity } from '../../pointages/pointage.entity';
 import { Session, SessionPage, SessionRepository } from '../session';
 import { SessionSlot } from '../session-slot';
 import { NoAssignedTeacher, TeacherAssignment } from '../assigned-teacher';
@@ -12,6 +14,8 @@ export class TypeOrmSessionRepository implements SessionRepository {
   constructor(
     @InjectRepository(SessionOrmEntity)
     private readonly repository: Repository<SessionOrmEntity>,
+    private readonly dataSource: DataSource,
+    private readonly clock: Clock,
   ) {}
 
   async findActiveByTeacherId(
@@ -102,23 +106,43 @@ export class TypeOrmSessionRepository implements SessionRepository {
         (id) => id,
       ),
     };
-    const existing = await this.repository.find({
-      where: { id: view.id },
-      take: 1,
+    await this.dataSource.transaction(async (manager) => {
+      const sessions = manager.getRepository(SessionOrmEntity);
+      const existing = await sessions.findOne({
+        where: { id: view.id },
+        withDeleted: true,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (existing?.deletedAt) throw error('SEANCE_INTROUVABLE');
+      if (existing) {
+        const clocking = await manager
+          .getRepository(ClockingEntity)
+          .findOneBy({ sessionId: view.id });
+        if (clocking) throw error('SEANCE_DEJA_POINTEE');
+      }
+      const entity = existing
+        ? Object.assign(existing, persisted)
+        : sessions.create({ id: view.id, ...persisted });
+      await sessions.save(entity);
     });
-    const entity =
-      existing.length > 0
-        ? Object.assign(existing[0], persisted)
-        : this.repository.create({ id: view.id, ...persisted });
-    await this.repository.save(entity);
   }
 
   async delete(id: string): Promise<void> {
-    const matching = await this.repository.find({ where: { id }, take: 1 });
-    if (matching.length === 0) {
-      throw error('SEANCE_INTROUVABLE');
-    }
-    await this.repository.softRemove(matching[0]);
+    await this.dataSource.transaction(async (manager) => {
+      const sessions = manager.getRepository(SessionOrmEntity);
+      const matching = await sessions.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!matching) throw error('SEANCE_INTROUVABLE');
+      await sessions.softRemove(matching);
+      await manager
+        .getRepository(ClockingEntity)
+        .update(
+          { sessionId: id, cancelledAt: IsNull() },
+          { cancelledAt: this.clock.now(), creditedMinutes: 0 },
+        );
+    });
   }
 
   private toDomain(entity: SessionOrmEntity): Session {

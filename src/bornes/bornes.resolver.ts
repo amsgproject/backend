@@ -119,7 +119,7 @@ export class TerminalsResolver {
   }
 }
 
-/** Le professeur scanne le QR de la borne avec son téléphone. Le pointage sera branché ici. */
+/** Le professeur peut vérifier le QR avant de pointer via clockIn. */
 @Resolver()
 @UseGuards(RolesGuard)
 @Roles(Role.TEACHER, Role.ADMIN)

@@ -84,11 +84,7 @@
     "typescript-eslint": "^8.20.0"
   },
   "overrides": {
-    "file-type": "22.3.0",
-    "glob": "15.0.3",
     "@graphql-tools/utils": "12.0.2",
-    "minimatch": "11.0.13",
-    "qs": "6.17.2",
     "ws": "8.23.2"
   },
   "jest": {

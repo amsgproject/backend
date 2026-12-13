@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ClockingEntity } from '../pointages/pointage.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClassesModule } from '../classes/classes.module';
 import { PermissionsGuard } from '../commun/auth/garde-permissions';
@@ -33,7 +34,7 @@ export const TEACHER_CATALOG = Symbol('TEACHER_CATALOG');
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SessionOrmEntity]),
+    TypeOrmModule.forFeature([SessionOrmEntity, ClockingEntity]),
     ClassesModule,
     ProgramsModule,
     TeachersModule,

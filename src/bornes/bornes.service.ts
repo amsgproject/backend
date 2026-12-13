@@ -198,9 +198,11 @@ export class TerminalsService {
    * précédent (le temps de scanner et d'envoyer). Servira au pointage.
    */
   async verifyQr(content: string): Promise<Terminal> {
-    const [prefix, terminalId, slotText, signature] = content.split('.');
+    const parts = content.split('.');
+    const [prefix, terminalId, slotText, signature] = parts;
     const slot = Number(slotText);
     if (
+      parts.length !== 4 ||
       prefix !== QR_PREFIX ||
       !terminalId ||
       !signature ||
