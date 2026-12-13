@@ -23,5 +23,6 @@ Chaque sous-dossier a une responsabilité unique (principe de *Common Closure* a
   - [attribution-programme-classe-tpp.md](./suivi/attribution-programme-classe-tpp.md)
   - [seances-tpp.md](./suivi/seances-tpp.md)
   - [affectation-professeur-seance-tpp.md](./suivi/affectation-professeur-seance-tpp.md)
+  - [pointage-tpp.md](./suivi/pointage-tpp.md)
 
 La documentation générale du projet (lancement, variables d'environnement, sécurité, rôles, dépendances) se trouve dans [`README.md`](../README.md) à la racine du dépôt.
