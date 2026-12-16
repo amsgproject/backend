@@ -13,6 +13,8 @@ export interface SettingDefinition {
   defaultValue: number;
   min: number;
   max: number;
+  /** Clé d'un autre paramètre dont la valeur est un plancher : celui-ci ne peut pas passer en dessous. */
+  atLeast?: string;
 }
 
 /** Lit un entier strictement positif dans l'environnement : sert de valeur par défaut au paramètre. */

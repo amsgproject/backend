@@ -3,6 +3,7 @@ import {
   TeachingSessionPage,
   TeachingSessionRepository,
 } from './session';
+import { parseSessionDate } from './session-slot';
 
 export class ListClassSessions {
   constructor(
@@ -14,8 +15,21 @@ export class ListClassSessions {
     classId: string,
     page: number,
     pageSize: number,
+    weekOf?: string,
   ): Promise<TeachingSessionPage> {
     await this.teachingCatalog.ensureActiveClassExists(classId);
-    return this.sessions.findPageByClassId(classId, page, pageSize);
+    if (weekOf === undefined) {
+      return this.sessions.findPageByClassId(classId, page, pageSize);
+    }
+    const end = parseSessionDate(weekOf);
+    end.setUTCDate(end.getUTCDate() + 6);
+    const lastDay =
+      end.getUTCFullYear() > 9999
+        ? '9999-12-31'
+        : end.toISOString().slice(0, 10);
+    return this.sessions.findPageByClassId(classId, page, pageSize, [
+      weekOf,
+      lastDay,
+    ]);
   }
 }

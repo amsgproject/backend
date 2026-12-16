@@ -2,6 +2,7 @@ import { ExpectedErrorAssertion } from '../../test/support/expected-error-assert
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import {
+  FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
@@ -27,8 +28,13 @@ describe('UpdateSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
-    const updateSession = new UpdateSession(repository, catalog);
+    const updateSession = new UpdateSession(
+      repository,
+      catalog,
+      new FixedDurationPolicy(),
+    );
     const listClassSessions = new ListClassSessions(repository, catalog);
 
     const untouchedSession = await scheduleSession.execute(
@@ -111,8 +117,13 @@ describe('UpdateSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
-    const updateSession = new UpdateSession(repository, catalog);
+    const updateSession = new UpdateSession(
+      repository,
+      catalog,
+      new FixedDurationPolicy(),
+    );
     const getSummary = new GetTeachingHoursSummary(repository, catalog);
 
     await scheduleSession.execute(
@@ -181,8 +192,13 @@ describe('UpdateSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
-    const updateSession = new UpdateSession(repository, catalog);
+    const updateSession = new UpdateSession(
+      repository,
+      catalog,
+      new FixedDurationPolicy(),
+    );
     const listClassSessions = new ListClassSessions(repository, catalog);
 
     await scheduleSession.execute(
@@ -225,7 +241,7 @@ describe('UpdateSession', () => {
         '08:00',
         new ReplaceSessionDuration(90),
       ),
-    ).throwsCatalogError('TEACHING_SESSION_DURATION_INVALID', 400);
+    ).throwsCatalogError('TEACHING_SESSION_DURATION_TOO_SHORT', 400);
 
     await new ExpectedErrorAssertion(() =>
       updateSession.execute(
@@ -267,8 +283,13 @@ describe('UpdateSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
-    const updateSession = new UpdateSession(repository, catalog);
+    const updateSession = new UpdateSession(
+      repository,
+      catalog,
+      new FixedDurationPolicy(),
+    );
     const listClassSessions = new ListClassSessions(repository, catalog);
 
     await scheduleSession.execute(
@@ -325,9 +346,14 @@ describe('UpdateSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const cancelSession = new CancelSession(repository);
-    const updateSession = new UpdateSession(repository, catalog);
+    const updateSession = new UpdateSession(
+      repository,
+      catalog,
+      new FixedDurationPolicy(),
+    );
 
     await scheduleSession.execute(
       '4eme-A',
@@ -362,5 +388,48 @@ describe('UpdateSession', () => {
         new KeepSessionDuration(),
       ),
     ).throwsCatalogError('TEACHING_SESSION_NOT_FOUND', 404);
+  });
+
+  it("S-PARAM-3 : Relever la durée minimale n'empêche pas de déplacer une séance plus courte tant que sa durée ne change pas", async () => {
+    const repository = new InMemorySessionRepository();
+    const catalog = new InMemoryClassTeachingCatalog();
+    catalog.registerClassWithProgram('4eme-A', [
+      { courseId: 'course-math', annualHours: 10 },
+    ]);
+    const shortSession = await new ScheduleSession(
+      repository,
+      catalog,
+      new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(60, 60),
+    ).execute(
+      '4eme-A',
+      'course-math',
+      '2026-09-14',
+      '08:00',
+      new DefaultSessionDuration(),
+    );
+    const updateSession = new UpdateSession(
+      repository,
+      catalog,
+      new FixedDurationPolicy(120, 120),
+    );
+
+    const moved = await updateSession.execute(
+      shortSession.toView().id,
+      '2026-09-16',
+      '10:00',
+      new KeepSessionDuration(),
+    );
+    expect(moved.toView().durationMinutes).toBe(60);
+    expect(moved.toView().date).toBe('2026-09-16');
+
+    await new ExpectedErrorAssertion(() =>
+      updateSession.execute(
+        shortSession.toView().id,
+        '2026-09-16',
+        '10:00',
+        new ReplaceSessionDuration(60),
+      ),
+    ).throwsCatalogError('TEACHING_SESSION_DURATION_TOO_SHORT', 400);
   });
 });

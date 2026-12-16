@@ -4,7 +4,11 @@ import {
   TeachingSessionIdGenerator,
   TeachingSessionRepository,
 } from './session';
-import { SessionDurationChoice } from './session-duration';
+import {
+  MinimumDuration,
+  SessionDurationChoice,
+  TeachingSessionDurationPolicy,
+} from './session-duration';
 import { SessionSlot } from './session-slot';
 import { TeachingHoursService } from './teaching-hours-service';
 
@@ -15,6 +19,7 @@ export class ScheduleSession {
     private readonly sessions: TeachingSessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
     private readonly idGenerator: TeachingSessionIdGenerator,
+    private readonly durationPolicy: TeachingSessionDurationPolicy,
   ) {}
 
   async execute(
@@ -23,28 +28,39 @@ export class ScheduleSession {
     date: string,
     startTime: string,
     durationChoice: SessionDurationChoice,
+    teacherUserId?: string,
   ): Promise<TeachingSession> {
     const plannedMinutes = await this.teachingCatalog.getPlannedMinutes(
       classId,
       courseId,
     );
-    const slot = new SessionSlot(date, startTime, durationChoice.resolve());
-    const classSessions = await this.sessions.findActiveByClassId(classId);
-    const balance = this.teachingHours.calculateBalance(
-      classId,
-      courseId,
-      plannedMinutes,
-      classSessions,
+    const durationMinutes = durationChoice.resolve(
+      await this.durationPolicy.defaultMinutes(),
     );
-    const session = new TeachingSession(
-      this.idGenerator.next(),
-      classId,
-      courseId,
-      slot,
+    new MinimumDuration(await this.durationPolicy.minimumMinutes()).ensureMetBy(
+      durationMinutes,
     );
-    balance.allocate(session);
-    session.ensureNoConflictWith(classSessions);
-    await this.sessions.save(session);
-    return session;
+    const slot = new SessionSlot(date, startTime, durationMinutes);
+    return this.sessions.writeForClass(classId, async (sessions) => {
+      const classSessions = await sessions.findActiveByClassId(classId);
+      const balance = this.teachingHours.calculateBalance(
+        classId,
+        courseId,
+        plannedMinutes,
+        classSessions,
+      );
+      const session = new TeachingSession(
+        this.idGenerator.next(),
+        classId,
+        courseId,
+        slot,
+        teacherUserId,
+      );
+      balance.allocate(session);
+      session.ensureNoConflictWith(classSessions);
+      await sessions.ensureTeacherAvailable(session, true);
+      await sessions.save(session);
+      return session;
+    });
   }
 }

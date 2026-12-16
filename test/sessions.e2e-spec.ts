@@ -25,6 +25,7 @@ import { CancelSession } from '../src/sessions/cancel-session';
 import { GetTeachingHoursSummary } from '../src/sessions/get-teaching-hours-summary';
 import { SessionResolver } from '../src/sessions/graphql/session.resolver';
 import {
+  FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
@@ -35,6 +36,8 @@ import { ScheduleSession } from '../src/sessions/schedule-session';
 import { UpdateSession } from '../src/sessions/update-session';
 import { User } from '../src/utilisateurs/entities/utilisateur.entity';
 import { UsersService } from '../src/utilisateurs/utilisateurs.service';
+
+const ANGULAR_TEACHER_ID = '5293f28e-8118-46bd-98f2-886473ac2ce9';
 
 interface GraphqlError {
   readonly message: string;
@@ -141,6 +144,7 @@ class SessionsE2eBootstrapper {
       { courseId: '1', annualHours: 4 },
     ]);
     const sessions = new InMemorySessionRepository();
+    sessions.registerActiveTeacher(ANGULAR_TEACHER_ID);
     const idGenerator = new SequentialSessionIdGenerator();
 
     const usersLookup = new InMemoryActiveUsersLookup();
@@ -185,11 +189,20 @@ class SessionsE2eBootstrapper {
         },
         {
           provide: ScheduleSession,
-          useValue: new ScheduleSession(sessions, catalog, idGenerator),
+          useValue: new ScheduleSession(
+            sessions,
+            catalog,
+            idGenerator,
+            new FixedDurationPolicy(),
+          ),
         },
         {
           provide: UpdateSession,
-          useValue: new UpdateSession(sessions, catalog),
+          useValue: new UpdateSession(
+            sessions,
+            catalog,
+            new FixedDurationPolicy(),
+          ),
         },
         { provide: CancelSession, useValue: new CancelSession(sessions) },
         SessionResolver,
@@ -295,6 +308,96 @@ describe('Teaching Sessions GraphQL (e2e)', () => {
     }
   });
 
+  it('affecte un professeur à une séance du samedi et bloque les conflits entre classes', async () => {
+    const harness = await new SessionsE2eBootstrapper().boot();
+    const scheduleWithTeacher = `
+      mutation ($input: ScheduleSessionInput!) {
+        scheduleSession(input: $input) { id teacherUserId }
+      }
+    `;
+    const week = `
+      query ($classId: ID!, $weekOf: String!) {
+        classSessions(classId: $classId, weekOf: $weekOf) { total elements { date teacherUserId } }
+      }
+    `;
+    const input = {
+      classId: 'class-1',
+      courseId: '1',
+      date: '2026-12-19',
+      startTime: '08:00',
+      teacherUserId: ANGULAR_TEACHER_ID,
+    };
+    try {
+      const created = await harness.graphql<{
+        scheduleSession: { id: string; teacherUserId: string };
+      }>(scheduleWithTeacher, { input }, Role.MANAGER);
+      expect(created.errors).toBeUndefined();
+      expect(created.data?.scheduleSession.teacherUserId).toBe(
+        ANGULAR_TEACHER_ID,
+      );
+
+      const overlapping = { ...input, classId: 'class-2', startTime: '09:00' };
+      const conflict = await harness.graphql(
+        scheduleWithTeacher,
+        { input: overlapping },
+        Role.MANAGER,
+      );
+      expect(conflict.errors?.[0].extensions.code).toBe(
+        'TEACHING_SESSION_TEACHER_OVERLAP',
+      );
+      const unknownTeacher = await harness.graphql(
+        scheduleWithTeacher,
+        {
+          input: {
+            ...overlapping,
+            teacherUserId: 'af49d5c0-87f2-4f97-8142-d38fa79fcc28',
+          },
+        },
+        Role.MANAGER,
+      );
+      expect(unknownTeacher.errors?.[0].extensions.code).toBe(
+        'TEACHING_SESSION_TEACHER_UNAVAILABLE',
+      );
+
+      const nextMonday = await harness.graphql(
+        scheduleWithTeacher,
+        {
+          input: { ...input, date: '2026-12-21' },
+        },
+        Role.MANAGER,
+      );
+      expect(nextMonday.errors).toBeUndefined();
+
+      const variables = { classId: 'class-1', weekOf: '2026-12-14' };
+      const timetable = await harness.graphql(week, variables, Role.MANAGER);
+      expect(timetable.data).toEqual({
+        classSessions: {
+          total: 1,
+          elements: [{ date: input.date, teacherUserId: ANGULAR_TEACHER_ID }],
+        },
+      });
+      const forbidden = await harness.graphql(week, variables, Role.TEACHER);
+      expect(forbidden.errors?.[0].extensions.code).toBe('FORBIDDEN');
+
+      const cancelled = await harness.graphql(
+        CANCEL_SESSION_MUTATION,
+        {
+          id: created.data?.scheduleSession.id,
+        },
+        Role.ADMIN,
+      );
+      expect(cancelled.errors).toBeUndefined();
+      const released = await harness.graphql(
+        scheduleWithTeacher,
+        { input: overlapping },
+        Role.MANAGER,
+      );
+      expect(released.errors).toBeUndefined();
+    } finally {
+      await harness.close();
+    }
+  });
+
   it('exécute le cycle complet : programmation (durée par défaut) → règles métier → bilan → DataLoader → modification → annulation', async () => {
     const harness = await new SessionsE2eBootstrapper().boot();
     try {
@@ -366,7 +469,7 @@ describe('Teaching Sessions GraphQL (e2e)', () => {
         Role.MANAGER,
       );
       expect(tooShort.errors?.[0].extensions.code).toBe(
-        'TEACHING_SESSION_DURATION_INVALID',
+        'TEACHING_SESSION_DURATION_TOO_SHORT',
       );
 
       await harness.graphql(

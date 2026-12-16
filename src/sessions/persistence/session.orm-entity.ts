@@ -4,13 +4,17 @@ import {
   DeleteDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { User } from '../../utilisateurs/entities/utilisateur.entity';
 
 @Entity('teaching_sessions')
 @Index('IDX_teaching_sessions_class_date', ['classId', 'date'])
 @Index('IDX_teaching_sessions_class_course', ['classId', 'courseId'])
+@Index('IDX_teaching_sessions_teacher_date', ['teacherUserId', 'date'])
 export class SessionOrmEntity {
   @PrimaryColumn('uuid')
   id!: string;
@@ -29,6 +33,16 @@ export class SessionOrmEntity {
 
   @Column({ name: 'duration_minutes', type: 'int' })
   durationMinutes!: number;
+
+  @Column({ name: 'teacher_user_id', type: 'uuid', nullable: true })
+  teacherUserId!: string | null;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({
+    name: 'teacher_user_id',
+    foreignKeyConstraintName: 'FK_teaching_sessions_teacher_user',
+  })
+  teacher?: User;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

@@ -24,12 +24,23 @@ export interface ClassTeachingCatalog {
   getPlannedMinutes(classId: string, courseId: string): Promise<number>;
 }
 
+export type SessionDateRange = readonly [from: string, through: string];
+
 export interface TeachingSessionRepository {
+  writeForClass<T>(
+    classId: string,
+    operation: (sessions: TeachingSessionRepository) => Promise<T>,
+  ): Promise<T>;
+  ensureTeacherAvailable(
+    session: TeachingSession,
+    requireActive: boolean,
+  ): Promise<void>;
   findActiveByClassId(classId: string): Promise<ReadonlyArray<TeachingSession>>;
   findPageByClassId(
     classId: string,
     page: number,
     pageSize: number,
+    dates?: SessionDateRange,
   ): Promise<TeachingSessionPage>;
   findPageByTeaching(
     classId: string,
@@ -49,6 +60,7 @@ export interface TeachingSessionView {
   readonly date: string;
   readonly startTime: string;
   readonly durationMinutes: number;
+  readonly teacherUserId?: string;
 }
 
 export class TeachingSession {
@@ -57,6 +69,7 @@ export class TeachingSession {
     private readonly classId: string,
     private readonly courseId: string,
     private readonly slot: SessionSlot,
+    private readonly teacherUserId?: string,
   ) {}
 
   hasId(id: string): boolean {
@@ -97,13 +110,25 @@ export class TeachingSession {
     date: string,
     startTime: string,
     durationUpdate: SessionDurationUpdate,
+    teacherUserId = this.teacherUserId,
   ): TeachingSession {
     return new TeachingSession(
       this.id,
       this.classId,
       this.courseId,
       this.slot.reschedule(date, startTime, durationUpdate),
+      teacherUserId,
     );
+  }
+
+  ensureNoTeacherConflictWith(
+    existingTeacherSessions: ReadonlyArray<TeachingSession>,
+  ): void {
+    if (
+      existingTeacherSessions.some((existing) => existing.conflictsWith(this))
+    ) {
+      throw error('TEACHING_SESSION_TEACHER_OVERLAP');
+    }
   }
 
   ensureNoConflictWith(
@@ -125,6 +150,9 @@ export class TeachingSession {
       date: slotView.date,
       startTime: slotView.startTime,
       durationMinutes: slotView.durationMinutes,
+      ...(this.teacherUserId !== undefined && {
+        teacherUserId: this.teacherUserId,
+      }),
     };
   }
 

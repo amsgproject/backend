@@ -1,5 +1,6 @@
 import { ExpectedErrorAssertion } from '../../test/support/expected-error-assertion';
 import {
+  FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
@@ -23,6 +24,7 @@ describe('ListTeachingSessions', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listTeachingSessions = new ListTeachingSessions(repository, catalog);
 
@@ -118,6 +120,7 @@ describe('ListTeachingSessions', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listTeachingSessions = new ListTeachingSessions(repository, catalog);
     const dates = [

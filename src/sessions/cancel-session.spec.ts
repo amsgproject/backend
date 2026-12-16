@@ -2,6 +2,7 @@ import { ExpectedErrorAssertion } from '../../test/support/expected-error-assert
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import {
+  FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
@@ -22,6 +23,7 @@ describe('CancelSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const cancelSession = new CancelSession(repository);
     const listClassSessions = new ListClassSessions(repository, catalog);
@@ -103,6 +105,7 @@ describe('CancelSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const cancelSession = new CancelSession(repository);
     await scheduleSession.execute(

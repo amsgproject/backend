@@ -3,7 +3,11 @@ import {
   TeachingSession,
   TeachingSessionRepository,
 } from './session';
-import { SessionDurationUpdate } from './session-duration';
+import {
+  MinimumDuration,
+  SessionDurationUpdate,
+  TeachingSessionDurationPolicy,
+} from './session-duration';
 import { TeachingHoursService } from './teaching-hours-service';
 
 export class UpdateSession {
@@ -12,6 +16,7 @@ export class UpdateSession {
   constructor(
     private readonly sessions: TeachingSessionRepository,
     private readonly teachingCatalog: ClassTeachingCatalog,
+    private readonly durationPolicy: TeachingSessionDurationPolicy,
   ) {}
 
   async execute(
@@ -19,29 +24,43 @@ export class UpdateSession {
     date: string,
     startTime: string,
     durationUpdate: SessionDurationUpdate,
+    teacherUserId?: string,
   ): Promise<TeachingSession> {
-    const currentSession = await this.sessions.getById(sessionId);
-    const { classId, courseId } = currentSession.toView();
+    const original = await this.sessions.getById(sessionId);
+    const { classId, courseId } = original.toView();
+    const minimum = new MinimumDuration(
+      await this.durationPolicy.minimumMinutes(),
+    );
     const plannedMinutes = await this.teachingCatalog.getPlannedMinutes(
       classId,
       courseId,
     );
-    const rescheduledSession = currentSession.reschedule(
-      date,
-      startTime,
-      durationUpdate,
-    );
-    const classSessions = await this.sessions.findActiveByClassId(classId);
-    const balance = this.teachingHours.calculateBalanceExcluding(
-      currentSession,
-      classId,
-      courseId,
-      plannedMinutes,
-      classSessions,
-    );
-    balance.allocate(rescheduledSession);
-    rescheduledSession.ensureNoConflictWith(classSessions);
-    await this.sessions.save(rescheduledSession);
-    return rescheduledSession;
+    return this.sessions.writeForClass(classId, async (sessions) => {
+      const currentSession = await sessions.getById(sessionId);
+      const rescheduledSession = currentSession.reschedule(
+        date,
+        startTime,
+        durationUpdate,
+        teacherUserId,
+      );
+      durationUpdate.ensureAllowedBy(minimum);
+      const classSessions = await sessions.findActiveByClassId(classId);
+      const balance = this.teachingHours.calculateBalanceExcluding(
+        currentSession,
+        classId,
+        courseId,
+        plannedMinutes,
+        classSessions,
+      );
+      balance.allocate(rescheduledSession);
+      rescheduledSession.ensureNoConflictWith(classSessions);
+      await sessions.ensureTeacherAvailable(
+        rescheduledSession,
+        teacherUserId !== undefined &&
+          teacherUserId !== currentSession.toView().teacherUserId,
+      );
+      await sessions.save(rescheduledSession);
+      return rescheduledSession;
+    });
   }
 }

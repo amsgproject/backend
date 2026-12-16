@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { isUUID } from 'class-validator';
+import { Between, Repository } from 'typeorm';
+import { Role } from '../../commun/auth/role.enum';
+import { User } from '../../utilisateurs/entities/utilisateur.entity';
 import { error } from '../../commun/erreurs/catalogue-erreurs';
 import {
+  SessionDateRange,
   TeachingSession,
   TeachingSessionPage,
   TeachingSessionRepository,
@@ -16,6 +20,54 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     @InjectRepository(SessionOrmEntity)
     private readonly repository: Repository<SessionOrmEntity>,
   ) {}
+
+  writeForClass<T>(
+    classId: string,
+    operation: (sessions: TeachingSessionRepository) => Promise<T>,
+  ): Promise<T> {
+    return this.repository.manager.transaction(
+      'READ COMMITTED',
+      async (manager) => {
+        // The class agenda and its teaching-hour balances share this transaction.
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          'teaching-sessions:' + classId,
+        ]);
+        return operation(
+          new TypeOrmSessionRepository(manager.getRepository(SessionOrmEntity)),
+        );
+      },
+    );
+  }
+
+  async ensureTeacherAvailable(
+    session: TeachingSession,
+    requireActive: boolean,
+  ): Promise<void> {
+    const { teacherUserId, date } = session.toView();
+    if (teacherUserId === undefined) return;
+    if (!isUUID(teacherUserId))
+      throw error('TEACHING_SESSION_TEACHER_UNAVAILABLE');
+
+    // Locking the account serializes bookings across classes for this teacher.
+    const teacher = await this.repository.manager.getRepository(User).findOne({
+      where: { id: teacherUserId },
+      withDeleted: true,
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (
+      !teacher ||
+      (requireActive &&
+        (teacher.role !== Role.TEACHER || !teacher.active || teacher.deletedAt))
+    ) {
+      throw error('TEACHING_SESSION_TEACHER_UNAVAILABLE');
+    }
+    const bookings = await this.repository.find({
+      where: { teacherUserId, date },
+    });
+    session.ensureNoTeacherConflictWith(
+      bookings.map((booking) => this.toDomain(booking)),
+    );
+  }
 
   async findActiveByClassId(
     classId: string,
@@ -31,9 +83,10 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     classId: string,
     page: number,
     pageSize: number,
+    dates?: SessionDateRange,
   ): Promise<TeachingSessionPage> {
     const [entities, total] = await this.repository.findAndCount({
-      where: { classId },
+      where: { classId, ...(dates && { date: Between(...dates) }) },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -78,6 +131,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
       date: view.date,
       startTime: view.startTime,
       durationMinutes: view.durationMinutes,
+      teacherUserId: view.teacherUserId ?? null,
     };
     const existing = await this.repository.find({
       where: { id: view.id },
@@ -104,6 +158,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
       entity.classId,
       entity.courseId,
       new SessionSlot(entity.date, entity.startTime, entity.durationMinutes),
+      entity.teacherUserId ?? undefined,
     );
   }
 }

@@ -44,7 +44,7 @@ export class SessionResolver {
     private readonly getSchoolClass: GetSchoolClass,
   ) {}
 
-  @Can('read', 'TeachingSession')
+  @Can('read', 'SchoolClass')
   @Query(() => SessionPageType, {
     name: 'classSessions',
     description: "Liste paginée des séances actives d'une classe",
@@ -53,16 +53,18 @@ export class SessionResolver {
     @Args('classId', { type: () => ID }) classId: string,
     @Args('filter', { nullable: true })
     filter: SessionFilterInput = new SessionFilterInput(),
+    @Args('weekOf', { type: () => String, nullable: true }) weekOf?: string,
   ): Promise<SessionPageType> {
     const page = await this.listClassSessions.execute(
       classId,
       filter.page,
       filter.pageSize,
+      weekOf ?? undefined,
     );
     return new SessionPageType(page.elements, page.total);
   }
 
-  @Can('read', 'TeachingSession')
+  @Can('read', 'SchoolClass')
   @Query(() => SessionPageType, {
     name: 'teachingSessions',
     description:
@@ -83,7 +85,7 @@ export class SessionResolver {
     return new SessionPageType(page.elements, page.total);
   }
 
-  @Can('read', 'TeachingSession')
+  @Can('read', 'SchoolClass')
   @Query(() => TeachingHoursSummaryType, {
     name: 'teachingHoursSummary',
     description:
@@ -104,7 +106,7 @@ export class SessionResolver {
   @Mutation(() => SessionType, {
     name: 'scheduleSession',
     description:
-      "Programmer une séance d'un enseignement pour une classe (120 min par défaut)",
+      "Programmer une séance d'un enseignement pour une classe (durée par défaut du paramétrage)",
   })
   async handleScheduleSession(
     @Args('input') input: ScheduleSessionInput,
@@ -115,6 +117,7 @@ export class SessionResolver {
       input.date,
       input.startTime,
       input.toDurationChoice(),
+      input.teacherUserId?.toLowerCase(),
     );
     return new SessionType(scheduled);
   }
@@ -122,7 +125,7 @@ export class SessionResolver {
   @Can('update', 'TeachingSession')
   @Mutation(() => SessionType, {
     name: 'updateSession',
-    description: "Modifier la date, l'heure de début ou la durée d'une séance",
+    description: "Modifier le créneau ou le professeur d'une séance",
   })
   async handleUpdateSession(
     @Args('id', { type: () => ID }) id: string,
@@ -133,6 +136,7 @@ export class SessionResolver {
       input.date,
       input.startTime,
       input.toDurationUpdate(),
+      input.teacherUserId?.toLowerCase(),
     );
     return new SessionType(updated);
   }

@@ -216,3 +216,110 @@ describe('SettingsRegistry', () => {
     );
   });
 });
+
+describe('SettingsService : paramètres liés par un plancher', () => {
+  const MINIMUM = 'sessions.minimum';
+  const BY_DEFAULT = 'sessions.byDefault';
+  let stored: Setting[];
+  let service: SettingsService;
+
+  const choose = (key: string, value: number): Setting =>
+    ({ id: key, key, value, updatedBy: null }) as Setting;
+
+  beforeEach(() => {
+    stored = [];
+    const repository = {
+      findAll: jest.fn(async () => stored),
+      findByKey: jest.fn(async (key: string) => {
+        return stored.find((row) => row.key === key) ?? null;
+      }),
+      create: jest.fn(async (data) => {
+        stored.push(data as Setting);
+        return data as Setting;
+      }),
+      save: jest.fn(async (setting) => setting),
+      softDelete: jest.fn(async (setting: Setting) => {
+        stored = stored.filter((row) => row.key !== setting.key);
+      }),
+    } as unknown as SettingsRepository;
+    const registry = new SettingsRegistry();
+    registry.register([
+      {
+        key: MINIMUM,
+        group: 'Séances',
+        label: 'Durée minimale',
+        description: 'd',
+        unit: 'MINUTES',
+        defaultValue: 120,
+        min: 15,
+        max: 720,
+      },
+      {
+        key: BY_DEFAULT,
+        group: 'Séances',
+        label: 'Durée par défaut',
+        description: 'd',
+        unit: 'MINUTES',
+        defaultValue: 120,
+        min: 15,
+        max: 720,
+        atLeast: MINIMUM,
+      },
+    ]);
+    service = new SettingsService(registry, repository, {
+      now: () => NOW,
+    } as Clock);
+  });
+
+  it('refuse une valeur inférieure au plancher', async () => {
+    await expect(
+      service.update(BY_DEFAULT, 90, 'admin-1'),
+    ).rejects.toMatchObject({
+      response: { code: 'SETTING_VALUE_INVALID' },
+    });
+  });
+
+  it('accepte une valeur égale ou supérieure au plancher', async () => {
+    await expect(
+      service.update(BY_DEFAULT, 120, 'admin-1'),
+    ).resolves.toMatchObject({
+      value: 120,
+    });
+  });
+
+  it('refuse de relever le plancher au-dessus du paramètre qui en dépend', async () => {
+    await expect(service.update(MINIMUM, 180, 'admin-1')).rejects.toMatchObject(
+      {
+        response: { code: 'SETTING_VALUE_INVALID' },
+      },
+    );
+  });
+
+  it('permet de baisser le plancher puis la valeur dépendante', async () => {
+    await service.update(MINIMUM, 90, 'admin-1');
+
+    await expect(
+      service.update(BY_DEFAULT, 90, 'admin-1'),
+    ).resolves.toMatchObject({
+      value: 90,
+    });
+  });
+
+  it('permet de relever la valeur dépendante avant le plancher', async () => {
+    await service.update(BY_DEFAULT, 180, 'admin-1');
+
+    await expect(
+      service.update(MINIMUM, 180, 'admin-1'),
+    ).resolves.toMatchObject({
+      value: 180,
+    });
+  });
+
+  it('refuse un retour à la valeur par défaut qui romprait la relation', async () => {
+    stored.push(choose(MINIMUM, 60), choose(BY_DEFAULT, 60));
+
+    await expect(service.reset(MINIMUM)).rejects.toMatchObject({
+      response: { code: 'SETTING_VALUE_INVALID' },
+    });
+  });
+});

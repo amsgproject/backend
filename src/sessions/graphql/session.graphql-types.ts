@@ -1,5 +1,11 @@
 import { Field, ID, InputType, Int, ObjectType } from '@nestjs/graphql';
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { PaginationInput } from '../../commun/pagination/pagination.input';
 import { TeachingSession, TeachingHoursSummary } from '../session';
 import {
@@ -24,6 +30,9 @@ export class SessionType {
   @Field(() => ID)
   readonly courseId: string;
 
+  @Field(() => ID, { nullable: true })
+  readonly teacherUserId?: string;
+
   @Field({ description: 'Date calendaire au format YYYY-MM-DD' })
   readonly date: string;
 
@@ -31,7 +40,8 @@ export class SessionType {
   readonly startTime: string;
 
   @Field(() => Int, {
-    description: 'Durée de la séance en minutes (120 par défaut et au minimum)',
+    description:
+      'Durée de la séance en minutes (minimum défini dans le paramétrage)',
   })
   readonly durationMinutes: number;
 
@@ -40,6 +50,7 @@ export class SessionType {
     this.id = view.id;
     this.classId = view.classId;
     this.courseId = view.courseId;
+    this.teacherUserId = view.teacherUserId;
     this.date = view.date;
     this.startTime = view.startTime;
     this.durationMinutes = view.durationMinutes;
@@ -116,14 +127,19 @@ export class ScheduleSessionInput {
 
   @Field(() => Int, {
     nullable: true,
-    description: 'Durée en minutes (120 par défaut si omise)',
+    description: 'Durée en minutes (durée par défaut du paramétrage si omise)',
   })
   @IsOptional()
   @IsNumber()
   durationMinutes?: number;
 
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsUUID()
+  teacherUserId?: string;
+
   toDurationChoice(): SessionDurationChoice {
-    return this.durationMinutes === undefined
+    return this.durationMinutes == null
       ? new DefaultSessionDuration()
       : new CustomSessionDuration(this.durationMinutes);
   }
@@ -148,8 +164,13 @@ export class UpdateSessionInput {
   @IsNumber()
   durationMinutes?: number;
 
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsUUID()
+  teacherUserId?: string;
+
   toDurationUpdate(): SessionDurationUpdate {
-    return this.durationMinutes === undefined
+    return this.durationMinutes == null
       ? new KeepSessionDuration()
       : new ReplaceSessionDuration(this.durationMinutes);
   }

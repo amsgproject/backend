@@ -56,6 +56,7 @@ export class SettingsService {
       });
     }
 
+    await this.ensureConsistent(definition, value);
     await this.store(key, value, userId);
     this.cache = undefined;
     this.logger.log(`[update] parametre ${key} regle a ${value}`);
@@ -65,12 +66,42 @@ export class SettingsService {
   /** Revient à la valeur par défaut : la valeur choisie est supprimée logiquement. */
   async reset(key: string): Promise<SettingView> {
     const definition = this.definition(key);
+    await this.ensureConsistent(definition, definition.defaultValue);
     const existing = await this.settings.findByKey(key);
     if (existing) await this.settings.softDelete(existing);
     this.cache = undefined;
 
     this.logger.log(`[reset] parametre ${key} remis a sa valeur par defaut`);
     return this.viewOf(definition);
+  }
+
+  /** Un paramètre ne passe pas sous son plancher, et un plancher ne dépasse pas les paramètres qui en dépendent. */
+  private async ensureConsistent(
+    definition: SettingDefinition,
+    value: number,
+  ): Promise<void> {
+    const { values } = await this.loaded();
+    const currentOf = (other: SettingDefinition) =>
+      values.get(other.key) ?? other.defaultValue;
+
+    if (definition.atLeast) {
+      const floor = this.definition(definition.atLeast);
+      if (value < currentOf(floor)) {
+        throw error('SETTING_VALUE_INVALID', {
+          message: `La valeur de « ${definition.label} » ne peut pas être inférieure à celle de « ${floor.label} » (${currentOf(floor)})`,
+        });
+      }
+    }
+    for (const dependent of this.registry.all()) {
+      if (
+        dependent.atLeast === definition.key &&
+        currentOf(dependent) < value
+      ) {
+        throw error('SETTING_VALUE_INVALID', {
+          message: `La valeur de « ${definition.label} » ne peut pas dépasser celle de « ${dependent.label} » (${currentOf(dependent)})`,
+        });
+      }
+    }
   }
 
   private async store(key: string, value: number, userId: string) {

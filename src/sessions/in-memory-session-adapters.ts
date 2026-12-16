@@ -1,13 +1,32 @@
 import { error } from '../commun/erreurs/catalogue-erreurs';
 import {
   ClassTeachingCatalog,
+  SessionDateRange,
   TeachingSession,
   TeachingSessionIdGenerator,
   TeachingSessionPage,
   TeachingSessionRepository,
 } from './session';
 
+import { TeachingSessionDurationPolicy } from './session-duration';
+
 const MINUTES_PER_HOUR = 60;
+
+/** Politique de durée fixe pour les tests : aucune lecture du paramétrage. */
+export class FixedDurationPolicy implements TeachingSessionDurationPolicy {
+  constructor(
+    private readonly minimum = 120,
+    private readonly byDefault = 120,
+  ) {}
+
+  minimumMinutes(): Promise<number> {
+    return Promise.resolve(this.minimum);
+  }
+
+  defaultMinutes(): Promise<number> {
+    return Promise.resolve(this.byDefault);
+  }
+}
 
 export interface PlannedCourseHours {
   readonly courseId: string;
@@ -46,6 +65,41 @@ interface RegisteredClassEntry {
 export class InMemorySessionRepository implements TeachingSessionRepository {
   private sessions: ReadonlyArray<TeachingSession> = [];
   private readonly deletedIds = new Set<string>();
+  private readonly activeTeachers = new Set<string>();
+  private pendingWrite = Promise.resolve();
+
+  registerActiveTeacher(userId: string): void {
+    this.activeTeachers.add(userId);
+  }
+
+  writeForClass<T>(
+    _classId: string,
+    operation: (sessions: TeachingSessionRepository) => Promise<T>,
+  ): Promise<T> {
+    const result = this.pendingWrite.then(() => operation(this));
+    this.pendingWrite = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  ensureTeacherAvailable(
+    session: TeachingSession,
+    requireActive: boolean,
+  ): Promise<void> {
+    const { teacherUserId } = session.toView();
+    if (teacherUserId === undefined) return Promise.resolve();
+    if (requireActive && !this.activeTeachers.has(teacherUserId)) {
+      return Promise.reject(error('TEACHING_SESSION_TEACHER_UNAVAILABLE'));
+    }
+    session.ensureNoTeacherConflictWith(
+      this.activeSessions().filter(
+        (other) => other.toView().teacherUserId === teacherUserId,
+      ),
+    );
+    return Promise.resolve();
+  }
 
   findActiveByClassId(
     classId: string,
@@ -61,10 +115,15 @@ export class InMemorySessionRepository implements TeachingSessionRepository {
     classId: string,
     page: number,
     pageSize: number,
+    dates?: SessionDateRange,
   ): Promise<TeachingSessionPage> {
-    const matching = this.activeSessions().filter((session) =>
-      session.belongsToClass(classId),
-    );
+    const matching = this.activeSessions().filter((session) => {
+      const { date } = session.toView();
+      return (
+        session.belongsToClass(classId) &&
+        (!dates || (date >= dates[0] && date <= dates[1]))
+      );
+    });
     return Promise.resolve(this.paginate(matching, page, pageSize));
   }
 

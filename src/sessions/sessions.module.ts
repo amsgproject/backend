@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClassesModule } from '../classes/classes.module';
 import { PermissionsGuard } from '../commun/auth/garde-permissions';
+import { SettingsModule } from '../parametres/parametres.module';
+import { SettingsRegistry } from '../parametres/registre-parametres';
 import { ProgramsModule } from '../programs/programs.module';
+import { User } from '../utilisateurs/entities/utilisateur.entity';
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import { SessionResolver } from './graphql/session.resolver';
@@ -12,7 +15,10 @@ import { ModuleClassTeachingCatalog } from './persistence/module-class-teaching-
 import { SessionOrmEntity } from './persistence/session.orm-entity';
 import { TypeOrmSessionRepository } from './persistence/typeorm-session-repository';
 import { UuidSessionIdGenerator } from './persistence/uuid-session-id-generator';
+import { SettingsDurationPolicy } from './persistence/settings-duration-policy';
 import { ScheduleSession } from './schedule-session';
+import { TeachingSessionDurationPolicy } from './session-duration';
+import { TEACHING_SESSION_SETTINGS } from './teaching-session-settings';
 import {
   ClassTeachingCatalog,
   TeachingSessionIdGenerator,
@@ -27,18 +33,23 @@ export const CLASS_TEACHING_CATALOG = Symbol('CLASS_TEACHING_CATALOG');
 export const TEACHING_SESSION_ID_GENERATOR = Symbol(
   'TEACHING_SESSION_ID_GENERATOR',
 );
+export const TEACHING_SESSION_DURATION_POLICY = Symbol(
+  'TEACHING_SESSION_DURATION_POLICY',
+);
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SessionOrmEntity]),
+    TypeOrmModule.forFeature([SessionOrmEntity, User]),
     ClassesModule,
     ProgramsModule,
+    SettingsModule,
   ],
   providers: [
     PermissionsGuard,
     TypeOrmSessionRepository,
     ModuleClassTeachingCatalog,
     UuidSessionIdGenerator,
+    SettingsDurationPolicy,
     {
       provide: TEACHING_SESSION_REPOSITORY,
       useExisting: TypeOrmSessionRepository,
@@ -50,6 +61,10 @@ export const TEACHING_SESSION_ID_GENERATOR = Symbol(
     {
       provide: TEACHING_SESSION_ID_GENERATOR,
       useExisting: UuidSessionIdGenerator,
+    },
+    {
+      provide: TEACHING_SESSION_DURATION_POLICY,
+      useExisting: SettingsDurationPolicy,
     },
     {
       provide: ListClassSessions,
@@ -81,20 +96,33 @@ export const TEACHING_SESSION_ID_GENERATOR = Symbol(
         TEACHING_SESSION_REPOSITORY,
         CLASS_TEACHING_CATALOG,
         TEACHING_SESSION_ID_GENERATOR,
+        TEACHING_SESSION_DURATION_POLICY,
       ],
       useFactory: (
         repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
         idGenerator: TeachingSessionIdGenerator,
-      ) => new ScheduleSession(repository, teachingCatalog, idGenerator),
+        durationPolicy: TeachingSessionDurationPolicy,
+      ) =>
+        new ScheduleSession(
+          repository,
+          teachingCatalog,
+          idGenerator,
+          durationPolicy,
+        ),
     },
     {
       provide: UpdateSession,
-      inject: [TEACHING_SESSION_REPOSITORY, CLASS_TEACHING_CATALOG],
+      inject: [
+        TEACHING_SESSION_REPOSITORY,
+        CLASS_TEACHING_CATALOG,
+        TEACHING_SESSION_DURATION_POLICY,
+      ],
       useFactory: (
         repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
-      ) => new UpdateSession(repository, teachingCatalog),
+        durationPolicy: TeachingSessionDurationPolicy,
+      ) => new UpdateSession(repository, teachingCatalog, durationPolicy),
     },
     {
       provide: CancelSession,
@@ -113,4 +141,8 @@ export const TEACHING_SESSION_ID_GENERATOR = Symbol(
     CancelSession,
   ],
 })
-export class SessionsModule {}
+export class SessionsModule {
+  constructor(registry: SettingsRegistry) {
+    registry.register(TEACHING_SESSION_SETTINGS);
+  }
+}

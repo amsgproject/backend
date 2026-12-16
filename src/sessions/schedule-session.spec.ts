@@ -1,5 +1,6 @@
 import { ExpectedErrorAssertion } from '../../test/support/expected-error-assertion';
 import {
+  FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
@@ -22,6 +23,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listClassSessions = new ListClassSessions(repository, catalog);
 
@@ -65,6 +67,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     const created = await scheduleSession.execute(
@@ -95,6 +98,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listClassSessions = new ListClassSessions(repository, catalog);
     const invalidDates = [
@@ -153,6 +157,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listClassSessions = new ListClassSessions(repository, catalog);
     const invalidTimes = [
@@ -196,7 +201,7 @@ describe('ScheduleSession', () => {
     expect(boundaryMinuteSession.toView().startTime).toBe('08:59');
   });
 
-  it('S6 [SEAN-PROG-005-v1] : Tenter de programmer une séance avec une durée strictement inférieure à 120 minutes est rejeté avec TEACHING_SESSION_DURATION_INVALID', async () => {
+  it('S6 [SEAN-PROG-005-v1] : Tenter de programmer une séance avec une durée strictement inférieure à la durée minimale (120 minutes ici) est rejeté avec TEACHING_SESSION_DURATION_TOO_SHORT', async () => {
     const repository = new InMemorySessionRepository();
     const catalog = new InMemoryClassTeachingCatalog();
     catalog.registerClassWithProgram('4eme-A', [
@@ -206,6 +211,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await Promise.all(
@@ -218,7 +224,7 @@ describe('ScheduleSession', () => {
             '08:00',
             new CustomSessionDuration(tooShort),
           ),
-        ).throwsCatalogError('TEACHING_SESSION_DURATION_INVALID', 400),
+        ).throwsCatalogError('TEACHING_SESSION_DURATION_TOO_SHORT', 400),
       ),
     );
   });
@@ -233,6 +239,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await Promise.all(
@@ -260,6 +267,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await new ExpectedErrorAssertion(() =>
@@ -306,6 +314,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await new ExpectedErrorAssertion(() =>
@@ -340,6 +349,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await new ExpectedErrorAssertion(() =>
@@ -363,6 +373,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await new ExpectedErrorAssertion(() =>
@@ -390,6 +401,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await scheduleSession.execute(
@@ -436,6 +448,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listClassSessions = new ListClassSessions(repository, catalog);
 
@@ -482,6 +495,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const listClassSessions = new ListClassSessions(repository, catalog);
 
@@ -528,6 +542,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     const middle = await scheduleSession.execute(
@@ -570,6 +585,7 @@ describe('ScheduleSession', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
 
     await scheduleSession.execute(
@@ -596,5 +612,62 @@ describe('ScheduleSession', () => {
 
     expect(otherDaySameClass.toView().date).toBe('2026-09-15');
     expect(sameSlotOtherClass.toView().classId).toBe('4eme-B');
+  });
+
+  it('S-PARAM-1 : La durée minimale et la durée par défaut viennent du paramétrage : avec 90 minutes, une séance de 90 minutes est acceptée et une de 60 minutes refusée', async () => {
+    const repository = new InMemorySessionRepository();
+    const catalog = new InMemoryClassTeachingCatalog();
+    catalog.registerClassWithProgram('4eme-A', [
+      { courseId: 'course-math', annualHours: 10 },
+    ]);
+    const scheduleSession = new ScheduleSession(
+      repository,
+      catalog,
+      new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(90, 90),
+    );
+
+    const byDefault = await scheduleSession.execute(
+      '4eme-A',
+      'course-math',
+      '2026-09-14',
+      '08:00',
+      new DefaultSessionDuration(),
+    );
+    expect(byDefault.toView().durationMinutes).toBe(90);
+
+    await new ExpectedErrorAssertion(() =>
+      scheduleSession.execute(
+        '4eme-A',
+        'course-math',
+        '2026-09-15',
+        '08:00',
+        new CustomSessionDuration(60),
+      ),
+    ).throwsCatalogError('TEACHING_SESSION_DURATION_TOO_SHORT', 400);
+  });
+
+  it('S-PARAM-2 : Une durée par défaut inférieure à la durée minimale est refusée comme n’importe quelle autre durée', async () => {
+    const repository = new InMemorySessionRepository();
+    const catalog = new InMemoryClassTeachingCatalog();
+    catalog.registerClassWithProgram('4eme-A', [
+      { courseId: 'course-math', annualHours: 10 },
+    ]);
+    const scheduleSession = new ScheduleSession(
+      repository,
+      catalog,
+      new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(120, 60),
+    );
+
+    await new ExpectedErrorAssertion(() =>
+      scheduleSession.execute(
+        '4eme-A',
+        'course-math',
+        '2026-09-14',
+        '08:00',
+        new DefaultSessionDuration(),
+      ),
+    ).throwsCatalogError('TEACHING_SESSION_DURATION_TOO_SHORT', 400);
   });
 });

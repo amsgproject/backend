@@ -5,7 +5,13 @@ export class CancelSession {
 
   async execute(sessionId: string): Promise<TeachingSession> {
     const session = await this.sessions.getById(sessionId);
-    await this.sessions.delete(sessionId);
-    return session;
+    return this.sessions.writeForClass(
+      session.toView().classId,
+      async (sessions) => {
+        const current = await sessions.getById(sessionId);
+        await sessions.delete(sessionId);
+        return current;
+      },
+    );
   }
 }

@@ -154,7 +154,12 @@ export const ERROR_CATALOG = {
   TEACHING_SESSION_DURATION_INVALID: {
     status: 400,
     message:
-      'La durée de la séance doit être un nombre entier de minutes supérieur ou égal à 120',
+      'La durée de la séance doit être un nombre entier de minutes strictement positif',
+  },
+  TEACHING_SESSION_DURATION_TOO_SHORT: {
+    status: 400,
+    message:
+      'La durée de la séance est inférieure à la durée minimale autorisée',
   },
   TEACHING_SESSION_EXCEEDS_DAY: {
     status: 400,
@@ -169,6 +174,14 @@ export const ERROR_CATALOG = {
     status: 409,
     message:
       'Cette séance chevauche une autre séance déjà programmée pour cette classe',
+  },
+  TEACHING_SESSION_TEACHER_UNAVAILABLE: {
+    status: 400,
+    message: 'Sélectionnez un compte professeur actif',
+  },
+  TEACHING_SESSION_TEACHER_OVERLAP: {
+    status: 409,
+    message: 'Ce professeur a déjà une séance sur ce créneau',
   },
   TEACHING_SESSION_NOT_FOUND: {
     status: 404,

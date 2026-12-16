@@ -1,6 +1,7 @@
 import { ExpectedErrorAssertion } from '../../test/support/expected-error-assertion';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import {
+  FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
   InMemorySessionRepository,
   SequentialSessionIdGenerator,
@@ -41,6 +42,7 @@ describe('GetTeachingHoursSummary', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const getSummary = new GetTeachingHoursSummary(repository, catalog);
 
@@ -91,6 +93,7 @@ describe('GetTeachingHoursSummary', () => {
       repository,
       catalog,
       new SequentialSessionIdGenerator(),
+      new FixedDurationPolicy(),
     );
     const getSummary = new GetTeachingHoursSummary(repository, catalog);
 

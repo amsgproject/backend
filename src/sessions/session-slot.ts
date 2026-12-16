@@ -3,9 +3,21 @@ import { SessionDurationUpdate } from './session-duration';
 
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 1440;
-const MINIMUM_DURATION_MINUTES = 120;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_24H_PATTERN = /^\d{2}:\d{2}$/;
+
+export function parseSessionDate(date: string): Date {
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (
+    !ISO_DATE_PATTERN.test(date) ||
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date ||
+    date.startsWith('0000')
+  ) {
+    throw error('TEACHING_SESSION_DATE_INVALID');
+  }
+  return parsed;
+}
 
 export interface SessionSlotView {
   readonly date: string;
@@ -21,14 +33,7 @@ export class SessionSlot {
   private readonly endMinutes: number;
 
   constructor(date: string, startTime: string, durationMinutes: number) {
-    if (!ISO_DATE_PATTERN.test(date)) {
-      throw error('TEACHING_SESSION_DATE_INVALID');
-    }
-    const [year, month, day] = date.split('-').map((part) => Number(part));
-    const parsedDate = new Date(Date.UTC(year, month - 1, day));
-    if (parsedDate.getUTCMonth() !== month - 1) {
-      throw error('TEACHING_SESSION_DATE_INVALID');
-    }
+    parseSessionDate(date);
 
     if (!TIME_24H_PATTERN.test(startTime)) {
       throw error('TEACHING_SESSION_START_TIME_INVALID');
@@ -38,10 +43,7 @@ export class SessionSlot {
       throw error('TEACHING_SESSION_START_TIME_INVALID');
     }
 
-    if (
-      !Number.isInteger(durationMinutes) ||
-      durationMinutes < MINIMUM_DURATION_MINUTES
-    ) {
+    if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) {
       throw error('TEACHING_SESSION_DURATION_INVALID');
     }
 
