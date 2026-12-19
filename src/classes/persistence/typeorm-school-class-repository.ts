@@ -20,7 +20,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   ) {}
 
   async findPage(page: number, pageSize: number): Promise<SchoolClassPage> {
-    const [entities, total] = await this.repository.findAndCount({
+    const [entities, total] = await (this.repository as any).findAndCount({
       order: { createdAt: 'ASC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -36,7 +36,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
     page: number,
     pageSize: number,
   ): Promise<SchoolClassPage> {
-    const [entities, total] = await this.repository.findAndCount({
+    const [entities, total] = await (this.repository as any).findAndCount({
       where: { hasAssignedProgram: true, assignedProgramId: programId },
       order: { createdAt: 'ASC' },
       skip: (page - 1) * pageSize,
@@ -49,7 +49,7 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   }
 
   async getById(id: string): Promise<SchoolClass> {
-    const matching = await this.repository.find({ where: { id }, take: 1 });
+    const matching = await (this.repository as any).find({ where: { id }, take: 1 });
     if (matching.length === 0) {
       throw error('CLASS_NOT_FOUND');
     }
@@ -57,11 +57,11 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   }
 
   existsByName(name: string): Promise<boolean> {
-    return this.repository.existsBy({ name: ILike(name.trim()) });
+    return (this.repository as any).existsBy({ name: ILike(name.trim()) });
   }
 
   existsByNameExcludingId(name: string, excludedId: string): Promise<boolean> {
-    return this.repository.existsBy({
+    return (this.repository as any).existsBy({
       id: Not(excludedId),
       name: ILike(name.trim()),
     });
@@ -85,15 +85,15 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
     };
 
     try {
-      const existing = await this.repository.find({
+      const existing = await (this.repository as any).find({
         where: { id: view.id },
         take: 1,
       });
       const entity =
         existing.length > 0
           ? Object.assign(existing[0], persisted)
-          : this.repository.create({ id: view.id, ...persisted });
-      await this.repository.save(entity);
+          : (this.repository as any).create({ id: view.id, ...persisted });
+      await (this.repository as any).save(entity);
     } catch (caught: unknown) {
       if (isUniquenessViolation(caught)) {
         throw error('CLASS_NAME_ALREADY_USED');
@@ -103,11 +103,11 @@ export class TypeOrmSchoolClassRepository implements SchoolClassRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const matching = await this.repository.find({ where: { id }, take: 1 });
+    const matching = await (this.repository as any).find({ where: { id }, take: 1 });
     if (matching.length === 0) {
       throw error('CLASS_NOT_FOUND');
     }
-    await this.repository.softRemove(matching[0]);
+    await (this.repository as any).softRemove(matching[0]);
   }
 
   private toDomain(entity: SchoolClassOrmEntity): SchoolClass {

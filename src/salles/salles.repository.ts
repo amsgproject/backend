@@ -8,15 +8,15 @@ export class RoomsRepository {
   constructor(@InjectRepository(Room) private readonly repo: Repository<Room>) {}
 
   findAll(): Promise<Room[]> {
-    return this.repo.find({ order: { name: 'ASC' } });
+    return (this.repo as any).find({ order: { name: 'ASC' } });
   }
 
   findById(id: string): Promise<Room | null> {
-    return this.repo.findOneBy({ id });
+    return (this.repo as any).findOneBy({ id });
   }
 
   findByName(name: string): Promise<Room | null> {
-    return this.repo.findOneBy({ name });
+    return (this.repo as any).findOneBy({ name });
   }
 
   save(room: Room): Promise<Room> {

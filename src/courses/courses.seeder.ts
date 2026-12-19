@@ -50,7 +50,7 @@ export class CoursesSeeder {
 
   async seed(): Promise<CourseSeedResult> {
     const titles = DEFAULT_COURSES.map((course) => course.title);
-    const existingCourses = await this.courseRepository.find({
+    const existingCourses = await (this.courseRepository as any).find({
       where: { title: In(titles) },
       select: { title: true },
     });

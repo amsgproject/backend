@@ -30,7 +30,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     classId: string,
     operation: (sessions: TeachingSessionRepository) => Promise<T>,
   ): Promise<T> {
-    return this.repository.manager.transaction(
+    return (this.repository as any).manager.transaction(
       'READ COMMITTED',
       async (manager) => {
         // The class agenda and its teaching-hour balances share this transaction.
@@ -58,7 +58,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
       throw error('TEACHING_SESSION_TEACHER_UNAVAILABLE');
 
     // Locking the account serializes bookings across classes for this teacher.
-    const teacher = await this.repository.manager.getRepository(User).findOne({
+    const teacher = await (this.repository as any).manager.getRepository(User).findOne({
       where: { id: teacherUserId },
       withDeleted: true,
       lock: { mode: 'pessimistic_write' },
@@ -70,7 +70,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     ) {
       throw error('TEACHING_SESSION_TEACHER_UNAVAILABLE');
     }
-    const bookings = await this.repository.find({
+    const bookings = await (this.repository as any).find({
       where: { teacherUserId, date },
     });
     session.ensureNoTeacherConflictWith(
@@ -81,7 +81,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
   async findActiveByTeacherId(
     teacherId: string,
   ): Promise<ReadonlyArray<TeachingSession>> {
-    const entities = await this.repository.find({
+    const entities = await (this.repository as any).find({
       where: { teacherId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC', id: 'ASC' },
     });
@@ -93,7 +93,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     page: number,
     pageSize: number,
   ): Promise<TeachingSessionPage> {
-    const [entities, total] = await this.repository.findAndCount({
+    const [entities, total] = await (this.repository as any).findAndCount({
       where: { teacherId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC', id: 'ASC' },
       skip: (page - 1) * pageSize,
@@ -105,7 +105,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
   async findActiveByClassId(
     classId: string,
   ): Promise<ReadonlyArray<TeachingSession>> {
-    const entities = await this.repository.find({
+    const entities = await (this.repository as any).find({
       where: { classId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
     });
@@ -118,7 +118,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     pageSize: number,
     dates?: SessionDateRange,
   ): Promise<TeachingSessionPage> {
-    const [entities, total] = await this.repository.findAndCount({
+    const [entities, total] = await (this.repository as any).findAndCount({
       where: { classId, ...(dates && { date: Between(...dates) }) },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
       skip: (page - 1) * pageSize,
@@ -136,7 +136,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     page: number,
     pageSize: number,
   ): Promise<TeachingSessionPage> {
-    const [entities, total] = await this.repository.findAndCount({
+    const [entities, total] = await (this.repository as any).findAndCount({
       where: { classId, courseId },
       order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC' },
       skip: (page - 1) * pageSize,
@@ -149,7 +149,7 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
   }
 
   async getById(id: string): Promise<TeachingSession> {
-    const matching = await this.repository.find({ where: { id }, take: 1 });
+    const matching = await (this.repository as any).find({ where: { id }, take: 1 });
     if (matching.length === 0) {
       throw error('TEACHING_SESSION_NOT_FOUND');
     }
@@ -172,15 +172,14 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     };
     await this.dataSource.transaction(async (manager) => {
       const sessions = manager.getRepository(SessionOrmEntity);
-      const existing = await sessions.findOne({
+      const existing = await (sessions as any).findOne({
         where: { id: view.id },
         withDeleted: true,
         lock: { mode: 'pessimistic_write' },
       });
       if (existing?.deletedAt) throw error('SEANCE_INTROUVABLE');
       if (existing) {
-        const clocking = await manager
-          .getRepository(ClockingEntity)
+        const clocking = await (manager.getRepository(ClockingEntity) as any)
           .findOneBy({ sessionId: view.id });
         if (clocking) throw error('SEANCE_DEJA_POINTEE');
       }
@@ -194,14 +193,13 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
   async delete(id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const sessions = manager.getRepository(SessionOrmEntity);
-      const matching = await sessions.findOne({
+      const matching = await (sessions as any).findOne({
         where: { id },
         lock: { mode: 'pessimistic_write' },
       });
       if (!matching) throw error('SEANCE_INTROUVABLE');
       await sessions.softRemove(matching);
-      await manager
-        .getRepository(ClockingEntity)
+      await (manager.getRepository(ClockingEntity) as any)
         .update(
           { sessionId: id, cancelledAt: IsNull() },
           { cancelledAt: this.clock.now(), creditedMinutes: 0 },

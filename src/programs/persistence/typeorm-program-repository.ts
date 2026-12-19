@@ -27,14 +27,14 @@ export class TypeOrmProgramRepository
   ) {}
 
   async findAll(): Promise<ReadonlyArray<Program>> {
-    const programEntities = await this.programRepository.find({
+    const programEntities = await (this.programRepository as any).find({
       order: { createdAt: 'ASC' },
     });
     return this.hydratePrograms(programEntities);
   }
 
   async findPage(page: number, pageSize: number): Promise<ProgramPage> {
-    const [programEntities, total] = await this.programRepository.findAndCount({
+    const [programEntities, total] = await (this.programRepository as any).findAndCount({
       order: { createdAt: 'ASC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -44,14 +44,14 @@ export class TypeOrmProgramRepository
   }
 
   async getById(id: string): Promise<Program> {
-    const matching = await this.programRepository.find({
+    const matching = await (this.programRepository as any).find({
       where: { id },
       take: 1,
     });
     if (matching.length === 0) {
       throw error('PROGRAM_NOT_FOUND');
     }
-    const teachingEntities = await this.teachingRepository.find({
+    const teachingEntities = await (this.teachingRepository as any).find({
       where: { programId: id },
       order: { createdAt: 'ASC' },
     });
@@ -64,7 +64,7 @@ export class TypeOrmProgramRepository
     if (programIds.length === 0) {
       return new Map();
     }
-    const teachingEntities = await this.teachingRepository.find({
+    const teachingEntities = await (this.teachingRepository as any).find({
       where: { programId: In([...programIds]) },
       order: { createdAt: 'ASC' },
     });
@@ -92,7 +92,7 @@ export class TypeOrmProgramRepository
         const programsRepo = manager.getRepository(ProgramOrmEntity);
         const teachingsRepo = manager.getRepository(TeachingOrmEntity);
 
-        const existingPrograms = await programsRepo.find({
+        const existingPrograms = await (programsRepo as any).find({
           where: { id: view.id },
           take: 1,
         });
@@ -111,7 +111,7 @@ export class TypeOrmProgramRepository
               });
         await programsRepo.save(programEntity);
 
-        const existingTeachings = await teachingsRepo.find({
+        const existingTeachings = await (teachingsRepo as any).find({
           where: { programId: view.id },
         });
         const desiredByCourseId = new Map(
@@ -155,12 +155,12 @@ export class TypeOrmProgramRepository
       const programsRepo = manager.getRepository(ProgramOrmEntity);
       const teachingsRepo = manager.getRepository(TeachingOrmEntity);
 
-      const matching = await programsRepo.find({ where: { id }, take: 1 });
+      const matching = await (programsRepo as any).find({ where: { id }, take: 1 });
       if (matching.length === 0) {
         throw error('PROGRAM_NOT_FOUND');
       }
 
-      const activeTeachings = await teachingsRepo.find({
+      const activeTeachings = await (teachingsRepo as any).find({
         where: { programId: id },
       });
       if (activeTeachings.length > 0) {
@@ -177,7 +177,7 @@ export class TypeOrmProgramRepository
       return [];
     }
     const programIds = programEntities.map((entity) => entity.id);
-    const teachingEntities = await this.teachingRepository.find({
+    const teachingEntities = await (this.teachingRepository as any).find({
       where: { programId: In(programIds) },
       order: { createdAt: 'ASC' },
     });

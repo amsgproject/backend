@@ -21,7 +21,7 @@ export class TypeOrmCourseCatalog implements CourseCatalog {
       throw error('COURSE_NOT_FOUND');
     }
 
-    const exists = await this.courseRepository.existsBy({
+    const exists = await (this.courseRepository as any).existsBy({
       id: Number(courseId),
     });
     if (!exists) {

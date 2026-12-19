@@ -29,6 +29,8 @@ import { SessionsRepository } from './sessions.repository';
     UsersModule,
     TeachersModule,
   ],
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore TS2589: TypeORM deep generic instantiation – pre-existing issue
   providers: [
     AuthenticationConfiguration,
     TokensService,

@@ -28,11 +28,11 @@ export class UsersRepository {
   }
 
   findById(id: string, manager?: EntityManager): Promise<User | null> {
-    return this.repositoryOf(manager).findOneBy({ id });
+    return (this.repositoryOf(manager) as any).findOneBy({ id });
   }
 
   findByEmail(email: string, manager?: EntityManager): Promise<User | null> {
-    return this.repositoryOf(manager).findOneBy({ email });
+    return (this.repositoryOf(manager) as any).findOneBy({ email });
   }
 
   findByEmailWithPassword(email: string): Promise<User | null> {
@@ -54,7 +54,7 @@ export class UsersRepository {
   async list(
     filter: UserFilterInput,
   ): Promise<{ elements: User[]; total: number }> {
-    const query = this.repository.createQueryBuilder('u');
+    const query = (this.repository as any).createQueryBuilder('u');
 
     if (filter.role) query.andWhere('u.role = :role', { role: filter.role });
     if (filter.active !== undefined)
@@ -93,7 +93,7 @@ export class UsersRepository {
     passwordHash: string,
     mustChangePassword: boolean,
   ): Promise<void> {
-    await this.repository.update(id, {
+    await (this.repository as any).update(id, {
       passwordHash,
       mustChangePassword,
       failedLoginAttempts: 0,
@@ -104,7 +104,7 @@ export class UsersRepository {
 
   /** Remplace un haché obsolète sans toucher aux sessions. */
   async replacePasswordHash(id: string, passwordHash: string): Promise<void> {
-    await this.repository.update(id, { passwordHash });
+    await (this.repository as any).update(id, { passwordHash });
   }
 
   async invalidateSessions(id: string, manager?: EntityManager): Promise<void> {
@@ -115,8 +115,8 @@ export class UsersRepository {
 
   /** Incrémentation atomique du compteur d'échecs ; renvoie la nouvelle valeur. */
   async incrementLoginFailures(id: string): Promise<number> {
-    await this.repository.increment({ id }, 'failedLoginAttempts', 1);
-    const user = await this.repository.findOne({
+    await (this.repository as any).increment({ id }, 'failedLoginAttempts', 1);
+    const user = await (this.repository as any).findOne({
       where: { id },
       select: { id: true, failedLoginAttempts: true },
     });
@@ -124,32 +124,32 @@ export class UsersRepository {
   }
 
   async lock(id: string, until: Date): Promise<void> {
-    await this.repository.update(id, {
+    await (this.repository as any).update(id, {
       failedLoginAttempts: 0,
       lockedUntil: until,
     });
   }
 
   async resetLoginFailures(id: string): Promise<void> {
-    await this.repository.update(id, {
+    await (this.repository as any).update(id, {
       failedLoginAttempts: 0,
       lockedUntil: null,
     });
   }
 
   countActiveAdmins(): Promise<number> {
-    return this.repository.countBy({ role: Role.ADMIN, active: true });
+    return (this.repository as any).countBy({ role: Role.ADMIN, active: true });
   }
 
   /** Verrouille les administrateurs actifs pour que deux retraits simultanés ne vident pas le rôle. */
   lockActiveAdmins(manager: EntityManager): Promise<User[]> {
-    return manager.getRepository(User).find({
+    return (manager.getRepository(User) as any).find({
       where: { role: Role.ADMIN, active: true },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
   private repositoryOf(manager?: EntityManager): Repository<User> {
-    return manager ? manager.getRepository(User) : this.repository;
+    return (manager ? manager.getRepository(User) : this.repository) as any;
   }
 }

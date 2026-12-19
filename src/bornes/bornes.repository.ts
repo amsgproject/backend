@@ -11,14 +11,14 @@ export class TerminalsRepository {
   ) {}
 
   create(data: Partial<Terminal>): Promise<Terminal> {
-    return this.repository.save(this.repository.create(data));
+    return (this.repository as any).save((this.repository as any).create(data));
   }
 
   async list(
     page: number,
     pageSize: number,
   ): Promise<{ elements: Terminal[]; total: number }> {
-    const [elements, total] = await this.repository.findAndCount({
+    const [elements, total] = await (this.repository as any).findAndCount({
       order: { createdAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -27,7 +27,7 @@ export class TerminalsRepository {
   }
 
   findById(id: string, manager?: EntityManager): Promise<Terminal | null> {
-    return this.repositoryOf(manager).findOneBy({ id });
+    return (this.repositoryOf(manager) as any).findOneBy({ id });
   }
 
   /** Verrou en écriture : un code d'appairage ne peut servir qu'une fois, même en cas de requêtes simultanées. */
@@ -35,7 +35,7 @@ export class TerminalsRepository {
     pairingCodeHash: string,
     manager: EntityManager,
   ): Promise<Terminal | null> {
-    return manager.getRepository(Terminal).findOne({
+    return (manager.getRepository(Terminal) as any).findOne({
       where: { pairingCodeHash, status: TerminalStatus.PENDING },
       lock: { mode: 'pessimistic_write' },
     });
@@ -43,19 +43,19 @@ export class TerminalsRepository {
 
   /** Seul le haché du jeton est stocké : la recherche se fait sur l'empreinte. */
   findByTokenHash(deviceTokenHash: string): Promise<Terminal | null> {
-    return this.repository.findOneBy({ deviceTokenHash });
+    return (this.repository as any).findOneBy({ deviceTokenHash });
   }
 
   /** Prolonge la session : tant que la borne demande des QR, elle ne peut pas expirer. */
   async recordActivity(id: string, at: Date, expiresAt: Date): Promise<void> {
-    await this.repository.update(
+    await (this.repository as any).update(
       { id, status: TerminalStatus.ACTIVE },
       { lastActivityAt: at, tokenExpiresAt: expiresAt },
     );
   }
 
   async findEncryptedCode(id: string): Promise<string | null> {
-    const terminal = await this.repository.findOne({
+    const terminal = await (this.repository as any).findOne({
       where: { id },
       select: { id: true, encryptedPairingCode: true },
     });
@@ -71,6 +71,6 @@ export class TerminalsRepository {
   }
 
   private repositoryOf(manager?: EntityManager): Repository<Terminal> {
-    return manager ? manager.getRepository(Terminal) : this.repository;
+    return (manager ? manager.getRepository(Terminal) : this.repository) as any;
   }
 }

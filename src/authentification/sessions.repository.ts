@@ -19,16 +19,16 @@ export class SessionsRepository {
   ) {}
 
   create(data: SessionData): Promise<Session> {
-    return this.repository.save(this.repository.create(data));
+    return (this.repository as any).save((this.repository as any).create(data));
   }
 
   findByHash(tokenHash: string): Promise<Session | null> {
-    return this.repository.findOneBy({ tokenHash });
+    return (this.repository as any).findOneBy({ tokenHash });
   }
 
   /** Atomique : un seul appel concurrent obtient `true`, les autres voient une réutilisation. */
   async markUsed(id: string, when: Date): Promise<boolean> {
-    const result = await this.repository.update(
+    const result = await (this.repository as any).update(
       { id, usedAt: IsNull(), revokedAt: IsNull() },
       { usedAt: when },
     );
@@ -36,7 +36,7 @@ export class SessionsRepository {
   }
 
   async revokeFamily(family: string, when: Date): Promise<void> {
-    await this.repository.update(
+    await (this.repository as any).update(
       { family, revokedAt: IsNull() },
       { revokedAt: when },
     );

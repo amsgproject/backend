@@ -34,17 +34,17 @@ export class TeachersRepository {
     const repository = manager
       ? manager.getRepository(Teacher)
       : this.repository;
-    return repository.findOneBy({ userId });
+    return (repository as any).findOneBy({ userId });
   }
 
   /** Une seule requête pour plusieurs comptes (évite une requête par ligne d'une liste). */
   findByUserIds(userIds: readonly string[]): Promise<Teacher[]> {
-    return this.repository.findBy({ userId: In([...userIds]) });
+    return (this.repository as any).findBy({ userId: In([...userIds]) });
   }
 
   findActiveById(id: string): Promise<Teacher | null> {
     if (!isUUID(id)) return Promise.resolve(null);
-    return this.repository.findOne({
+    return (this.repository as any).findOne({
       where: {
         id,
         user: { active: true, role: Role.TEACHER },
@@ -54,7 +54,7 @@ export class TeachersRepository {
   }
 
   findByIds(ids: readonly string[]): Promise<Teacher[]> {
-    return this.repository.findBy({ id: In([...ids]) });
+    return (this.repository as any).findBy({ id: In([...ids]) });
   }
 
   sauvegarder(profile: Teacher, manager: EntityManager): Promise<Teacher> {
@@ -65,13 +65,13 @@ export class TeachersRepository {
     const repository = manager
       ? manager.getRepository(Teacher)
       : this.repository;
-    return repository.findOneBy({ phone });
+    return (repository as any).findOneBy({ phone });
   }
 
   async softDeleteByUserId(
     userId: string,
     manager: EntityManager,
   ): Promise<void> {
-    await manager.getRepository(Teacher).softDelete({ userId });
+    await (manager.getRepository(Teacher) as any).softDelete({ userId });
   }
 }

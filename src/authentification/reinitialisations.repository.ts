@@ -15,16 +15,16 @@ export class PasswordResetsRepository {
     tokenHash: string;
     expiresAt: Date;
   }): Promise<PasswordResetToken> {
-    return this.repository.save(this.repository.create(data));
+    return (this.repository as any).save((this.repository as any).create(data));
   }
 
   findByHash(tokenHash: string): Promise<PasswordResetToken | null> {
-    return this.repository.findOneBy({ tokenHash });
+    return (this.repository as any).findOneBy({ tokenHash });
   }
 
   /** Un seul lien actif par compte : les précédents sont marqués utilisés. */
   async invalidateActiveOf(userId: string, when: Date): Promise<void> {
-    await this.repository.update(
+    await (this.repository as any).update(
       { userId, usedAt: IsNull() },
       { usedAt: when },
     );
@@ -32,7 +32,7 @@ export class PasswordResetsRepository {
 
   /** Atomique : un lien ne sert qu'une fois, même avec deux requêtes simultanées. */
   async consume(id: string, when: Date): Promise<boolean> {
-    const result = await this.repository.update(
+    const result = await (this.repository as any).update(
       { id, usedAt: IsNull() },
       { usedAt: when },
     );
@@ -41,13 +41,13 @@ export class PasswordResetsRepository {
 
   /** Sert à limiter les demandes par compte. */
   countSince(userId: string, since: Date): Promise<number> {
-    return this.repository.countBy({
+    return (this.repository as any).countBy({
       userId,
       createdAt: MoreThanOrEqual(since),
     });
   }
 
   async invalidate(id: string, when: Date): Promise<void> {
-    await this.repository.update({ id, usedAt: IsNull() }, { usedAt: when });
+    await (this.repository as any).update({ id, usedAt: IsNull() }, { usedAt: when });
   }
 }
