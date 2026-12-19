@@ -10,7 +10,7 @@ export class AddClockings1797700000000 implements MigrationInterface {
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
-      CREATE TABLE "clockings" (
+      CREATE TABLE IF NOT EXISTS "clockings" (
         "id"              UUID          NOT NULL DEFAULT gen_random_uuid(),
         "affectation_id"  UUID          NOT NULL,
         "teacher_id"      UUID          NOT NULL,
@@ -30,7 +30,7 @@ export class AddClockings1797700000000 implements MigrationInterface {
       )
     `);
     await queryRunner.query(`
-      CREATE INDEX "IDX_clockings_teacher_date"
+      CREATE INDEX IF NOT EXISTS "IDX_clockings_teacher_date"
       ON "clockings" ("teacher_id", "clocking_date")
       WHERE "deleted_at" IS NULL
     `);

@@ -5,7 +5,7 @@ export class AddAffectations1797600000000 implements MigrationInterface {
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
-      CREATE TABLE "affectations" (
+      CREATE TABLE IF NOT EXISTS "affectations" (
         "id"               UUID          NOT NULL DEFAULT gen_random_uuid(),
         "academic_year_id" UUID          NOT NULL,
         "teacher_id"       UUID          NOT NULL,
@@ -30,17 +30,17 @@ export class AddAffectations1797600000000 implements MigrationInterface {
       )
     `);
     await queryRunner.query(`
-      CREATE INDEX "IDX_affectations_year_teacher_day"
+      CREATE INDEX IF NOT EXISTS "IDX_affectations_year_teacher_day"
       ON "affectations" ("academic_year_id", "teacher_id", "day_of_week")
       WHERE "deleted_at" IS NULL
     `);
     await queryRunner.query(`
-      CREATE INDEX "IDX_affectations_year_class_day"
+      CREATE INDEX IF NOT EXISTS "IDX_affectations_year_class_day"
       ON "affectations" ("academic_year_id", "class_id", "day_of_week")
       WHERE "deleted_at" IS NULL
     `);
     await queryRunner.query(`
-      CREATE INDEX "IDX_affectations_year_room_day"
+      CREATE INDEX IF NOT EXISTS "IDX_affectations_year_room_day"
       ON "affectations" ("academic_year_id", "room_id", "day_of_week")
       WHERE "deleted_at" IS NULL
     `);
