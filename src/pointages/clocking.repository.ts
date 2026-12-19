@@ -47,8 +47,8 @@ export class ClockingRepository {
       .getMany() as Promise<Clocking[]>;
   }
 
-  findAll(fromDate: string, toDate: string): Promise<Clocking[]> {
-    return (this.repo as any)
+  findAll(fromDate: string, toDate: string, teacherId?: string): Promise<Clocking[]> {
+    const qb = (this.repo as any)
       .createQueryBuilder('c')
       .leftJoinAndSelect('c.affectation', 'a')
       .leftJoinAndSelect('a.teacher', 'teacher')
@@ -58,8 +58,9 @@ export class ClockingRepository {
       .where('c.clocking_date >= :fromDate', { fromDate })
       .andWhere('c.clocking_date <= :toDate', { toDate })
       .orderBy('c.clocking_date', 'DESC')
-      .addOrderBy('teacher.id', 'ASC')
-      .getMany() as Promise<Clocking[]>;
+      .addOrderBy('teacher.id', 'ASC');
+    if (teacherId) qb.andWhere('c.teacher_id = :teacherId', { teacherId });
+    return qb.getMany() as Promise<Clocking[]>;
   }
 
   save(data: Partial<Clocking>): Promise<Clocking> {

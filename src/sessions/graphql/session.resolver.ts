@@ -52,7 +52,7 @@ export class SessionResolver {
     private readonly unassignSessionTeacher: UnassignSessionTeacher,
   ) {}
 
-  @Can('update', 'Seance')
+  @Can('update', 'TeachingSession')
   @Mutation(() => SessionType, {
     name: 'assignSessionTeacher',
     description: 'Affecter un professeur actif à une séance',
@@ -65,7 +65,7 @@ export class SessionResolver {
     );
   }
 
-  @Can('update', 'Seance')
+  @Can('update', 'TeachingSession')
   @Mutation(() => SessionType, {
     name: 'unassignSessionTeacher',
     description: "Retirer explicitement le professeur d'une séance",
@@ -96,7 +96,7 @@ export class SessionResolver {
     return new SessionPageType(page.elements, page.total);
   }
 
-  @Can('read', 'Seance')
+  @Can('read', 'TeachingSession')
   @Query(() => SessionPageType, {
     name: 'classSessions',
     description: "Liste paginée des séances actives d'une classe",

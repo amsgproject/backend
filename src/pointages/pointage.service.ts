@@ -14,7 +14,7 @@ import { AcademicYearsService } from '../annees-scolaires/annees-scolaires.servi
 import { ClockingRepository } from './clocking.repository';
 import { ClockingGateway } from './clocking.gateway';
 import { timeToMinutes } from '../affectations/domain/overlap';
-import { ClockInResult, ClockingsPage } from './pointage.graphql-types';
+import { ClockInResult, ClockingDetailType, ClockingsPage } from './pointage.graphql-types';
 
 @Injectable()
 export class ClockingService {
@@ -143,6 +143,28 @@ export class ClockingService {
         clocking: null,
       };
     }
+  }
+
+  async listAll(
+    fromDate: string,
+    toDate: string,
+    teacherId?: string,
+  ): Promise<ClockingDetailType[]> {
+    const all = await this.clockings.findAll(fromDate, toDate, teacherId);
+    return all.map((c) => ({
+      id: c.id,
+      affectationId: c.affectationId,
+      teacherId: c.teacherId,
+      terminalId: c.terminalId,
+      clockingDate: c.clockingDate,
+      recordedAt: c.recordedAt,
+      teacherFirstName: c.affectation?.teacher?.user?.firstName ?? '',
+      teacherLastName: c.affectation?.teacher?.user?.lastName ?? '',
+      courseId: c.affectation?.courseId ?? '',
+      startTime: c.affectation?.startTime ?? '',
+      durationMinutes: c.affectation?.durationMinutes ?? 0,
+      roomName: c.affectation?.room?.name ?? '',
+    }));
   }
 
   async listMine(

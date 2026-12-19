@@ -10,9 +10,11 @@ import { LIMITS } from '../commun/debit/limites';
 import {
   ClockInInput,
   ClockingType,
+  ClockingDetailType,
   ClockInResult,
   ClockingsPage,
   ClockingsFilterInput,
+  ClockingsAdminFilterInput,
 } from './pointage.graphql-types';
 import { ClockingService } from './pointage.service';
 
@@ -40,5 +42,16 @@ export class ClockingResolver {
     @Args('filter', { defaultValue: {} }) filter: ClockingsFilterInput,
   ): Promise<ClockingsPage> {
     return this.clocking.listMine(user.id, filter.page, filter.pageSize);
+  }
+
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @Query(() => [ClockingDetailType], {
+    name: 'clockings',
+    description: 'Liste des pointages sur une période (admin/manager)',
+  })
+  adminClockings(
+    @Args('filter') filter: ClockingsAdminFilterInput,
+  ): Promise<ClockingDetailType[]> {
+    return this.clocking.listAll(filter.fromDate, filter.toDate, filter.teacherId);
   }
 }
