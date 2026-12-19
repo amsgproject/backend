@@ -19,6 +19,7 @@ import { ProgramsModule } from './programs/programs.module';
 import { ClassesModule } from './classes/classes.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { ClockingModule } from './pointages/pointage.module';
+import { RoomsModule } from './salles/salles.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { ClockingModule } from './pointages/pointage.module';
     ClassesModule,
     SessionsModule,
     ClockingModule,
+    RoomsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
