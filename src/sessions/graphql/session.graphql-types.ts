@@ -9,6 +9,11 @@ import {
 import { PaginationInput } from '../../commun/pagination/pagination.input';
 import { TeachingSession, TeachingHoursSummary } from '../session';
 import {
+  AssignedTeacher,
+  NoAssignedTeacher,
+  TeacherAssignment,
+} from '../assigned-teacher';
+import {
   CustomSessionDuration,
   DefaultSessionDuration,
   KeepSessionDuration,
@@ -30,9 +35,6 @@ export class SessionType {
   @Field(() => ID)
   readonly courseId: string;
 
-  @Field(() => ID, { nullable: true })
-  readonly teacherUserId?: string;
-
   @Field({ description: 'Date calendaire au format YYYY-MM-DD' })
   readonly date: string;
 
@@ -45,6 +47,15 @@ export class SessionType {
   })
   readonly durationMinutes: number;
 
+  @Field(() => ID, { nullable: true })
+  readonly teacherUserId?: string;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: 'Identifiant de la fiche professeur affectée',
+  })
+  readonly teacherId: string | undefined;
+
   constructor(session: TeachingSession) {
     const view = session.toView();
     this.id = view.id;
@@ -54,6 +65,10 @@ export class SessionType {
     this.date = view.date;
     this.startTime = view.startTime;
     this.durationMinutes = view.durationMinutes;
+    this.teacherId = view.assignedTeacher.fold<string | undefined>(
+      () => undefined,
+      (id) => id,
+    );
   }
 }
 
@@ -105,8 +120,36 @@ export class TeachingHoursSummaryType {
 @InputType('SessionFilterInput')
 export class SessionFilterInput extends PaginationInput {}
 
+@InputType('UnassignSessionTeacherInput')
+export class UnassignSessionTeacherInput {
+  @Field(() => ID)
+  @IsString()
+  @IsNotEmpty()
+  sessionId!: string;
+}
+
+@InputType('AssignSessionTeacherInput')
+export class AssignSessionTeacherInput extends UnassignSessionTeacherInput {
+  @Field(() => ID)
+  @IsString()
+  @IsNotEmpty()
+  teacherId!: string;
+}
+
 @InputType('ScheduleSessionInput')
 export class ScheduleSessionInput {
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  teacherId?: string;
+
+  toAssignedTeacher(): AssignedTeacher {
+    return this.teacherId == null
+      ? new NoAssignedTeacher()
+      : new TeacherAssignment(this.teacherId);
+  }
+
   @Field(() => ID)
   @IsString()
   @IsNotEmpty()

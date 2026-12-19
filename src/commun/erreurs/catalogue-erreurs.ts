@@ -187,6 +187,42 @@ export const ERROR_CATALOG = {
     status: 404,
     message: 'Séance introuvable',
   },
+  SEANCE_INTROUVABLE: {
+    status: 404,
+    message: 'Séance introuvable',
+  },
+  PROFESSEUR_INTROUVABLE: {
+    status: 404,
+    message: 'Professeur introuvable',
+  },
+  SEANCE_A_DEJA_UN_PROFESSEUR: {
+    status: 409,
+    message: 'Un professeur est déjà affecté à cette séance',
+  },
+  SEANCE_SANS_PROFESSEUR: {
+    status: 409,
+    message: "Aucun professeur n'est affecté à cette séance",
+  },
+  PROFESSEUR_CHEVAUCHEMENT_HORAIRE: {
+    status: 409,
+    message: 'Ce professeur est déjà affecté à une autre séance sur ce créneau',
+  },
+  POINTAGE_AUCUNE_SEANCE: {
+    status: 404,
+    message: 'Aucune séance affectée ne correspond au créneau actuel',
+  },
+  POINTAGE_HORS_CRENEAU: {
+    status: 400,
+    message: 'Le créneau de pointage de cette séance est terminé',
+  },
+  POINTAGE_DEJA_EFFECTUE: {
+    status: 409,
+    message: 'Cette séance a déjà été pointée',
+  },
+  SEANCE_DEJA_POINTEE: {
+    status: 409,
+    message: 'Cette séance a déjà été pointée et ne peut plus être modifiée',
+  },
 } as const satisfies Record<string, { status: number; message: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;

@@ -1,11 +1,17 @@
 import { Module } from '@nestjs/common';
+import { ClockingEntity } from '../pointages/pointage.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClassesModule } from '../classes/classes.module';
 import { PermissionsGuard } from '../commun/auth/garde-permissions';
 import { SettingsModule } from '../parametres/parametres.module';
 import { SettingsRegistry } from '../parametres/registre-parametres';
 import { ProgramsModule } from '../programs/programs.module';
-import { User } from '../utilisateurs/entities/utilisateur.entity';
+import { TeachersModule } from '../professeurs/professeurs.module';
+import { TeacherCatalog } from './assigned-teacher';
+import { AssignSessionTeacher } from './assign-session-teacher';
+import { UnassignSessionTeacher } from './unassign-session-teacher';
+import { ListTeacherSessions } from './list-teacher-sessions';
+import { ModuleTeacherCatalog } from './persistence/module-teacher-catalog';
 import { CancelSession } from './cancel-session';
 import { GetTeachingHoursSummary } from './get-teaching-hours-summary';
 import { SessionResolver } from './graphql/session.resolver';
@@ -36,18 +42,40 @@ export const TEACHING_SESSION_ID_GENERATOR = Symbol(
 export const TEACHING_SESSION_DURATION_POLICY = Symbol(
   'TEACHING_SESSION_DURATION_POLICY',
 );
+export const TEACHER_CATALOG = Symbol('TEACHER_CATALOG');
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SessionOrmEntity, User]),
+    TypeOrmModule.forFeature([SessionOrmEntity, ClockingEntity]),
     ClassesModule,
     ProgramsModule,
+    TeachersModule,
     SettingsModule,
   ],
   providers: [
     PermissionsGuard,
     TypeOrmSessionRepository,
     ModuleClassTeachingCatalog,
+    ModuleTeacherCatalog,
+    { provide: TEACHER_CATALOG, useExisting: ModuleTeacherCatalog },
+    {
+      provide: AssignSessionTeacher,
+      inject: [TEACHING_SESSION_REPOSITORY, TEACHER_CATALOG],
+      useFactory: (repository: TeachingSessionRepository, teachers: TeacherCatalog) =>
+        new AssignSessionTeacher(repository, teachers),
+    },
+    {
+      provide: UnassignSessionTeacher,
+      inject: [TEACHING_SESSION_REPOSITORY],
+      useFactory: (repository: TeachingSessionRepository) =>
+        new UnassignSessionTeacher(repository),
+    },
+    {
+      provide: ListTeacherSessions,
+      inject: [TEACHING_SESSION_REPOSITORY, TEACHER_CATALOG],
+      useFactory: (repository: TeachingSessionRepository, teachers: TeacherCatalog) =>
+        new ListTeacherSessions(repository, teachers),
+    },
     UuidSessionIdGenerator,
     SettingsDurationPolicy,
     {
@@ -97,18 +125,21 @@ export const TEACHING_SESSION_DURATION_POLICY = Symbol(
         CLASS_TEACHING_CATALOG,
         TEACHING_SESSION_ID_GENERATOR,
         TEACHING_SESSION_DURATION_POLICY,
+        TEACHER_CATALOG,
       ],
       useFactory: (
         repository: TeachingSessionRepository,
         teachingCatalog: ClassTeachingCatalog,
         idGenerator: TeachingSessionIdGenerator,
         durationPolicy: TeachingSessionDurationPolicy,
+        teachers: TeacherCatalog,
       ) =>
         new ScheduleSession(
           repository,
           teachingCatalog,
           idGenerator,
           durationPolicy,
+          teachers,
         ),
     },
     {
@@ -133,6 +164,9 @@ export const TEACHING_SESSION_DURATION_POLICY = Symbol(
     SessionResolver,
   ],
   exports: [
+    AssignSessionTeacher,
+    UnassignSessionTeacher,
+    ListTeacherSessions,
     ListClassSessions,
     ListTeachingSessions,
     GetTeachingHoursSummary,

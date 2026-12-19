@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isUUID } from 'class-validator';
-import { Between, Repository } from 'typeorm';
+import { Between, DataSource, IsNull, Repository } from 'typeorm';
 import { Role } from '../../commun/auth/role.enum';
 import { User } from '../../utilisateurs/entities/utilisateur.entity';
 import { error } from '../../commun/erreurs/catalogue-erreurs';
+import { Clock } from '../../commun/temps/horloge';
+import { ClockingEntity } from '../../pointages/pointage.entity';
 import {
   SessionDateRange,
   TeachingSession,
@@ -12,6 +14,7 @@ import {
   TeachingSessionRepository,
 } from '../session';
 import { SessionSlot } from '../session-slot';
+import { NoAssignedTeacher, TeacherAssignment } from '../assigned-teacher';
 import { SessionOrmEntity } from './session.orm-entity';
 
 @Injectable()
@@ -19,6 +22,8 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
   constructor(
     @InjectRepository(SessionOrmEntity)
     private readonly repository: Repository<SessionOrmEntity>,
+    private readonly dataSource: DataSource,
+    private readonly clock: Clock,
   ) {}
 
   writeForClass<T>(
@@ -33,7 +38,11 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
           'teaching-sessions:' + classId,
         ]);
         return operation(
-          new TypeOrmSessionRepository(manager.getRepository(SessionOrmEntity)),
+          new TypeOrmSessionRepository(
+            manager.getRepository(SessionOrmEntity),
+            this.dataSource,
+            this.clock,
+          ),
         );
       },
     );
@@ -67,6 +76,30 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
     session.ensureNoTeacherConflictWith(
       bookings.map((booking) => this.toDomain(booking)),
     );
+  }
+
+  async findActiveByTeacherId(
+    teacherId: string,
+  ): Promise<ReadonlyArray<TeachingSession>> {
+    const entities = await this.repository.find({
+      where: { teacherId },
+      order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC', id: 'ASC' },
+    });
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
+  async findPageByTeacherId(
+    teacherId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<TeachingSessionPage> {
+    const [entities, total] = await this.repository.findAndCount({
+      where: { teacherId },
+      order: { date: 'ASC', startTime: 'ASC', createdAt: 'ASC', id: 'ASC' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
+    return { elements: entities.map((entity) => this.toDomain(entity)), total };
   }
 
   async findActiveByClassId(
@@ -131,25 +164,49 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
       date: view.date,
       startTime: view.startTime,
       durationMinutes: view.durationMinutes,
+      teacherId: view.assignedTeacher.fold(
+        () => '',
+        (id) => id,
+      ),
       teacherUserId: view.teacherUserId ?? null,
     };
-    const existing = await this.repository.find({
-      where: { id: view.id },
-      take: 1,
+    await this.dataSource.transaction(async (manager) => {
+      const sessions = manager.getRepository(SessionOrmEntity);
+      const existing = await sessions.findOne({
+        where: { id: view.id },
+        withDeleted: true,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (existing?.deletedAt) throw error('SEANCE_INTROUVABLE');
+      if (existing) {
+        const clocking = await manager
+          .getRepository(ClockingEntity)
+          .findOneBy({ sessionId: view.id });
+        if (clocking) throw error('SEANCE_DEJA_POINTEE');
+      }
+      const entity = existing
+        ? Object.assign(existing, persisted)
+        : sessions.create({ id: view.id, ...persisted });
+      await sessions.save(entity);
     });
-    const entity =
-      existing.length > 0
-        ? Object.assign(existing[0], persisted)
-        : this.repository.create({ id: view.id, ...persisted });
-    await this.repository.save(entity);
   }
 
   async delete(id: string): Promise<void> {
-    const matching = await this.repository.find({ where: { id }, take: 1 });
-    if (matching.length === 0) {
-      throw error('TEACHING_SESSION_NOT_FOUND');
-    }
-    await this.repository.softRemove(matching[0]);
+    await this.dataSource.transaction(async (manager) => {
+      const sessions = manager.getRepository(SessionOrmEntity);
+      const matching = await sessions.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!matching) throw error('SEANCE_INTROUVABLE');
+      await sessions.softRemove(matching);
+      await manager
+        .getRepository(ClockingEntity)
+        .update(
+          { sessionId: id, cancelledAt: IsNull() },
+          { cancelledAt: this.clock.now(), creditedMinutes: 0 },
+        );
+    });
   }
 
   private toDomain(entity: SessionOrmEntity): TeachingSession {
@@ -158,7 +215,9 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
       entity.classId,
       entity.courseId,
       new SessionSlot(entity.date, entity.startTime, entity.durationMinutes),
-      entity.teacherUserId ?? undefined,
+      entity.teacherId === ''
+        ? new NoAssignedTeacher()
+        : new TeacherAssignment(entity.teacherId),
     );
   }
 }

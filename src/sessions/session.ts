@@ -1,4 +1,5 @@
 import { error } from '../commun/erreurs/catalogue-erreurs';
+import { AssignedTeacher } from './assigned-teacher';
 import { SessionDurationUpdate } from './session-duration';
 import { SessionSlot } from './session-slot';
 
@@ -36,6 +37,7 @@ export interface TeachingSessionRepository {
     requireActive: boolean,
   ): Promise<void>;
   findActiveByClassId(classId: string): Promise<ReadonlyArray<TeachingSession>>;
+  findActiveByTeacherId(teacherId: string): Promise<ReadonlyArray<TeachingSession>>;
   findPageByClassId(
     classId: string,
     page: number,
@@ -45,6 +47,11 @@ export interface TeachingSessionRepository {
   findPageByTeaching(
     classId: string,
     courseId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<TeachingSessionPage>;
+  findPageByTeacherId(
+    teacherId: string,
     page: number,
     pageSize: number,
   ): Promise<TeachingSessionPage>;
@@ -61,6 +68,7 @@ export interface TeachingSessionView {
   readonly startTime: string;
   readonly durationMinutes: number;
   readonly teacherUserId?: string;
+  readonly assignedTeacher: AssignedTeacher;
 }
 
 export class TeachingSession {
@@ -69,7 +77,7 @@ export class TeachingSession {
     private readonly classId: string,
     private readonly courseId: string,
     private readonly slot: SessionSlot,
-    private readonly teacherUserId?: string,
+    private readonly assignedTeacher: AssignedTeacher,
   ) {}
 
   hasId(id: string): boolean {
@@ -88,8 +96,16 @@ export class TeachingSession {
     return this.belongsToClass(classId) && this.courseId === courseId;
   }
 
+  isAssignedToTeacher(teacherId: string): boolean {
+    return this.assignedTeacher.matches(teacherId);
+  }
+
   conflictsWith(other: TeachingSession): boolean {
     return other.overlapsExcludingSelf(this.id, this.slot);
+  }
+
+  compareChronologically(other: TeachingSession): number {
+    return this.slot.compareChronologically(other.slot);
   }
 
   addDurationTo(accumulatedMinutes: number): number {
@@ -106,18 +122,37 @@ export class TeachingSession {
       : accumulatedMinutes;
   }
 
+  assignTeacher(teacherId: string): TeachingSession {
+    return new TeachingSession(
+      this.id,
+      this.classId,
+      this.courseId,
+      this.slot,
+      this.assignedTeacher.assign(teacherId),
+    );
+  }
+
+  unassignTeacher(): TeachingSession {
+    return new TeachingSession(
+      this.id,
+      this.classId,
+      this.courseId,
+      this.slot,
+      this.assignedTeacher.unassign(),
+    );
+  }
+
   reschedule(
     date: string,
     startTime: string,
     durationUpdate: SessionDurationUpdate,
-    teacherUserId = this.teacherUserId,
   ): TeachingSession {
     return new TeachingSession(
       this.id,
       this.classId,
       this.courseId,
       this.slot.reschedule(date, startTime, durationUpdate),
-      teacherUserId,
+      this.assignedTeacher,
     );
   }
 
@@ -150,9 +185,11 @@ export class TeachingSession {
       date: slotView.date,
       startTime: slotView.startTime,
       durationMinutes: slotView.durationMinutes,
-      ...(this.teacherUserId !== undefined && {
-        teacherUserId: this.teacherUserId,
-      }),
+      assignedTeacher: this.assignedTeacher,
+      ...(this.assignedTeacher.fold<{ teacherUserId?: string }>(
+        () => ({}),
+        (id) => ({ teacherUserId: id }),
+      )),
     };
   }
 

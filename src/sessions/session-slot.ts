@@ -68,6 +68,11 @@ export class SessionSlot {
     );
   }
 
+  compareChronologically(other: SessionSlot): number {
+    const dateOrder = this.date.localeCompare(other.date);
+    return dateOrder !== 0 ? dateOrder : this.startMinutes - other.startMinutes;
+  }
+
   reschedule(
     date: string,
     startTime: string,

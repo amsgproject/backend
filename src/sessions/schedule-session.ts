@@ -11,6 +11,17 @@ import {
 } from './session-duration';
 import { SessionSlot } from './session-slot';
 import { TeachingHoursService } from './teaching-hours-service';
+import {
+  AssignedTeacher,
+  NoAssignedTeacher,
+  TeacherCatalog,
+  UnavailableTeacherCatalog,
+} from './assigned-teacher';
+import {
+  ClassSlotAvailabilityRule,
+  SlotAvailabilityService,
+  TeacherSlotAvailabilityRule,
+} from './slot-availability-service';
 
 export class ScheduleSession {
   private readonly teachingHours = new TeachingHoursService();
@@ -20,6 +31,7 @@ export class ScheduleSession {
     private readonly teachingCatalog: ClassTeachingCatalog,
     private readonly idGenerator: TeachingSessionIdGenerator,
     private readonly durationPolicy: TeachingSessionDurationPolicy,
+    private readonly teachers: TeacherCatalog = new UnavailableTeacherCatalog(),
   ) {}
 
   async execute(
@@ -28,8 +40,12 @@ export class ScheduleSession {
     date: string,
     startTime: string,
     durationChoice: SessionDurationChoice,
-    teacherUserId?: string,
+    assignedTeacher: AssignedTeacher = new NoAssignedTeacher(),
   ): Promise<TeachingSession> {
+    await assignedTeacher.fold(
+      () => Promise.resolve(),
+      (teacherId) => this.teachers.ensureActiveTeacherExists(teacherId),
+    );
     const plannedMinutes = await this.teachingCatalog.getPlannedMinutes(
       classId,
       courseId,
@@ -54,11 +70,19 @@ export class ScheduleSession {
         classId,
         courseId,
         slot,
-        teacherUserId,
+        assignedTeacher,
       );
       balance.allocate(session);
-      session.ensureNoConflictWith(classSessions);
-      await sessions.ensureTeacherAvailable(session, true);
+      const teacherSessions = await assignedTeacher.fold<
+        Promise<ReadonlyArray<TeachingSession>>
+      >(
+        () => Promise.resolve([]),
+        (teacherId) => sessions.findActiveByTeacherId(teacherId),
+      );
+      new SlotAvailabilityService().ensureAvailable(session, [
+        new ClassSlotAvailabilityRule(classSessions),
+        new TeacherSlotAvailabilityRule(teacherSessions),
+      ]);
       await sessions.save(session);
       return session;
     });

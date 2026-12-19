@@ -45,3 +45,12 @@ TEACHING_SESSION_OVERLAP;409;Cette séance chevauche une autre séance déjà pr
 TEACHING_SESSION_TEACHER_UNAVAILABLE;400;Sélectionnez un compte professeur actif;nouveau
 TEACHING_SESSION_TEACHER_OVERLAP;409;Ce professeur a déjà une séance sur ce créneau;nouveau
 TEACHING_SESSION_NOT_FOUND;404;Séance introuvable;nouveau
+PROFESSEUR_INTROUVABLE;404;Professeur introuvable;nouveau
+SEANCE_A_DEJA_UN_PROFESSEUR;409;Un professeur est déjà affecté à cette séance;nouveau
+SEANCE_SANS_PROFESSEUR;409;Aucun professeur n'est affecté à cette séance;nouveau
+PROFESSEUR_CHEVAUCHEMENT_HORAIRE;409;Ce professeur est déjà affecté à une autre séance sur ce créneau;nouveau
+SEANCE_INTROUVABLE;404;Séance introuvable;nouveau
+POINTAGE_AUCUNE_SEANCE;404;Aucune séance affectée ne correspond au créneau actuel;nouveau
+POINTAGE_HORS_CRENEAU;400;Le créneau de pointage de cette séance est terminé;nouveau
+POINTAGE_DEJA_EFFECTUE;409;Cette séance a déjà été pointée;nouveau
+SEANCE_DEJA_POINTEE;409;Cette séance a déjà été pointée et ne peut plus être modifiée;nouveau

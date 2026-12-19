@@ -11,13 +11,18 @@ Chaque sous-dossier a une responsabilité unique (principe de *Common Closure* a
   - [ADR-0004 — Module `classes` et attribution d'un programme pédagogique à une classe](./adrs/0004-attribution-programme-classe.md)
   - [ADR-0005-v1 — Gouvernance de la documentation vivante, codification et versionnement sans suppression](./adrs/0005-v1-gouvernance-documentation-vivante-et-versionnement.md)
   - [ADR-0006-v1 — Cadrage métier des séances d'enseignement d'une classe, décompte horaire et abandon de la notion intermédiaire d'emploi du temps](./adrs/0006-v1-cadrage-seances-enseignement-classe.md)
+  - [ADR-0007-v1 — Affectation d'un professeur sur une séance, positionnement DDD du Créneau et disponibilité horaire](./adrs/0007-v1-affectation-professeur-et-disponibilite-creneau.md)
+  - [ADR-0008-v1 — Pointage d'arrivée par QR pour une séance affectée](./adrs/0008-v1-pointage-arrivee-par-qr.md)
 - [`specs/`](./specs/) : **Spécifications vivantes en Gherkin** (`.feature`) — le *quoi* exprimé en langage métier pur (français, zéro jargon technique).
   - [programmes.feature](./specs/programmes.feature)
   - [attribution-programme-classe.feature](./specs/attribution-programme-classe.feature)
   - [seances.feature](./specs/seances.feature)
+  - [pointage.feature](./specs/pointage.feature)
 - [`suivi/`](./suivi/) : **Tableaux TPP TF/TL & bilans qualité** — l'*avancement* concret par fonctionnalité (`RED`/`GREEN`, couverture 100 %, score de mutation StrykerJS, conformité OO).
   - [programmes-tpp.md](./suivi/programmes-tpp.md)
   - [attribution-programme-classe-tpp.md](./suivi/attribution-programme-classe-tpp.md)
   - [seances-tpp.md](./suivi/seances-tpp.md)
+  - [affectation-professeur-seance-tpp.md](./suivi/affectation-professeur-seance-tpp.md)
+  - [pointage-tpp.md](./suivi/pointage-tpp.md)
 
 La documentation générale du projet (lancement, variables d'environnement, sécurité, rôles, dépendances) se trouve dans [`README.md`](../README.md) à la racine du dépôt.

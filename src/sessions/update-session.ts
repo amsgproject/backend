@@ -9,6 +9,11 @@ import {
   TeachingSessionDurationPolicy,
 } from './session-duration';
 import { TeachingHoursService } from './teaching-hours-service';
+import {
+  ClassSlotAvailabilityRule,
+  SlotAvailabilityService,
+  TeacherSlotAvailabilityRule,
+} from './slot-availability-service';
 
 export class UpdateSession {
   private readonly teachingHours = new TeachingHoursService();
@@ -24,7 +29,6 @@ export class UpdateSession {
     date: string,
     startTime: string,
     durationUpdate: SessionDurationUpdate,
-    teacherUserId?: string,
   ): Promise<TeachingSession> {
     const original = await this.sessions.getById(sessionId);
     const { classId, courseId } = original.toView();
@@ -41,7 +45,6 @@ export class UpdateSession {
         date,
         startTime,
         durationUpdate,
-        teacherUserId,
       );
       durationUpdate.ensureAllowedBy(minimum);
       const classSessions = await sessions.findActiveByClassId(classId);
@@ -53,12 +56,16 @@ export class UpdateSession {
         classSessions,
       );
       balance.allocate(rescheduledSession);
-      rescheduledSession.ensureNoConflictWith(classSessions);
-      await sessions.ensureTeacherAvailable(
-        rescheduledSession,
-        teacherUserId !== undefined &&
-          teacherUserId !== currentSession.toView().teacherUserId,
-      );
+      const teacherSessions = await currentSession
+        .toView()
+        .assignedTeacher.fold<Promise<ReadonlyArray<TeachingSession>>>(
+          () => Promise.resolve([]),
+          (teacherId) => sessions.findActiveByTeacherId(teacherId),
+        );
+      new SlotAvailabilityService().ensureAvailable(rescheduledSession, [
+        new ClassSlotAvailabilityRule(classSessions),
+        new TeacherSlotAvailabilityRule(teacherSessions),
+      ]);
       await sessions.save(rescheduledSession);
       return rescheduledSession;
     });

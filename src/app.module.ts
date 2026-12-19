@@ -18,6 +18,7 @@ import { CoursesModule } from './courses/courses.module';
 import { ProgramsModule } from './programs/programs.module';
 import { ClassesModule } from './classes/classes.module';
 import { SessionsModule } from './sessions/sessions.module';
+import { ClockingModule } from './pointages/pointage.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { SessionsModule } from './sessions/sessions.module';
     ProgramsModule,
     ClassesModule,
     SessionsModule,
+    ClockingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,4 +1,5 @@
 import { ExpectedErrorAssertion } from '../../test/support/expected-error-assertion';
+import { NoAssignedTeacher } from './assigned-teacher';
 import {
   FixedDurationPolicy,
   InMemoryClassTeachingCatalog,
@@ -36,6 +37,7 @@ describe('ScheduleSession', () => {
     );
 
     expect(created.toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: 'session-1',
       classId: '4eme-A',
       courseId: 'course-math',
@@ -46,6 +48,7 @@ describe('ScheduleSession', () => {
     const page = await listClassSessions.execute('4eme-A', 1, 20);
     expect(page.elements.map((session) => session.toView())).toEqual([
       {
+        assignedTeacher: new NoAssignedTeacher(),
         id: 'session-1',
         classId: '4eme-A',
         courseId: 'course-math',
@@ -79,6 +82,7 @@ describe('ScheduleSession', () => {
     );
 
     expect(created.toView()).toEqual({
+      assignedTeacher: new NoAssignedTeacher(),
       id: 'session-1',
       classId: '4eme-A',
       courseId: 'course-math',

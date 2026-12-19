@@ -12,9 +12,49 @@ input AssignProgramInput {
   programId: ID!
 }
 
+input AssignSessionTeacherInput {
+  sessionId: ID!
+  teacherId: ID!
+}
+
 input CheckTerminalQrInput {
   """Contenu lu dans le QR affiché par la borne"""
   content: String!
+}
+
+input ClockInInput {
+  """QR signé affiché par la borne"""
+  content: String!
+}
+
+type ClockInResult {
+  accepted: Boolean!
+  clocking: ClockingType
+  message: String!
+  rejectionCode: String
+}
+
+type ClockingType {
+  cancelledAt: DateTime
+  creditedMinutes: Int!
+  id: ID!
+  recordedAt: DateTime!
+  scheduledMinutes: Int!
+  sessionId: ID!
+  teacherId: ID!
+  terminalId: ID!
+}
+
+input ClockingsFilterInput {
+  page: Int! = 1
+
+  """Maximum 100"""
+  pageSize: Int! = 20
+}
+
+type ClockingsPage {
+  elements: [ClockingType!]!
+  total: Int!
 }
 
 """Cours (matière) enseigné à l'école"""
@@ -100,6 +140,9 @@ type Mutation {
   """Attribuer un programme à une classe (rejeté si elle en suit déjà un)"""
   assignProgramToClass(input: AssignProgramInput!): SchoolClass!
 
+  """Affecter un professeur actif à une séance"""
+  assignSessionTeacher(input: AssignSessionTeacherInput!): TeachingSession!
+
   """
   Annulation (suppression logique) de la séance et restitution du crédit horaire
   """
@@ -112,6 +155,9 @@ type Mutation {
 
   """Désactiver ou réactiver un compte"""
   changeUserActivation(active: Boolean!, id: ID!): User!
+
+  """Pointer son arrivée en scannant le QR de la borne"""
+  clockIn(input: ClockInInput!): ClockInResult!
   createCourse(data: CreateCourseInput!): Course!
 
   """Créer un programme pédagogique avec ou sans maquette initiale"""
@@ -182,6 +228,9 @@ type Mutation {
 
   """Retirer le programme suivi par une classe"""
   unassignProgramFromClass(classId: ID!): SchoolClass!
+
+  """Retirer explicitement le professeur d'une séance"""
+  unassignSessionTeacher(input: UnassignSessionTeacherInput!): TeachingSession!
   updateCourse(data: UpdateCourseInput!, id: Int!): Course!
 
   """
@@ -261,6 +310,7 @@ type Query {
 
   """L'utilisateur connecté"""
   me: User!
+  myClockings(filter: ClockingsFilterInput! = {}): ClockingsPage!
 
   """Fiche du professeur connecté"""
   myTeacherProfile: Teacher
@@ -284,6 +334,9 @@ type Query {
 
   """Paramètres de l'école avec leur valeur actuelle"""
   settings: [Setting!]!
+
+  """Planning paginé d'un professeur actif"""
+  teacherSessions(filter: SessionFilterInput, teacherId: ID!): TeachingSessionPage!
 
   """
   Bilan horaire (prévu, programmé, restant en minutes) d'un enseignement pour une classe
@@ -319,6 +372,7 @@ input ScheduleSessionInput {
   """Durée en minutes (120 par défaut si omise)"""
   durationMinutes: Int
   startTime: String!
+  teacherId: ID
 }
 
 """Classe de l'établissement"""
@@ -426,6 +480,9 @@ type TeachingSession {
 
   """Heure de début au format HH:mm"""
   startTime: String!
+
+  """Identifiant de la fiche professeur affectée"""
+  teacherId: ID
 }
 
 """Liste paginée des séances actives"""
@@ -497,6 +554,10 @@ type TerminalWithPairingCode {
 type TerminalsPage {
   elements: [Terminal!]!
   total: Int!
+}
+
+input UnassignSessionTeacherInput {
+  sessionId: ID!
 }
 
 input UpdateCourseInput {
