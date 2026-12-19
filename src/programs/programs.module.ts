@@ -33,6 +33,8 @@ export const ID_GENERATOR = Symbol('ID_GENERATOR');
   imports: [
     TypeOrmModule.forFeature([ProgramOrmEntity, TeachingOrmEntity, Course]),
   ],
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore TS2589: TypeORM deep generic instantiation – pre-existing issue
   providers: [
     PermissionsGuard,
     TypeOrmProgramRepository,
