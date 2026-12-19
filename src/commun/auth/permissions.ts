@@ -18,6 +18,8 @@ export type PermissionSubject =
   | 'Program'
   | 'SchoolClass'
   | 'Assignment'
+  | 'AcademicYear'
+  | 'Room'
   | 'TeachingSession'
   | 'Clocking'
   | 'Invoice'
@@ -65,7 +67,6 @@ export function definePermissions(profile: PermissionsProfile): Permissions {
           'Course',
           'Program',
           'SchoolClass',
-          'Assignment',
           'TeachingSession',
         ],
       );
@@ -73,6 +74,7 @@ export function definePermissions(profile: PermissionsProfile): Permissions {
     case Role.TEACHER: {
       const own = { teacherId: profile.teacherId ?? null };
       can('read', ['TeachingSession', 'Clocking', 'Invoice'], own);
+      can('read', ['Course', 'AcademicYear']);
       break;
     }
   }

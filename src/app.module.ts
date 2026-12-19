@@ -19,6 +19,10 @@ import { ProgramsModule } from './programs/programs.module';
 import { ClassesModule } from './classes/classes.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { ClockingModule } from './pointages/pointage.module';
+import { RoomsModule } from './salles/salles.module';
+import { AcademicYearsModule } from './annees-scolaires/annees-scolaires.module';
+import { AffectationsModule } from './affectations/affectations.module';
+import { BillingModule } from './facturation/facturation.module';
 
 @Module({
   imports: [
@@ -55,6 +59,10 @@ import { ClockingModule } from './pointages/pointage.module';
     ClassesModule,
     SessionsModule,
     ClockingModule,
+    RoomsModule,
+    AcademicYearsModule,
+    AffectationsModule,
+    BillingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,10 +1,13 @@
+import { UseGuards } from '@nestjs/common';
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
+import { PermissionsGuard } from '../commun/auth/garde-permissions';
+import { Can } from '../commun/auth/peut.decorateur';
 import { CoursesService } from './courses.service';
 import { Course } from './entities/course.entity';
 import { CreateCourseInput } from './dto/create-course.input';
 import { UpdateCourseInput } from './dto/update-course.input';
-import { Can } from '../commun/auth/peut.decorateur';
 
+@UseGuards(PermissionsGuard)
 @Resolver(() => Course)
 export class CoursesResolver {
   constructor(private readonly coursesService: CoursesService) {}
@@ -38,7 +41,8 @@ export class CoursesResolver {
 
   @Can('delete', 'Course')
   @Mutation(() => Boolean)
-  removeCourse(@Args('id', { type: () => Int }) id: number) {
-    return this.coursesService.remove(id);
+  async removeCourse(@Args('id', { type: () => Int }) id: number) {
+    await this.coursesService.remove(id);
+    return true;
   }
 }

@@ -1,22 +1,19 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { Injectable } from '@nestjs/common';
 import { TerminalsService } from '../bornes/bornes.service';
-import { Terminal, TerminalStatus } from '../bornes/entities/borne.entity';
 import { error } from '../commun/erreurs/catalogue-erreurs';
 import { isUniquenessViolation } from '../commun/erreurs/erreurs';
 import { Clock } from '../commun/temps/horloge';
-import { Role } from '../commun/auth/role.enum';
 import { SettingsService } from '../parametres/parametres.service';
 import {
-  CLOCKING_WINDOW_AFTER,
   CLOCKING_WINDOW_BEFORE,
+  CLOCKING_WINDOW_AFTER,
 } from '../parametres/parametres-pointage';
-import { Teacher } from '../professeurs/entities/professeur.entity';
 import { TeachersRepository } from '../professeurs/professeurs.repository';
-import { User } from '../utilisateurs/entities/utilisateur.entity';
-import { SessionOrmEntity } from '../sessions/persistence/session.orm-entity';
-import { ClockingEntity, ClockingAttemptEntity } from './pointage.entity';
-import { ClockingWindow } from './clocking-window';
+import { AffectationsRepository } from '../affectations/affectations.repository';
+import { AcademicYearsService } from '../annees-scolaires/annees-scolaires.service';
+import { ClockingRepository } from './clocking.repository';
+import { ClockingGateway } from './clocking.gateway';
+import { timeToMinutes } from '../affectations/domain/overlap';
 import { ClockInResult, ClockingsPage } from './pointage.graphql-types';
 
 @Injectable()
@@ -26,7 +23,10 @@ export class ClockingService {
     private readonly teachers: TeachersRepository,
     private readonly settings: SettingsService,
     private readonly clock: Clock,
-    private readonly dataSource: DataSource,
+    private readonly affectations: AffectationsRepository,
+    private readonly academicYears: AcademicYearsService,
+    private readonly clockings: ClockingRepository,
+    private readonly gateway: ClockingGateway,
   ) {}
 
   async clockIn(userId: string, qrContent: string): Promise<ClockInResult> {
@@ -37,57 +37,81 @@ export class ClockingService {
         this.settings.get(CLOCKING_WINDOW_BEFORE),
         this.settings.get(CLOCKING_WINDOW_AFTER),
       ]);
-      const clocking = await this.dataSource.transaction(async (manager) => {
-        const user = await manager.getRepository(User).findOne({
-          where: { id: userId, active: true, role: Role.TEACHER },
-          lock: { mode: 'pessimistic_write' },
+
+      const teacher = await this.teachers.findByUserId(userId);
+      if (!teacher) throw error('PROFESSEUR_INTROUVABLE');
+      const activeTeacher = await this.teachers.findActiveById(teacher.id);
+      if (!activeTeacher) throw error('PROFESSEUR_INTROUVABLE');
+
+      const activeYear = await this.academicYears.getActive();
+
+      // ISO weekday: 1=Monday … 7=Sunday → keep 1-5 (Sat/Sun have no affectations)
+      const jsDay = now.getDay(); // 0=Sunday
+      const isoDay = jsDay === 0 ? 7 : jsDay;
+
+      if (isoDay > 5) throw error('POINTAGE_AUCUNE_SEANCE');
+
+      // All weekly affectations for this teacher, today's weekday
+      const slots = await this.affectations.findByYearAndDay(activeYear.id, isoDay);
+      const teacherSlots = slots.filter((s) => s.teacherId === teacher.id);
+
+      if (teacherSlots.length === 0) throw error('POINTAGE_AUCUNE_SEANCE');
+
+      const dateStr = now.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+      const nowMs = now.getTime();
+
+      // Find eligible slot: within [startTime - before, startTime + after] and not already clocked
+      const eligible = teacherSlots
+        .map((slot) => {
+          const startMs = Date.parse(`${dateStr}T${slot.startTime}:00.000Z`);
+          return { slot, startMs };
+        })
+        .filter(
+          ({ startMs }) =>
+            nowMs >= startMs - before * 60_000 &&
+            nowMs <= startMs + after * 60_000,
+        )
+        .sort((a, b) => Math.abs(a.startMs - nowMs) - Math.abs(b.startMs - nowMs));
+
+      if (eligible.length === 0) {
+        // Check if any slot is "in progress but window closed"
+        const inProgress = teacherSlots.some(({ startTime, durationMinutes }) => {
+          const startMs = Date.parse(`${dateStr}T${startTime}:00.000Z`);
+          return nowMs >= startMs - before * 60_000 && nowMs < startMs + durationMinutes * 60_000;
         });
-        if (!user) throw error('PROFESSEUR_INTROUVABLE');
-        const teacher = await manager
-          .getRepository(Teacher)
-          .findOne({ where: { userId }, lock: { mode: 'pessimistic_write' } });
-        if (!teacher) throw error('PROFESSEUR_INTROUVABLE');
-        const activeTerminal = await manager.getRepository(Terminal).findOne({
-          where: { id: terminal.id, status: TerminalStatus.ACTIVE },
-          lock: { mode: 'pessimistic_read' },
-        });
-        if (!activeTerminal) throw error('TERMINAL_QR_INVALID');
-        const dates = [-1, 0, 1].map((offset) =>
-          new Date(now.getTime() + offset * 86_400_000)
-            .toISOString()
-            .slice(0, 10),
+        throw error(inProgress ? 'POINTAGE_HORS_CRENEAU' : 'POINTAGE_AUCUNE_SEANCE');
+      }
+
+      // Find first eligible not yet clocked
+      let selected: (typeof eligible)[number] | undefined;
+      for (const candidate of eligible) {
+        const existing = await this.clockings.findByAffectationAndDate(
+          candidate.slot.id,
+          dateStr,
         );
-        const sessions = await manager
-          .getRepository(SessionOrmEntity)
-          .createQueryBuilder('session')
-          .where('session.teacherId = :teacherId', { teacherId: teacher.id })
-          .andWhere('session.date IN (:...dates)', { dates })
-          .orderBy('session.id', 'ASC')
-          .setLock('pessimistic_write')
-          .getMany();
-        const punches =
-          sessions.length === 0
-            ? []
-            : await manager.getRepository(ClockingEntity).find({
-                where: {
-                  sessionId: In(sessions.map((session) => session.id)),
-                },
-              });
-        const selected = new ClockingWindow(before, after).choose(
-          sessions,
-          punches.map((punch) => punch.sessionId),
-          now.getTime(),
-        );
-        return manager.getRepository(ClockingEntity).save({
-          sessionId: selected.id,
-          teacherId: teacher.id,
-          terminalId: terminal.id,
-          recordedAt: now,
-          scheduledMinutes: selected.durationMinutes,
-          creditedMinutes: selected.durationMinutes,
-          cancelledAt: null,
-        });
+        if (!existing) {
+          selected = candidate;
+          break;
+        }
+      }
+
+      if (!selected) throw error('POINTAGE_DEJA_EFFECTUE');
+
+      const clocking = await this.clockings.save({
+        affectationId: selected.slot.id,
+        teacherId: teacher.id,
+        terminalId: terminal.id,
+        clockingDate: dateStr,
+        recordedAt: now,
       });
+
+      // Push real-time notification to the terminal screen via WebSocket
+      this.gateway.notifyTerminal(terminal.id, {
+        teacherName: `${activeTeacher.user?.firstName ?? ''} ${activeTeacher.user?.lastName ?? ''}`.trim(),
+        startTime: selected.slot.startTime,
+        recordedAt: now.toISOString(),
+      });
+
       return {
         accepted: true,
         rejectionCode: null,
@@ -98,14 +122,9 @@ export class ClockingService {
       const failure = isUniquenessViolation(caught)
         ? error('POINTAGE_DEJA_EFFECTUE')
         : caught;
-      if (!(failure instanceof HttpException)) throw failure;
-      const response = failure.getResponse();
-      if (
-        typeof response !== 'object' ||
-        !('code' in response) ||
-        !('message' in response)
-      )
-        throw failure;
+      if (!(failure instanceof Error)) throw failure;
+      const response = (failure as any).response;
+      if (!response || !('code' in response) || !('message' in response)) throw failure;
       const code = String(response.code);
       if (
         ![
@@ -117,9 +136,6 @@ export class ClockingService {
         ].includes(code)
       )
         throw failure;
-      await this.dataSource
-        .getRepository(ClockingAttemptEntity)
-        .save({ userId, recordedAt: now, rejectionCode: code });
       return {
         accepted: false,
         rejectionCode: code,
@@ -137,14 +153,17 @@ export class ClockingService {
     const teacher = await this.teachers.findByUserId(userId);
     if (!teacher || !(await this.teachers.findActiveById(teacher.id)))
       throw error('PROFESSEUR_INTROUVABLE');
-    const [elements, total] = await this.dataSource
-      .getRepository(ClockingEntity)
-      .findAndCount({
-        where: { teacherId: teacher.id },
-        order: { recordedAt: 'DESC', id: 'DESC' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      });
-    return { elements, total };
+
+    // Build date range: last 30 days by default for pagination
+    const to = new Date();
+    const from = new Date(to);
+    from.setDate(from.getDate() - 365);
+    const fromStr = from.toISOString().slice(0, 10);
+    const toStr = to.toISOString().slice(0, 10);
+
+    const all = await this.clockings.findByTeacher(teacher.id, fromStr, toStr);
+    const total = all.length;
+    const elements = all.slice((page - 1) * pageSize, page * pageSize);
+    return { elements: elements as any, total };
   }
 }

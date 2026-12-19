@@ -13,7 +13,11 @@ export interface AuthenticatedRequest {
   headers?: { authorization?: string };
 }
 
-export const requeteDu = (context: ExecutionContext): AuthenticatedRequest =>
-  GqlExecutionContext.create(context).getContext<{
+export const requeteDu = (context: ExecutionContext): AuthenticatedRequest => {
+  if (context.getType() === 'http') {
+    return context.switchToHttp().getRequest<AuthenticatedRequest>();
+  }
+  return GqlExecutionContext.create(context).getContext<{
     req: AuthenticatedRequest;
   }>().req;
+};

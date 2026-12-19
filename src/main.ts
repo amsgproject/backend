@@ -1,6 +1,7 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -9,6 +10,9 @@ async function bootstrap() {
 
   // Docker envoie SIGTERM à chaque déploiement : fermer proprement la base et les requêtes en cours.
   app.enableShutdownHooks();
+
+  // WebSocket adapter pour les notifications temps réel vers les bornes.
+  app.useWebSocketAdapter(new IoAdapter(app));
 
   if (process.env.PROXY_FIABLE === 'true') {
     app.set('trust proxy', 1);
