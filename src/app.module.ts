@@ -21,6 +21,7 @@ import { SessionsModule } from './sessions/sessions.module';
 import { ClockingModule } from './pointages/pointage.module';
 import { RoomsModule } from './salles/salles.module';
 import { AcademicYearsModule } from './annees-scolaires/annees-scolaires.module';
+import { AffectationsModule } from './affectations/affectations.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { AcademicYearsModule } from './annees-scolaires/annees-scolaires.module'
     ClockingModule,
     RoomsModule,
     AcademicYearsModule,
+    AffectationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
