@@ -30,6 +30,14 @@ ANNUAL_HOURS_INVALID;400;Le volume horaire annuel doit être un entier stricteme
 COURSE_ALREADY_IN_PROGRAM;409;Cette matière est déjà associée à ce programme;nouveau
 COURSE_NOT_FOUND;404;Matière introuvable;nouveau
 COURSE_NOT_IN_PROGRAM;404;Cette matière n'est pas associée à ce programme;nouveau
+ACADEMIC_YEAR_NOT_FOUND;404;Année scolaire introuvable;nouveau
+ACADEMIC_YEAR_ALREADY_ACTIVE;409;Une autre année scolaire est déjà active;nouveau
+ROOM_NOT_FOUND;404;Salle introuvable;nouveau
+ROOM_NAME_TAKEN;409;Ce nom de salle est déjà utilisé;nouveau
+AFFECTATION_NOT_FOUND;404;Affectation introuvable;nouveau
+AFFECTATION_TEACHER_CONFLICT;409;Ce professeur a déjà un cours sur ce créneau;nouveau
+AFFECTATION_CLASS_CONFLICT;409;Cette classe a déjà un cours sur ce créneau;nouveau
+AFFECTATION_ROOM_CONFLICT;409;Cette salle est déjà occupée sur ce créneau;nouveau
 CLASS_NAME_INVALID;400;Le nom de la classe ne peut pas être vide;nouveau
 CLASS_NAME_ALREADY_USED;409;Une classe avec ce nom existe déjà;nouveau
 CLASS_NOT_FOUND;404;Classe introuvable;nouveau
@@ -45,11 +53,11 @@ TEACHING_SESSION_OVERLAP;409;Cette séance chevauche une autre séance déjà pr
 TEACHING_SESSION_TEACHER_UNAVAILABLE;400;Sélectionnez un compte professeur actif;nouveau
 TEACHING_SESSION_TEACHER_OVERLAP;409;Ce professeur a déjà une séance sur ce créneau;nouveau
 TEACHING_SESSION_NOT_FOUND;404;Séance introuvable;nouveau
+SEANCE_INTROUVABLE;404;Séance introuvable;nouveau
 PROFESSEUR_INTROUVABLE;404;Professeur introuvable;nouveau
 SEANCE_A_DEJA_UN_PROFESSEUR;409;Un professeur est déjà affecté à cette séance;nouveau
 SEANCE_SANS_PROFESSEUR;409;Aucun professeur n'est affecté à cette séance;nouveau
 PROFESSEUR_CHEVAUCHEMENT_HORAIRE;409;Ce professeur est déjà affecté à une autre séance sur ce créneau;nouveau
-SEANCE_INTROUVABLE;404;Séance introuvable;nouveau
 POINTAGE_AUCUNE_SEANCE;404;Aucune séance affectée ne correspond au créneau actuel;nouveau
 POINTAGE_HORS_CRENEAU;400;Le créneau de pointage de cette séance est terminé;nouveau
 POINTAGE_DEJA_EFFECTUE;409;Cette séance a déjà été pointée;nouveau

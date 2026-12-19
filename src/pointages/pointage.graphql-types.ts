@@ -17,7 +17,7 @@ export class ClockingType {
   id!: string;
 
   @Field(() => ID)
-  sessionId!: string;
+  affectationId!: string;
 
   @Field(() => ID)
   teacherId!: string;
@@ -26,16 +26,10 @@ export class ClockingType {
   terminalId!: string;
 
   @Field()
+  clockingDate!: string;
+
+  @Field()
   recordedAt!: Date;
-
-  @Field(() => Int)
-  scheduledMinutes!: number;
-
-  @Field(() => Int)
-  creditedMinutes!: number;
-
-  @Field(() => Date, { nullable: true })
-  cancelledAt!: Date | null;
 }
 
 @InputType()
