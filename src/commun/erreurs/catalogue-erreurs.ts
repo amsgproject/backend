@@ -123,6 +123,32 @@ export const ERROR_CATALOG = {
     status: 404,
     message: "Cette matière n'est pas associée à ce programme",
   },
+  ACADEMIC_YEAR_NOT_FOUND: {
+    status: 404,
+    message: 'Année scolaire introuvable',
+  },
+  ACADEMIC_YEAR_ALREADY_ACTIVE: {
+    status: 409,
+    message: 'Une autre année scolaire est déjà active',
+  },
+  ROOM_NOT_FOUND: { status: 404, message: 'Salle introuvable' },
+  ROOM_NAME_TAKEN: { status: 409, message: 'Ce nom de salle est déjà utilisé' },
+  AFFECTATION_NOT_FOUND: {
+    status: 404,
+    message: 'Affectation introuvable',
+  },
+  AFFECTATION_TEACHER_CONFLICT: {
+    status: 409,
+    message: 'Ce professeur a déjà un cours sur ce créneau',
+  },
+  AFFECTATION_CLASS_CONFLICT: {
+    status: 409,
+    message: 'Cette classe a déjà un cours sur ce créneau',
+  },
+  AFFECTATION_ROOM_CONFLICT: {
+    status: 409,
+    message: 'Cette salle est déjà occupée sur ce créneau',
+  },
   CLASS_NAME_INVALID: {
     status: 400,
     message: 'Le nom de la classe ne peut pas être vide',
