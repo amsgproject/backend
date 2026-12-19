@@ -34,9 +34,9 @@ export class CreateAffectationInput {
   @IsUUID()
   roomId!: string;
 
-  @Field(() => Int, { description: '1=Lundi … 5=Vendredi' })
+  @Field(() => Int, { description: '1=Lundi … 6=Samedi' })
   @IsInt()
-  @IsIn([1, 2, 3, 4, 5])
+  @IsIn([1, 2, 3, 4, 5, 6])
   dayOfWeek!: number;
 
   @Field({ description: 'Heure de début HH:mm' })

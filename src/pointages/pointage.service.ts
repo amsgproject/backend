@@ -45,11 +45,11 @@ export class ClockingService {
 
       const activeYear = await this.academicYears.getActive();
 
-      // ISO weekday: 1=Monday … 7=Sunday → keep 1-5 (Sat/Sun have no affectations)
+      // ISO weekday: 1=Monday … 7=Sunday → cours du lundi au samedi, aucun le dimanche
       const jsDay = now.getDay(); // 0=Sunday
       const isoDay = jsDay === 0 ? 7 : jsDay;
 
-      if (isoDay > 5) throw error('POINTAGE_AUCUNE_SEANCE');
+      if (isoDay > 6) throw error('POINTAGE_AUCUNE_SEANCE');
 
       // All weekly affectations for this teacher, today's weekday
       const slots = await this.affectations.findByYearAndDay(activeYear.id, isoDay);

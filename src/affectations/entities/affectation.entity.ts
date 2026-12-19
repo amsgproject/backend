@@ -19,11 +19,12 @@ export enum DayOfWeek {
   WEDNESDAY = 3,
   THURSDAY = 4,
   FRIDAY = 5,
+  SATURDAY = 6,
 }
 
 registerEnumType(DayOfWeek, {
   name: 'DayOfWeek',
-  description: '1=Lundi, 2=Mardi, 3=Mercredi, 4=Jeudi, 5=Vendredi',
+  description: '1=Lundi, 2=Mardi, 3=Mercredi, 4=Jeudi, 5=Vendredi, 6=Samedi',
 });
 
 @Entity('affectations')
@@ -70,7 +71,7 @@ export class Affectation {
   room!: Room;
 
   @Column({ name: 'day_of_week', type: 'smallint' })
-  @Field(() => Int, { description: '1=Lundi … 5=Vendredi' })
+  @Field(() => Int, { description: '1=Lundi … 6=Samedi' })
   dayOfWeek!: number;
 
   @Column({ name: 'start_time', type: 'varchar', length: 5 })
