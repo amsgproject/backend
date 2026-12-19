@@ -25,6 +25,11 @@ export class Teacher {
 
   @OneToOne(() => User, { nullable: false })
   @JoinColumn({ name: 'user_id' })
+  @Field(() => User, {
+    nullable: true,
+    description:
+      'Compte du professeur (nom, prénom), quand la relation est chargée',
+  })
   user: User;
 
   @Column({ name: 'user_id', unique: true })

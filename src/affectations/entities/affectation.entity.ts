@@ -51,12 +51,8 @@ export class Affectation {
   teacher!: Teacher;
 
   @Column({ name: 'class_id' })
+  @Field(() => ID, { description: 'Identifiant de la classe' })
   classId!: string;
-
-  @Field({ description: 'Identifiant de la classe' })
-  get classIdField(): string {
-    return this.classId;
-  }
 
   @Column({ name: 'course_id', type: 'varchar', length: 20 })
   @Field({ description: 'Identifiant du cours' })

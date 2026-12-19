@@ -47,9 +47,20 @@ describe('AffectationsService', () => {
         durationMinutes: 180,
       } as any);
       repo.save.mockImplementation(async (a) => a);
+      repo.findById.mockImplementation(
+        async (id) =>
+          ({
+            ...input,
+            id,
+            durationMinutes: 180,
+            teacher: { id: input.teacherId },
+          }) as any,
+      );
 
       const result = await service.create(input);
       expect(repo.save).toHaveBeenCalled();
+      // Rechargée avec ses relations pour la réponse GraphQL.
+      expect(repo.findById).toHaveBeenCalledWith('new');
       expect(result.startTime).toBe('09:00');
     });
 
