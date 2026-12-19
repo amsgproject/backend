@@ -1,3 +1,4 @@
+
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Affectation } from './entities/affectation.entity';
@@ -9,9 +10,19 @@ import { SettingsRegistry } from '../parametres/registre-parametres';
 import { AFFECTATION_SETTINGS } from './parametres-affectations';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Affectation]), SettingsModule],
-  providers: [AffectationsRepository, AffectationsService, AffectationsResolver],
-  exports: [AffectationsService],
+  imports: [
+    TypeOrmModule.forFeature([Affectation]),
+    SettingsModule,
+  ],
+  providers: [
+    AffectationsRepository,
+    AffectationsService,
+    AffectationsResolver,
+  ],
+  exports: [
+    AffectationsService,
+    AffectationsRepository,
+  ],
 })
 export class AffectationsModule {
   constructor(registry: SettingsRegistry) {
