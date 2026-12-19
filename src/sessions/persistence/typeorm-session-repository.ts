@@ -4,6 +4,7 @@ import { isUUID } from 'class-validator';
 import { Between, DataSource, IsNull, Repository } from 'typeorm';
 import { Role } from '../../commun/auth/role.enum';
 import { User } from '../../utilisateurs/entities/utilisateur.entity';
+import { Teacher } from '../../professeurs/entities/professeur.entity';
 import { error } from '../../commun/erreurs/catalogue-erreurs';
 import { Clock } from '../../commun/temps/horloge';
 import { ClockingEntity } from '../../pointages/pointage.entity';
@@ -168,9 +169,19 @@ export class TypeOrmSessionRepository implements TeachingSessionRepository {
         () => '',
         (id) => id,
       ),
-      teacherUserId: view.teacherUserId ?? null,
+      teacherUserId: null as string | null,
     };
     await this.dataSource.transaction(async (manager) => {
+      // La séance référence la fiche professeur ; teacher_user_id (clé étrangère
+      // vers users) doit recevoir le compte de cette fiche, pas l'id de la fiche.
+      if (persisted.teacherId !== '') {
+        const teacher = await (manager.getRepository(Teacher) as any).findOne({
+          where: { id: persisted.teacherId },
+          withDeleted: true,
+        });
+        if (!teacher) throw error('PROFESSEUR_INTROUVABLE');
+        persisted.teacherUserId = teacher.userId;
+      }
       const sessions = manager.getRepository(SessionOrmEntity);
       const existing = await (sessions as any).findOne({
         where: { id: view.id },
