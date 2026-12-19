@@ -22,9 +22,21 @@ export class AddAcademicYearsRooms1797500000000 implements MigrationInterface {
       ON "academic_years" ("label")
       WHERE "deleted_at" IS NULL
     `);
+
+    await queryRunner.query(`
+      CREATE TABLE IF NOT EXISTS "rooms" (
+        "id"         UUID          NOT NULL DEFAULT gen_random_uuid(),
+        "name"       VARCHAR(100)  NOT NULL,
+        "created_at" TIMESTAMPTZ   NOT NULL DEFAULT now(),
+        "updated_at" TIMESTAMPTZ   NOT NULL DEFAULT now(),
+        "deleted_at" TIMESTAMPTZ,
+        CONSTRAINT "PK_rooms" PRIMARY KEY ("id")
+      )
+    `);
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "rooms"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "UQ_academic_years_label_active"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "academic_years"`);
   }
