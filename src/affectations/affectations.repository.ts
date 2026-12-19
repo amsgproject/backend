@@ -11,7 +11,7 @@ export class AffectationsRepository {
   ) {}
 
   findAll(academicYearId?: string): Promise<Affectation[]> {
-    const qb = this.repo
+    const qb = (this.repo as any)
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.teacher', 'teacher')
       .leftJoinAndSelect('teacher.user', 'user')
@@ -23,39 +23,39 @@ export class AffectationsRepository {
     if (academicYearId) {
       qb.where('a.academic_year_id = :yearId', { yearId: academicYearId });
     }
-    return qb.getMany();
+    return qb.getMany() as Promise<Affectation[]>;
   }
 
   findById(id: string): Promise<Affectation | null> {
-    return this.repo.findOne({
+    return (this.repo as any).findOne({
       where: { id },
       relations: ['teacher', 'teacher.user', 'room', 'academicYear'],
-    });
+    }) as Promise<Affectation | null>;
   }
 
   /** Toutes les affectations actives pour un jour et une année (pour vérifier les chevauchements). */
   findByYearAndDay(academicYearId: string, dayOfWeek: number): Promise<Affectation[]> {
-    return this.repo.find({
-      where: { academicYearId, dayOfWeek: dayOfWeek as any },
-    });
+    return (this.repo as any).find({
+      where: { academicYearId, dayOfWeek },
+    }) as Promise<Affectation[]>;
   }
 
   /** Planning hebdomadaire d'un prof pour une année. */
   findByTeacher(teacherId: string, academicYearId: string): Promise<Affectation[]> {
-    return this.repo.find({
+    return (this.repo as any).find({
       where: { teacherId, academicYearId },
       relations: ['room', 'academicYear'],
       order: { dayOfWeek: 'ASC', startTime: 'ASC' },
-    });
+    }) as Promise<Affectation[]>;
   }
 
   /** Planning de classe pour une année. */
   findByClass(classId: string, academicYearId: string): Promise<Affectation[]> {
-    return this.repo.find({
+    return (this.repo as any).find({
       where: { classId, academicYearId },
       relations: ['teacher', 'teacher.user', 'room'],
       order: { dayOfWeek: 'ASC', startTime: 'ASC' },
-    });
+    }) as Promise<Affectation[]>;
   }
 
   save(affectation: Affectation): Promise<Affectation> {
